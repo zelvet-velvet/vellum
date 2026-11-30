@@ -126,6 +126,24 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
+// a screen (and the layers over it) drawn k times its size. CSS zoom where the browser has the standard one (Chromium 128
+// and later): it lays the screen out at that size, so every edge lands on whole pixels and a 1 pt line is as sharp as the
+// next. A transform scales a picture of the screen instead, which drew equal thin lines 4 and 8 pixels tall at 385 %.
+// Elsewhere (older Obsidian, some phones' web views), the transform. Either way the editor's sums hold: a rect on the
+// monitor is scaled, offsetWidth and the like are in screen points
+let zoomOk: boolean | undefined;
+const zoomWorks = (doc: Document) => {
+    if (zoomOk === undefined) {
+        const o = doc.body.createDiv({ cls: "vl-zoomtest" });
+        zoomOk = Math.round(o.getBoundingClientRect().width) === 200 && o.offsetWidth === 100;
+        o.remove();
+    }
+    return zoomOk;
+};
+const scaleTo = (el: HTMLElement, k: number) => {
+    if (zoomWorks(el.doc)) el.setCssStyles({ zoom: String(k), transform: "" });
+    else el.setCssStyles({ transform: `scale(${k})`, zoom: "" });
+};
 const colourUses = (d: Doc, name: string, to?: string, at?: (page: string, el: { block?: string; item?: string }, fill: boolean) => void) => {
     let n = 0; const screens = new Set<string>(), kinds: Record<string, number> = {};
     // [field, kind, default when unset]; at hears whether the use is a fill (not a text's colour, a border or a line)
@@ -715,7 +733,7 @@ class Editor {
         const phone = scr.parentElement!;
         phone.querySelector(":scope > .vl-marks")?.remove();
         const layer = phone.createDiv({ cls: "vl-marks" });
-        Object.assign(layer.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform });
+        Object.assign(layer.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform, zoom: scr.style.zoom });   // scaled as the screen is
         for (const m of this.marksOf(p)) {
             const on = this.sel?.mark === m.id;
             const el = layer.createDiv({ cls: `vl-mark is-${m.kind}` + (on ? " is-on" : ""), attr: { "data-mark": m.id } });
@@ -2499,7 +2517,8 @@ class Editor {
         const scr = phone.createDiv({ cls: "vl-screen" + (show ? " is-show" : ""), attr: { "data-page": p.id } });
         const bg = bgOf(this.doc.pages, p);
         if (bg) { scr.style.background = colorOf(this.theme, bg); phone.style.background = scr.style.background; }
-        Object.assign(scr.style, { width: `${W}px`, height: `${H}px`, transform: `scale(${z})`, borderRadius: `${dev.radius}px` });
+        Object.assign(scr.style, { width: `${W}px`, height: `${H}px`, borderRadius: `${dev.radius}px` });
+        scaleTo(scr, z);
         scr.style.setProperty("--vl-iz", String(1 / z)); scr.style.setProperty("--vl-ls", String(editCfg.labelSize));   // handles, outlines and labels keep their size on the monitor at any zoom
         {   // the blocks' frames: whole device pixels (see .vl-block::after)
             const dpr = phone.win.devicePixelRatio || 1, dp = (v: number) => `${Math.max(1, Math.round(v * dpr)) / dpr}px`;
@@ -2746,7 +2765,7 @@ class Editor {
         const out = blocks.filter((el) => px(el, "left") < 0 || px(el, "top") < 0 || px(el, "left") + px(el, "width") > W || px(el, "top") + px(el, "height") > H || itemsOut(el));
         if (!out.length) return;
         const g = createDiv({ cls: "vl-spill" });
-        Object.assign(g.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform });
+        Object.assign(g.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform, zoom: scr.style.zoom });   // scaled as the screen is
         g.style.setProperty("--vl-iz", scr.style.getPropertyValue("--vl-iz"));
         for (const el of out) {
             const c = g.appendChild(el.cloneNode(true) as HTMLElement), L = px(el, "left"), T = px(el, "top");

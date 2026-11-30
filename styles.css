@@ -38,6 +38,7 @@
 .vl-page.is-changed .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e, 0 0 0 10px var(--vlu-changed, var(--color-yellow, #e0ac00)), 0 12px 30px rgba(0, 0, 0, 0.35); }
 .vl-page.is-edited:not(.is-changed) .vl-pname { color: var(--vl-edited-ink); }   /* edited by the user since it was built, waiting for the agent */
 .vl-page.is-before .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e, 0 0 0 10px var(--text-faint), 0 12px 30px rgba(0, 0, 0, 0.35); }   /* B held: the screen as it was */
+.vl-zoomtest { position: fixed; left: 0; top: 0; width: 100px; height: 10px; zoom: 2; visibility: hidden; pointer-events: none; }   /* scaleTo: is CSS zoom the standard one? */
 .vl-screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: var(--vl-paper); color: var(--vl-text); touch-action: none; }
 .vl-screen.is-show { touch-action: auto; }
 .vl-status { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; color: var(--vl-text); pointer-events: none; z-index: 3; }
