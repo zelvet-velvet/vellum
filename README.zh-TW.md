@@ -69,7 +69,7 @@
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**：一鍵將所選畫面、block 或 item 複製為 `[檔案 › block (id)]`，貼給 agent 並說明要改的地方
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **標註**：在畫面上加圖釘註記、命名區域與參考線，給你與 agent 溝通。agent 也能以標註回覆
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **Changed**；按住 <kbd>B</kbd> 檢視修改前，再選 **Keep** 或 **Undo**
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Keep** 或 **Undo**。**History**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 以子畫面產生兩到三個方案，保留選定的版本
 
 ### 檢視整個 app 與變更
@@ -105,13 +105,13 @@ Vellum 為與 coding agent 協作而設計：你與 agent 修改同一批檔案�
 flowchart LR
     D["agent 產生畫面草稿"] --> V["你，在 Vellum 中"]
     V -- "Copy reference 或標註：<br>要改的地方" --> C["agent 修改畫面"]
-    C -- "Changed：按住 B，<br>再選 Keep 或 Undo" --> V
-    V -- "你修改並儲存：<br>Edited" --> B["agent 實作 app"]
+    C -- "From the agent：按住 B，<br>再選 Keep 或 Undo" --> V
+    V -- "你修改並儲存：<br>Not built" --> B["agent 實作 app"]
     B -- "刪除 _edited 副本" --> V
 ```
 
-- **agent 修改，你確認。** 選取 block，按 **Copy reference**，說明要改的地方（或在畫面上釘註記）。agent 修改過的畫面標示 **Changed**：按住 <kbd>B</kbd> 檢視修改前，再選 **Keep** 或 **Undo**。
-- **你修改，agent 實作。** 親手移動、調整畫面並儲存，畫面標示 **Edited**。按 **N edits to build** 複製修改內容，貼給 agent 並說「實作」。
+- **agent 修改，你確認。** 選取 block，按 **Copy reference**，說明要改的地方（或在畫面上釘註記）。agent 修改過的畫面標示 **From the agent**：按住 <kbd>B</kbd> 檢視修改前，再於畫面或 **History**（<kbd>Tab</kbd>）選 **Keep** 或 **Undo**。
+- **你修改，agent 實作。** agent 依畫面實作 app 後，在 **History** 將 **Built into code** 設為 Yes。之後你親手移動、調整的畫面標示 **Not built**：在那裡按 **Copy the changes**，貼給 agent 並說「實作」。
 
 <p align="center"><img src="assets/agent.png" alt="1：對 Dock block 按 Copy reference，顯示提示。2：參照貼到 Claude Code 並說明要改的地方，一行回覆，下一個要求已輸入。3：手機上的 Dock，搜尋按鈕已改為實心墨色"><br><sub><b>1</b> 對 block 按 Copy reference，<b>2</b> 貼給 agent 並說明要改的地方，<b>3</b> 檔案修改後手機上的 block 隨即更新。</sub></p>
 
@@ -154,7 +154,7 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 - **寫入前先讀取**：每次修改前重新讀取檔案，只修改參照或標註指出的部分
 - **方案以 mock 呈現**：以子畫面在 Vellum 中比較，不做成網頁
 - **修改正式畫面需經確認**：舊版本存於 `_before/`，直到你選擇 Keep 或 Undo
-- **你的修改等 agent 實作**：你修改過的畫面，上次實作時的版本存於 `_edited/`，只需說「實作我在 Vellum 的修改」
+- **你的修改等 agent 實作**：已實作成程式碼的 app 中，你修改過的畫面，上次實作時的版本存於 `_edited/`，只需說「實作我在 Vellum 的修改」
 - **依畫面實作**：錨點即對齊，`dx dy` 為內距，`hug` / `fill` 對應包覆與填滿；顏色與字型為 token
 - **保持同步**：實作的 app 變更時，畫面一併更新
 
@@ -184,7 +184,7 @@ Vellum/
    ├─ Home.json       一個畫面
    ├─ Settings.json   另一個畫面
    ├─ _before/        agent 修改前的畫面，保留到你接受或復原該修改
-   └─ _edited/        你修改前、上次實作時的畫面，保留到 agent 實作你的修改
+   └─ _edited/        僅限已實作成程式碼的 app：你修改前、上次實作時的畫面，保留到 agent 實作你的修改
 ```
 
 畫面由數個 **block** 組成，即手機上的方框。每個 block 內放 **item**，依錨點定位：
@@ -206,7 +206,7 @@ Vellum/
 
 | 層級 | 欄位 |
 | :--- | :--- |
-| **Doc** | `device`（手機的 id，或自訂尺寸 `custom-<w>x<h>`，結尾加 `-tablet`、`-window` 或 `-web` 表示平板、視窗或網頁：視窗與網頁為直角，無狀態列與安全區域）；`safe`、`safeLand`（`top bottom left right`，皆可省略）；`radius`（螢幕圓角，`0` 為直角；省略則用裝置的）；`bar`（狀態列：`style` 為 `ios`、`android` 或 `none`，`fill`、`ink`、`time`；設了 `safe.top` 時高度與其相同）；`colors`（此 App 自己的具名顏色，蓋過設定）；`themes`（具名色盤，蓋在其上，如 `light`、`dark`）與 `theme`（開啟時使用的色盤，或 `auto`：隨 Obsidian 的淺色或深色；省略則用 Obsidian 的顏色） |
+| **Doc** | `device`（手機的 id，或自訂尺寸 `custom-<w>x<h>`，結尾加 `-tablet`、`-window` 或 `-web` 表示平板、視窗或網頁：視窗與網頁為直角，無狀態列與安全區域）；`safe`、`safeLand`（`top bottom left right`，皆可省略）；`radius`（螢幕圓角，`0` 為直角；省略則用裝置的）；`bar`（狀態列：`style` 為 `ios`、`android` 或 `none`，`fill`、`ink`、`time`；設了 `safe.top` 時高度與其相同）；`colors`（此 App 自己的具名顏色，蓋過設定）；`themes`（具名色盤，蓋在其上，如 `light`、`dark`）與 `theme`（開啟時使用的色盤，或 `auto`：隨 Obsidian 的淺色或深色；省略則用 Obsidian 的顏色）；`build`（`true`：app 已實作成程式碼，你的修改會保留於 `_edited/` 給 agent；於 History 設定） |
 | **Page** | `id`（App 內唯一，不更改；`_doc.json` 的 `order` 依此排列）、`name`、`note`、`parent`、`link`（進入方式）、`inherit`（`true`：以上層畫面為版型）、`device`、`bg`、`mock`、`blocks`、`land`（橫向排版）、`marks` |
 | **Block** | `id`（畫面內唯一，不更改）、`name`、`kind`（`hero nav card list tiles action float`）、`note`、`x y w h`（螢幕 pt）、`bleed`（`true`：可延伸至安全區域；整個在螢幕外的 block 為**草稿**，只在編輯器中顯示於螢幕旁，不實作）、本身外觀：`fill stroke sw r` 與 `sides`（僅部分邊的外框：`"b"`、`"tb"`…）、`lock`（`true`：照常繪製，但在螢幕上點擊會穿透至下層；由 Blocks 清單選取）、`items` |
 | **所有 item** | `id`（畫面內唯一，不更改）、`type`（`text rect ellipse line img icon row col group`）、`g`（錨點：`tl t tr l c r bl b br`）、`dx dy`、`w h`（數字、`"hug"` 或 `"fill"`；`"fill"` 時 `dx` / `dy` 為兩端邊距，該方向不看錨點）、`op`、`note`、`lock`（同 block） |
@@ -262,6 +262,7 @@ Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改�
 | <kbd>N</kbd> · <kbd>Shift</kbd> <kbd>N</kbd> | 標註（點一下：註記，拖曳：區域）· 顯示 / 隱藏標註 |
 | <kbd>Ctrl</kbd> <kbd>'</kbd> | 顯示 / 隱藏輔助線 |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> | 複製所選內容的參照，供 agent 使用 |
+| <kbd>Tab</kbd> | History：agent 的修改、尚未實作的編輯、mock |
 | 按住 <kbd>B</kbd> | agent 修改過的畫面：檢視修改前 |
 
 ## <img src="assets/icons/h/question.svg" width="13" height="19" alt=""> 常見問題
