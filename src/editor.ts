@@ -73,7 +73,7 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "note", name: "Note or area", desc: "Click: a note; drag: an area", icon: "message-square-plus", key: "N" },
     { id: "notes", name: "Show the notes", desc: "Or hide them", icon: "message-square", key: "Shift+N" },
     { id: "overlay", name: "Show the overlay", desc: "Or hide it", icon: "grid-3x3", key: "Mod+'" },
-    { id: "bars", name: "Hide the bars", desc: "Or show them; in full screen, leaves it", icon: "panel-top", key: "Tab" },
+    { id: "bars", name: "Hide the bars", desc: "Or show them; in full screen, leaves it. Mod+. too", icon: "panel-top", key: "`" },
     { id: "full", name: "Full screen", desc: "The editor alone on the monitor; again to leave (on a Mac, Ctrl+Cmd+F too)", icon: "maximize", key: "Mod+Alt+F" },
 ];
 // the keys that can't be changed, listed so every key is in one place
@@ -3696,8 +3696,9 @@ class Editor {
         }
         if (this.v.show && !this.v.map && !mod && (key === "ArrowLeft" || key === "ArrowRight" || key === "PageUp" || key === "PageDown")) { this.showGo(key === "ArrowLeft" || key === "PageUp" ? -1 : 1); return true; }
         if (is("full") || (Platform.isMacOS && e.ctrlKey && e.metaKey && !e.altKey && !e.shiftKey && k === "f")) { if (this.full()) void this.root?.doc.exitFullscreen(); else this.fullOn(); return true; }
-        if (is("bars") && this.full()) { void this.root?.doc.exitFullscreen(); return true; }   // Esc may not reach a pop-out window
-        if (is("bars")) { this.setBars(this.v.bars === false); return true; }
+        const bars = is("bars") || (c === "Mod+." && !KEY_ACTIONS.some((a) => keyOf(a.id) === c));   // Mod+. too
+        if (bars && this.full()) { void this.root?.doc.exitFullscreen(); return true; }   // Esc may not reach a pop-out window
+        if (bars) { this.setBars(this.v.bars === false); return true; }
         if (e.key === "Escape" && !this.sel && this.full()) { void this.root?.doc.exitFullscreen(); return true; }
         if (e.key === "Escape" && !this.sel && this.v.bars === false) { this.setBars(true); return true; }
         if (is("overlay")) { this.ov.show = !this.ov.show; this.keepOv(); this.drawPages(); return true; }
