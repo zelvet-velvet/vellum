@@ -1086,6 +1086,12 @@ class Editor {
         this.rail.addEventListener("click", (e) => { if (e.target === this.rail) { this.setView({ rail: false }); this.draw(); } });   // phone: a tap on the dim closes the list
         const mid = body.createDiv({ cls: "vl-mid" });
         this.wall = mid.createDiv({ cls: "vl-stage" });
+        {   // a scroll can move the screen by part of a device pixel: its thin lines and outlines are lined up again
+            let sraf = 0;
+            this.wall.addEventListener("scroll", () => {
+                if (!sraf) sraf = this.wall.win.requestAnimationFrame(() => { sraf = 0; const sc = this.wall.querySelector<HTMLElement>(".vl-page .vl-screen"); if (sc && !this.v.map) crisp(sc, this.v.zoom); });
+            }, { passive: true });
+        }
         // Ctrl+wheel: the steps of one frame as one zoom (a wheel or a touchpad sends several a frame), drawn once a frame
         let wf = 1, wat = { x: 0, y: 0 }, wraf = 0;
         this.wall.addEventListener("wheel", (e) => {
@@ -2495,6 +2501,7 @@ class Editor {
         if (bg) { scr.style.background = colorOf(this.theme, bg); phone.style.background = scr.style.background; }
         Object.assign(scr.style, { width: `${W}px`, height: `${H}px`, transform: `scale(${z})`, borderRadius: `${dev.radius}px` });
         scr.style.setProperty("--vl-iz", String(1 / z)); scr.style.setProperty("--vl-ls", String(editCfg.labelSize));   // handles, outlines and labels keep their size on the monitor at any zoom
+        scr.win.requestAnimationFrame(() => crisp(scr, z));
         // the device: status bar, cut-out, home indicator; safe areas shaded while editing
         // the bar is as high as the doc's top safe area when that is set, else the device's
         const bar = this.doc.bar ?? {}, style = bar.style ?? barOf(dev), barH = this.doc.safe?.top ?? dev.top;
@@ -5265,4 +5272,41 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     const v = plugin.app.vault;
     for (const ev of ["create", "modify", "delete"] as const) plugin.registerEvent(v.on(ev as "modify", (f) => touched(f.path)));
     plugin.registerEvent(v.on("rename", (f, old) => { touched(f.path); touched(old); }));
+}
+
+// thin lines and outlines on whole device pixels. The screen is drawn at its own size and scaled (zoom × the monitor's
+// pixel ratio), so a 1 pt line can start part way into a device pixel and be smudged over two: equal lines then look
+// unequal. Each block or item that is thin (1.5 pt or less across) or has its own outline is moved (by under half a
+// device pixel) so its edges sit on whole device pixels; its thin size and its outline are rounded the same way, never
+// under one device pixel. Blocks first: their items are measured where the blocks ended up
+function crisp(scr: HTMLElement, z: number) {
+    if (!scr.isConnected || z <= 0) return;
+    const dpr = scr.win.devicePixelRatio || 1, u = z * dpr;   // device pixels per screen point
+    const dev = (v: number) => Math.max(1, Math.round(v * u)) / u;   // a size in points, rounded to whole device pixels
+    const own = (el: HTMLElement) => /inset 0 0 0 [\d.]+px/.test(el.style.getPropertyValue("--vl-own")) || !!el.style.borderWidth;
+    for (const sel of [".vl-block", ".vl-it"]) {
+        const els = [...scr.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.closest(".vl-past"));
+        for (const el of els) el.setCssStyles({ translate: "" });
+        const plan = els.map((el) => {
+            const r = el.getBoundingClientRect(), w = r.width / z, h = r.height / z, thinW = w <= 1.5, thinH = h <= 1.5;
+            return { el, r, w, h, thinW, thinH, out: own(el) };
+        }).filter((x) => x.r.width > 0 && x.r.height > 0 && (x.thinW || x.thinH || x.out));
+        // sizes first (one held by its bottom or right edge moves with its size), then measured again for its place
+        for (const { el, w, h, thinW, thinH, out } of plan) {
+            // its size: only one set in points (not a fill or a hug), else its neighbours would move
+            if ((thinW || out) && el.style.width.endsWith("px")) el.setCssStyles({ width: `${dev(w)}px` });
+            if ((thinH || out) && el.style.height.endsWith("px")) el.setCssStyles({ height: `${dev(h)}px` });
+        }
+        const at = plan.map((x) => x.el.getBoundingClientRect());   // all read, then all written: one layout
+        for (const [i, { el, out }] of plan.entries()) {
+            const r = at[i];
+            const dx = (Math.round(r.left * dpr) - r.left * dpr) / u, dy = (Math.round(r.top * dpr) - r.top * dpr) / u;
+            el.setCssStyles({ translate: `${dx}px ${dy}px` });
+            if (!out) continue;
+            const o = el.style.getPropertyValue("--vl-own"), m = /inset 0 0 0 ([\d.]+)px/.exec(o);
+            if (m) el.style.setProperty("--vl-own", o.replace(m[0], `inset 0 0 0 ${dev(parseFloat(m[1]))}px`));
+            const bw = parseFloat(el.style.borderWidth);
+            if (bw > 0) el.setCssStyles({ borderWidth: `${dev(bw)}px` });
+        }
+    }
 }
