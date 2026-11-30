@@ -10,10 +10,11 @@ are the buttons. Each cell's width is its picture's plus that padding, as a shar
 a row comes out the same size at any page width. The pictures are drawn at four times their size so the table always
 reaches the banner's width (GitHub sizes a table to its contents, then shrinks it to fit).
 
-Each picture comes twice: light text for GitHub's dark theme, dark text (-light.svg) for its light one; Obsidian's
-website goes by the visitor's system theme, so a light system there gets the dark text on its dark page.
+One colour for both themes (a warm grey of the banner's tone, the other language in orange), not a picture per
+theme: GitHub picks a <picture> source by its own theme only through a script it doesn't load for signed-in visitors,
+who then got the system's theme's picture on a page of the other.
 
-Writes assets/nav/<lang>-<name>.svg and <lang>-<name>-light.svg for English and Traditional Chinese, then the rows
+Writes assets/nav/<lang>-<name>.svg for English and Traditional Chinese, then the rows
 between <!-- nav --> and <!-- /nav --> in README.md and README.zh-TW.md.
 
     python3 -B scripts/readme-nav.py
@@ -27,9 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICONS = os.path.join(ROOT, "assets", "icons", "h")
 OUT = os.path.join(ROOT, "assets", "nav")
 
-TEXT, SOFT, LANG = "#E6E3DC", "#B5B0A6", "#FF5C38"
-# the same pictures for GitHub's light theme (<lang>-<name>-light.svg): dark text, a deeper orange
-LIGHT = {TEXT: "#2F2D29", SOFT: "#57534C", LANG: "#D9431F"}
+TEXT, SOFT, LANG = "#9C968C", "#9C968C", "#E8552F"   # read on GitHub's light and dark themes alike
 FONT = "-apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif"
 H, SIZE, GAP, ICON = 44, 17, 9, 4 / 3        # the links: height, font size, icon to label, the icons' scale
 META_H, META_SIZE, SQ = 40, 16, 10            # the lower row
@@ -120,23 +119,14 @@ def row(items: list, h: int) -> list:
     return out
 
 
-def light(svg: str) -> str:
-    for dark, lit in LIGHT.items(): svg = svg.replace(f'fill="{dark}"', f'fill="{lit}"')
-    return svg
-
-
 def cell(share: float, src: str, alt: str, href) -> str:
-    """the picture for the theme: light text on GitHub's dark theme (and Obsidian's website, when the system is dark),
-    dark text on its light theme; both sources named, as GitHub documents, so its own theme (not only the system's) picks one; align="middle" so it sits in the middle of its cell on GitHub, not on the text's baseline"""
-    img = (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{src}">'
-           f'<source media="(prefers-color-scheme: light)" srcset="{src[:-4]}-light.svg">'
-           f'<img src="{src}" width="100%" align="middle" alt="{alt}"></picture>')
+    """align="middle" so the picture sits in the middle of its cell on GitHub, not on the text's baseline"""
+    img = f'<img src="{src}" width="100%" align="middle" alt="{alt}">'
     return f'<td width="{share:.2f}%">' + (f'<a href="{href}">{img}</a>' if href else img) + "</td>"
 
 
 def write(name: str, svg: str):
     open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8").write(svg)
-    open(os.path.join(OUT, name + "-light.svg"), "w", encoding="utf-8").write(light(svg))
 
 
 def main():
