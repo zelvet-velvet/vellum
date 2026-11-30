@@ -29,7 +29,7 @@ GitHub runs check, lint and build on every PR (`.github/workflows/check.yml`). R
 | `scripts/convert-frames.py` | Turns rects drawn as frames into block looks and text boxes (dry run by default) |
 | `scripts/readme-art.py` | The README's pixel icons |
 | `scripts/readme-banner.py` | The README's banner (`assets/banner.svg`) |
-| `scripts/readme-nav.py` | The README's link row and the language and badge row under the banner: one-row tables of pictures, dark and light (`assets/nav/`) |
+| `scripts/readme-nav.py` | The README's link row and the language and badge row under the banner: the links a one-row table of pictures (dark and light), the lower row one picture of the banner's floor (`assets/nav/`) |
 | `scripts/cdp.mjs` | Drives a running Obsidian for tests and screenshots |
 | `scripts/shots/` | Helpers for the README's screenshots (see the `vl-readme-shots` skill) |
 
