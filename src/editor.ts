@@ -1140,16 +1140,17 @@ class Editor {
     // screen already); back in Edit it comes back as it was
     setMode(m: "edit" | "show" | "map") {
         const wasEdit = !this.v.show && !this.v.map;
+        const was = this.v.map ? "map" : this.v.show ? "show" : "edit";
         if (m !== "edit" && wasEdit && !Platform.isMobile) this.setView({ railShow: this.v.rail, rail: false });
         if (m === "edit" && !wasEdit && this.v.railShow !== undefined) this.setView({ rail: this.v.railShow, railShow: undefined });
         const toMap = m === "map" && !this.v.map;
         this.setView({ show: m === "show", map: m === "map" });
         if (m !== "edit") this.sel = null;
         if (toMap) this.setView({ mapFit: true });   // the Map opens in Full: the chosen screen's whole tree; Fit then shows its row
-        const toEdit = m === "edit" && !wasEdit;
-        if (toEdit) this.setView({ fit: true });   // Edit opens fitted: the whole screen in the window, in its middle
+        const fitted = m !== "map" && m !== was;
+        if (fitted) this.setView({ fit: true });   // Edit and Show open fitted: the whole screen in the window, in its middle
         this.draw();
-        if (toEdit) this.centreSoon();
+        if (fitted) this.centreSoon();
     }
     // Fit in the Map: the chosen screen's row as tall as the window allows, its
     // link above and its name under it, some room round it, then centred where the tree lets it (its edges stop the scroll)
@@ -1373,7 +1374,7 @@ class Editor {
         for (const [land, icon, label] of [[false, "rectangle-vertical", "Portrait"], [true, "rectangle-horizontal", "Landscape"]] as const) {
             const x = ori.createEl("button", { cls: this.land === land ? "is-on" : "", attr: { "aria-label": label } });
             setIcon(x, icon); if (!x.querySelector("svg")) x.setText(label);
-            x.addEventListener("click", () => { if (this.land === land) return; this.setView({ land }); this.sel = null; this.thumbs.clear(); this.draw(); });
+            x.addEventListener("click", () => { if (this.land === land) return; this.setView({ land, ...(this.v.map ? {} : { fit: true }) }); this.sel = null; this.thumbs.clear(); this.draw(); });
         }
         // every button is in the pill in every mode, so Edit / Show / Map never move: one that does nothing here is faded,
         // its tooltip says where it works
@@ -1561,8 +1562,10 @@ class Editor {
     // a short tooltip, a line or two, centred; over the pill it opens above
     tip(el: HTMLElement, text: string) { setTooltip(el, text, { placement: "top", classes: ["vl-tip"] }); return el; }
     // a side opened again comes back at its default width (a width dragged by hand lasts until the side is folded)
-    flipRail() { const open = !this.v.rail; if (open) { try { setLocal("vellum:railW", null); } catch { /* */ } } this.setView({ rail: open }); this.draw(); }
-    flipPanel() { const open = this.v.panel === false; if (open) { try { setLocal("vellum:panelW", null); } catch { /* */ } } this.setView({ panel: open }); this.draw(); }
+    // a side folded or opened: Edit and Show fit the screen to the room it leaves
+    flipRail() { const open = !this.v.rail; if (open) { try { setLocal("vellum:railW", null); } catch { /* */ } } this.setView({ rail: open }); this.refitSides(); }
+    flipPanel() { const open = this.v.panel === false; if (open) { try { setLocal("vellum:panelW", null); } catch { /* */ } } this.setView({ panel: open }); this.refitSides(); }
+    refitSides() { const fitted = !this.v.map; if (fitted) this.setView({ fit: true }); this.draw(); if (fitted) this.centreSoon(); }
     // the settings panel's toggle: dimmed and not clickable in Show and the Map, which have no settings panel
     panelBtn(parent: HTMLElement) {
         const none = this.v.show || this.v.map, shut = none || this.v.panel === false;
@@ -2637,7 +2640,7 @@ class Editor {
         for (const p of pages) walk(p);
         return out;
     }
-    showGo(step: number) { const o = this.order(), i = o.findIndex((x) => x.id === this.current()?.id), n = o[i + step]; if (n) this.openPage(n); }
+    showGo(step: number) { const o = this.order(), i = o.findIndex((x) => x.id === this.current()?.id), n = o[i + step]; if (n) { this.setView({ fit: true }); this.openPage(n); } }   // fitted: screens can differ in size
     // the screen's name, the way to it, its note and the screens it opens: in a card under the screen's name in the top bar
     showInfo(box: HTMLElement, p: Page) {
         const o = this.order(), i = o.findIndex((x) => x.id === p.id);
