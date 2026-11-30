@@ -1107,7 +1107,7 @@ class Editor {
         {   // a scroll can move the screen by part of a device pixel: its thin lines and outlines are lined up again
             let sraf = 0;
             this.wall.addEventListener("scroll", () => {
-                if (!sraf) sraf = this.wall.win.requestAnimationFrame(() => { sraf = 0; const sc = this.wall.querySelector<HTMLElement>(".vl-page .vl-screen"); if (sc && !this.v.map) crisp(sc, this.v.zoom); });
+                if (!sraf) sraf = this.wall.win.requestAnimationFrame(() => { sraf = 0; const sc = this.wall.querySelector<HTMLElement>(".vl-page .vl-screen"); if (sc && !this.v.map && !zoomWorks(sc.doc)) crisp(sc, this.v.zoom); });
             }, { passive: true });
         }
         // Ctrl+wheel: the steps of one frame as one zoom (a wheel or a touchpad sends several a frame), drawn once a frame
@@ -2524,7 +2524,7 @@ class Editor {
             const dpr = phone.win.devicePixelRatio || 1, dp = (v: number) => `${Math.max(1, Math.round(v * dpr)) / dpr}px`;
             phone.setCssProps({ "--vl-z": String(z), "--vl-f1": dp(1), "--vl-f2": dp(2), "--vl-fdp": dp(4), "--vl-fdl": dp(7) });
         }
-        scr.win.requestAnimationFrame(() => crisp(scr, z));
+        if (!zoomWorks(scr.doc)) scr.win.requestAnimationFrame(() => crisp(scr, z));   // CSS zoom: the browser snaps every edge itself
         // the device: status bar, cut-out, home indicator; safe areas shaded while editing
         // the bar is as high as the doc's top safe area when that is set, else the device's
         const bar = this.doc.bar ?? {}, style = bar.style ?? barOf(dev), barH = this.doc.safe?.top ?? dev.top;
@@ -5297,7 +5297,8 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     plugin.registerEvent(v.on("rename", (f, old) => { touched(f.path); touched(old); }));
 }
 
-// thin lines and outlines on whole device pixels. The screen is drawn at its own size and scaled (zoom × the monitor's
+// thin lines and outlines on whole device pixels, where the screen is scaled with a transform (no standard CSS zoom: see
+// scaleTo; with it the browser snaps every edge itself, and a translate here would stop that). The screen is drawn at its own size and scaled (zoom × the monitor's
 // pixel ratio), so a 1 pt line can start part way into a device pixel and be smudged over two: equal lines then look
 // unequal. Every block (its frame sits on its edges), and each item that is thin (1.5 pt or less across) or has its own
 // outline, is moved (by under half a device pixel) so its edges sit on whole device pixels; its size (a thin item's thin
