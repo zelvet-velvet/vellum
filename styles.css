@@ -585,20 +585,53 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-devwinb { overflow-y: auto; padding: 4px 14px 14px; min-height: 0; }
 /* the app's Colours window: themes as chips, then each colour name with its value */
 .vl-lookwin { width: 320px; }
-/* History: what waits on someone, one row a screen: its name (opens it), kind and when, what changed, its buttons */
-.vl-histwin { width: 360px; }
+/* History: a window of its own, dragged by its title bar. Rounds as cards: who (their icon in their colour: the editor
+   theme's Agent and You), what changed in plain words, its screens as chips, its buttons */
+.vl-histwin { width: 380px; }
+.vl-histwin.is-moving { opacity: 0.92; }
+.vl-histh { cursor: grab; user-select: none; gap: 6px; }
+.vl-histwin.is-moving .vl-histh { cursor: grabbing; }
+.vl-histgrip, .vl-histhi { display: inline-flex; color: var(--text-faint); } .vl-histgrip svg, .vl-histhi svg { width: 15px; height: 15px; }
+.vl-histh .vl-devwinsub { font-weight: 400; color: var(--text-muted); }
 .vl .vl-review.vl-histbtn.is-quiet { border-color: transparent; padding: 0 7px; }   /* nothing waiting: a plain button */
 .vl .vl-review.vl-histbtn.is-quiet svg { color: var(--text-muted); }
 .vl .vl-review.vl-histbtn.is-on { background: var(--background-modifier-hover); }
-.vl-histrow { padding: 8px 0; border-top: 1px solid var(--background-modifier-border); }
-.vl-histrow.is-on .vl-histname { color: var(--text-accent); }
-.vl-histtop { display: flex; align-items: baseline; gap: 8px; }
-.vl .vl-histname { padding: 0; height: auto; background: none; box-shadow: none; border: 0; font-weight: 600; font-size: var(--font-ui-small); color: var(--text-normal); cursor: pointer; text-align: left; }
-.vl .vl-histname:hover { color: var(--text-accent); }
-.vl-histmeta { margin-left: auto; font-size: var(--font-ui-smaller); color: var(--text-faint); white-space: nowrap; }
-.vl-histsum { margin: 4px 0 6px; font: var(--font-ui-smaller) / 1.4 var(--font-monospace); color: var(--text-muted); overflow-wrap: anywhere; }
-.vl-histmore { color: var(--text-faint); }
-.vl-histnone { padding: 12px 2px; font-size: var(--font-ui-small); color: var(--text-muted); }
+.vl-hround { border: 1px solid var(--background-modifier-border); border-radius: 10px; padding: 10px 12px 12px; margin-bottom: 10px; }
+.vl-hhead { display: flex; align-items: center; gap: 8px; font-size: var(--font-ui-small); color: var(--text-muted); margin-bottom: 8px; }
+.vl-hwhat b { color: var(--text-normal); font-weight: 600; }
+.vl-hwhen { margin-left: auto; color: var(--text-faint); white-space: nowrap; font-size: var(--font-ui-smaller); }
+.vl-hwho { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; color: var(--background-primary); background: var(--vlu-changed, var(--color-yellow, #e0ac00)); }
+.vl-hwho.is-you { background: var(--vlu-edited, var(--color-green, #08b94e)); }
+.vl-hwho.is-mock { background: var(--vlu-mock, var(--color-orange, #ec7500)); }
+.vl-hwho svg { width: 13px; height: 13px; }
+.vl-hlines { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 8px; }
+.vl-hline { display: flex; align-items: center; gap: 8px; font-size: var(--font-ui-medium); font-weight: 600; color: var(--text-normal); }
+.vl-hline.is-also { font-size: var(--font-ui-small); font-weight: 400; color: var(--text-muted); }
+.vl-hli { display: inline-flex; flex: none; color: var(--vl-changed-ink); } .vl-hli svg { width: 16px; height: 16px; }
+.vl-hline.is-you .vl-hli { color: var(--vl-edited-ink); }
+.vl-hline.is-also .vl-hli svg { width: 14px; height: 14px; }
+.vl-hmore { font-size: var(--font-ui-smaller); color: var(--text-faint); padding-left: 24px; }
+.vl-hchips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.vl .vl-hchip { height: 22px; padding: 0 8px; border-radius: 11px; font-size: var(--font-ui-smaller); background: var(--background-modifier-hover); color: var(--text-muted); border: 0; box-shadow: none; }
+.vl .vl-hchip:hover { color: var(--text-normal); }
+.vl .vl-hchip.is-on { color: var(--text-normal); box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover); }
+.vl .vl-hchip.is-more { background: none; color: var(--text-accent); }
+.vl-hacts { display: flex; align-items: center; gap: 6px; }
+.vl .vl-hacts > button:not(.vl-linkbtn), .vl .vl-hbig2 > button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: var(--font-ui-small); }
+.vl-hacts button svg, .vl-hbig2 button svg, .vl-hone svg, .vl-hback svg { width: 14px; height: 14px; }
+.vl .vl-hone { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.vl-hnav { margin-bottom: 6px; } .vl .vl-hback { display: inline-flex; align-items: center; gap: 2px; margin: 0; }
+.vl-hstep { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.vl-hbig { flex: 1; font-size: var(--font-ui-medium); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-hbig2 { display: flex; gap: 8px; margin-top: 12px; } .vl .vl-hbig2 > button { flex: 1; justify-content: center; height: 32px; }
+.vl-hprog { height: 3px; margin-top: 12px; border-radius: 2px; background: var(--background-modifier-border); } .vl-hprog > div { height: 100%; border-radius: 2px; background: var(--interactive-accent); }
+.vl-hfoot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); color: var(--text-muted); }
+.vl-hfoot .vl-seg2 { margin-left: auto; } .vl-hfoot .vl-hli { color: var(--text-faint); }
+.vl-hold { padding: 0 12px 8px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.vl-histnone { display: flex; gap: 10px; align-items: flex-start; padding: 14px 4px; font-size: var(--font-ui-small); color: var(--text-muted); } .vl-histnone svg { width: 18px; height: 18px; color: var(--text-faint); flex: none; }
+/* One by one: the blocks its change touched, ringed in the stage in the Agent's (or your) colour */
+.vl-screen .vl-block.is-chg { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-changed, var(--color-yellow, #e0ac00)), var(--vl-own, 0 0 transparent); }
+.vl-screen .vl-block.is-chg.is-you { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-edited, var(--color-green, #08b94e)), var(--vl-own, 0 0 transparent); }
 .vl .vl-linkbtn { display: inline; margin-left: 6px; padding: 0; height: auto; background: none; box-shadow: none; border: 0; color: var(--text-accent); font-size: inherit; cursor: pointer; }
 .vl-lookhint { font-size: var(--font-ui-smaller); line-height: 1.45; color: var(--text-muted); margin-bottom: 8px; }
 .vl-lookhint.is-under { margin: 4px 0 0; color: var(--text-faint); }
@@ -1333,3 +1366,4 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl.is-light .vl-chtag { border-color: var(--vl-changed-ink); }
 .vl.is-light .vl-chtag.is-edited { border-color: var(--vl-edited-ink); }
 .vl.is-light .vl-mocktag { border-color: var(--vl-mock-ink); }
+.vls-iconpv { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; color: var(--text-muted); } .vls-iconpv svg { width: 16px; height: 16px; }

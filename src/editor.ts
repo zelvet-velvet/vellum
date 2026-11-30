@@ -4,7 +4,7 @@ import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, parentOf, D
 import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { FolderStore, srcOf } from "./store";
-import { describeEdit } from "./diff";
+import { describeEdit, summarise } from "./diff";
 import { canUngroup, ungroupBlock } from "./flatten";
 import { Box, Edges, gapStops, GapStop, nearStop, sameGaps, sameSize } from "./snapgap";
 import { anyOn, compOn, drawOverlay, OvlCfg, overlayLines, ovlOf, OVL_COLORS, ratioText } from "./overlay";
@@ -47,8 +47,9 @@ const ovls = new Map<string, OvlCfg>();
 // screen points (marks zoom with the screen);
 // labelSize: a block's name tag and size label, in px on the monitor
 // noteStack: notes whose text boxes would overlap are moved apart on screen (a box dragged by hand never moves)
-export interface EditCfg { arrow: number; hold: boolean; markSize: number; labelSize: number; noteW: number; noteStack: boolean }
-export const EDIT_DEFAULT: EditCfg = { arrow: 1, hold: true, markSize: 11, labelSize: 11, noteW: 0, noteStack: true };
+// agentIcon, youIcon: who made a change, in History (Lucide names); their colours are the editor theme's Agent and You
+export interface EditCfg { arrow: number; hold: boolean; markSize: number; labelSize: number; noteW: number; noteStack: boolean; agentIcon: string; youIcon: string }
+export const EDIT_DEFAULT: EditCfg = { arrow: 1, hold: true, markSize: 11, labelSize: 11, noteW: 0, noteStack: true, agentIcon: "bot", youIcon: "user" };
 let editCfg: EditCfg = { ...EDIT_DEFAULT };
 export const setEdit = (c: EditCfg) => { editCfg = c; };
 // the editor's keys: each action and its key, set in Settings → Keys. The editor handles them itself: it runs in its own
@@ -593,8 +594,8 @@ class Editor {
     edits() { return this.doc.build ? [...(this.store?.edits.entries() ?? [])].map(([id, e]) => ({ id, ...e })) : []; }
     // what changed: each screen edited since it was built (its copy against the screen now), facts only: what to do with
     // them is the user's to say, and the agent guide's
-    copyEdits(at?: HTMLElement) {
-        const st = this.store, l = this.edits(); if (!st || !l.length) return;
+    copyEdits(at?: HTMLElement, only?: string[]) {
+        const st = this.store, l = this.edits().filter((e) => !only || only.includes(e.id)); if (!st || !l.length) return;
         const file = (path?: string) => path ?? "";
         const parts = l.map((e) => {
             const p = this.doc.pages.find((q) => q.id === e.id);
@@ -1629,6 +1630,7 @@ class Editor {
         }
         this.drawZoom(); keep();
         if (this.roomShift) { this.wall.scrollLeft += this.roomShift.x; this.wall.scrollTop += this.roomShift.y; this.roomShift = null; }
+        this.ringChanged();
     }
     // the app switcher at the top of the screens list: every folder in the vault with a _doc.json (one folder per app),
     // shown when there are two or more. Each keeps its own device, last screen and unsaved edits
@@ -1682,101 +1684,205 @@ class Editor {
     // each kept or undone by you. Not built yet (an app built into code only): screens you changed since the agent last
     // built the app (their copies in _edited/), copied for the agent, then marked built. Mocks: options to choose from.
     // Each says when, and what changed (as the agent reads it)
+    // ---- History: what waits on someone, as rounds: the screens the agent changed at about the same time (yours to keep
+    // or undo), and the screens you changed since the app was last built (an app built into code: the agent's to build).
+    // Each round is one card: who, when, what changed in plain words (the same change on every screen said once), its
+    // screens, and its buttons for all of them; One by one opens each screen in the stage, its changed blocks ringed.
+    // A window of its own over the stage: dragged by its title bar, kept where it was put; Tab or Esc closes it
     histOpen = false; histWin: HTMLElement | null = null; histOff: (() => void) | null = null;
-    openHistory(on: boolean) { this.histOpen = on; if (on) { this.openDevice(false); if (this.lookOpen) this.openLooks(false); } this.drawHistory(on); this.drawBar(); }
+    histStep: { who: "agent" | "you"; ids: string[]; i: number } | null = null;   // One by one: the round's screens, the one open
+    histMore = new Set<string>();   // rounds whose every screen is listed (not "+N more")
+    openHistory(on: boolean) { this.histOpen = on; if (!on) this.histStep = null; if (on) { this.openDevice(false); if (this.lookOpen) this.openLooks(false); } this.drawHistory(on); this.drawBar(); this.ringChanged(); }
+    // the rounds: changes made within 10 minutes of each other, newest first
+    histRounds(): { who: "agent" | "you"; at: number; ids: string[] }[] {
+        const st = this.store; if (!st) return [];
+        const group = (who: "agent" | "you", l: { id: string; at: number }[]) => {
+            const out: { who: "agent" | "you"; at: number; ids: string[] }[] = [];
+            for (const x of l.sort((a, b) => a.at - b.at)) {
+                const last = out[out.length - 1];
+                if (last && x.at - last.at < 10 * 60000) { last.ids.push(x.id); last.at = x.at; } else out.push({ who, at: x.at, ids: [x.id] });
+            }
+            return out;
+        };
+        const ag = group("agent", this.changes().map((p) => ({ id: p.id, at: st.since(st.befores.get(p.id)!.path) })));
+        const yo = group("you", this.edits().map((e) => ({ id: e.id, at: st.since(e.path) })));
+        return [...ag, ...yo].sort((a, b) => b.at - a.at);
+    }
+    // a screen's change in plain words: the agent's against its copy from before, yours against its copy from the last build
+    histLines(who: "agent" | "you", id: string): string[] {
+        const st = this.store, p = this.doc.pages.find((q) => q.id === id); if (!st) return [];
+        if (who === "agent") { const b = st.befores.get(id); return b && p ? summarise(b.page, p) : []; }
+        const e = st.edits.get(id); if (!e) return [];
+        if (e.kind === "new") return ["New screen"];
+        if (e.kind === "removed") return ["Deleted"];
+        const was = parseDoc(`{"pages": [${e.text}]}`).doc.pages[0];
+        return was && p ? summarise(was, p) : [];
+    }
+    histName(id: string) { return this.doc.pages.find((q) => q.id === id)?.name ?? this.store?.edits.get(id)?.name ?? id; }
+    // the blocks a screen's change touched, ringed in the stage while One by one shows it
+    ringChanged() {
+        this.wall?.querySelectorAll(".vl-block.is-chg").forEach((e) => e.removeClass("is-chg", "is-you"));
+        const h = this.histStep, st = this.store; if (!h || !st || !this.histOpen) return;
+        const id = h.ids[h.i], p = this.doc.pages.find((q) => q.id === id); if (!p || this.current()?.id !== id) return;
+        const was = h.who === "agent" ? st.befores.get(id)?.page : (() => { const e = st.edits.get(id); return e?.kind === "edited" ? parseDoc(`{"pages": [${e.text}]}`).doc.pages[0] : undefined; })();
+        if (!was) return;
+        const old = new Map([...was.blocks, ...(was.land ?? [])].map((b) => [b.id, JSON.stringify(b)]));
+        for (const b of [...p.blocks, ...(p.land ?? [])]) if (old.get(b.id) !== JSON.stringify(b)) this.wall?.querySelectorAll(`.vl-screen .vl-block[data-block="${b.id}"]`).forEach((e) => e.addClass("is-chg", ...(h.who === "you" ? ["is-you"] : [])));
+    }
     drawHistory(focus = false) {
         const R = this.root, keep = this.histWin?.querySelector(".vl-devwinb")?.scrollTop ?? 0;
         this.histWin?.remove(); this.histWin = null; this.histOff?.(); this.histOff = null;
         if (!R?.isConnected || !this.histOpen || !this.store) return;
-        const st = this.store;
+        const st = this.store, rounds = this.histRounds();
+        if (this.histStep && !this.histStep.ids.some((id) => (this.histStep!.who === "agent" ? st.befores.has(id) : st.edits.has(id)))) this.histStep = null;
         const w = (this.histWin = R.createDiv({ cls: "vl-devwin vl-histwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "History" } }));
-        const head = w.createDiv({ cls: "vl-devwinh" });
+        const head = w.createDiv({ cls: "vl-devwinh vl-histh" });
+        if (!Platform.isMobile) setIcon(head.createSpan({ cls: "vl-histgrip" }), "grip-vertical");
+        setIcon(head.createSpan({ cls: "vl-histhi" }), "history");
         head.createSpan({ text: "History" });
-        this.btn(head, "x", "Close (Esc)", () => this.openHistory(false)).addClass("vl-close");
+        const waiting = rounds.length;
+        head.createSpan({ cls: "vl-devwinsub", text: this.histStep ? `${this.histStep.i + 1} of ${this.histStep.ids.length}` : waiting ? `${waiting} ${waiting === 1 ? "round" : "rounds"} to review` : "" });
+        this.btn(head, "x", `Close (${keyText(keyOf("history"))} or Esc)`, () => this.openHistory(false)).addClass("vl-close");
         const body = w.createDiv({ cls: "vl-devwinb" });
-        const open = (p: Page) => { if (this.v.map || this.v.show) this.setMode("edit"); this.openPage(p); };
-        // one screen: its name (a click opens it), when, what changed (the first few), its buttons
-        const row = (parent: HTMLElement, p: Page | undefined, name: string, when: number, kind: string, lines: string[], acts: [string, string, () => void][]) => {
-            const it = parent.createDiv({ cls: "vl-histrow" + (p && p.id === this.current()?.id ? " is-on" : "") });
-            const top = it.createDiv({ cls: "vl-histtop" });
-            const nm = top.createEl(p ? "button" : "span", { cls: "vl-histname", text: name });
-            if (p) { nm.setAttr("aria-label", "Open it"); nm.addEventListener("click", () => open(p)); }
-            top.createSpan({ cls: "vl-histmeta", text: [kind, when ? ago(when) : ""].filter(Boolean).join(" · ") });
-            if (lines.length) {
-                const sm = it.createDiv({ cls: "vl-histsum" }), MAX = 4;
-                for (const l of lines.slice(0, MAX)) sm.createDiv({ text: l.replace(/^- /, "") });
-                if (lines.length > MAX) sm.createDiv({ cls: "vl-histmore", text: `and ${lines.length - MAX} more` });
+        const who = (el: HTMLElement, k: "agent" | "you") => { const d = el.createSpan({ cls: "vl-hwho is-" + k }); setIcon(d, k === "agent" ? editCfg.agentIcon || "bot" : editCfg.youIcon || "user"); if (!d.querySelector("svg")) setIcon(d, k === "agent" ? "bot" : "user"); return d; };
+        const lineRow = (el: HTMLElement, text: string, k: "agent" | "you") => { const l = el.createDiv({ cls: "vl-hline is-" + k }); setIcon(l.createSpan({ cls: "vl-hli" }), lineIcon(text)); l.createSpan({ text }); return l; };
+        const go = (id: string) => { const p = this.page(id); if (!p) return; if (this.v.map || this.v.show) this.setMode("edit"); this.openPage(p); };
+        const step = this.histStep;
+        if (step) {
+            // One by one: this screen in the stage, its changes, its buttons; done with it, the next
+            const id = step.ids[step.i], k = step.who;
+            const nav = body.createDiv({ cls: "vl-hnav" });
+            const back = nav.createEl("button", { cls: "vl-linkbtn vl-hback" }); setIcon(back.createSpan(), "chevron-left"); back.appendText("All");
+            back.addEventListener("click", () => { this.histStep = null; this.drawHistory(); this.ringChanged(); });
+            const top = body.createDiv({ cls: "vl-hstep" });
+            this.btn(top, "chevron-up", keyOf("prev") ? `Previous (${keyText(keyOf("prev"))})` : "Previous", () => { step.i = (step.i - 1 + step.ids.length) % step.ids.length; go(step.ids[step.i]); this.drawHistory(); }, step.ids.length < 2);
+            top.createSpan({ cls: "vl-hbig", text: this.histName(id) });
+            this.btn(top, "chevron-down", keyOf("next") ? `Next (${keyText(keyOf("next"))})` : "Next", () => { step.i = (step.i + 1) % step.ids.length; go(step.ids[step.i]); this.drawHistory(); }, step.ids.length < 2);
+            const lines = this.histLines(k, id);
+            const ls = body.createDiv({ cls: "vl-hlines" });
+            for (const l of lines.length ? lines : ["No change to the design"]) lineRow(ls, l, k);
+            if (k === "agent") body.createDiv({ cls: "vl-frameinfo", text: `Ringed on the screen. Hold ${keyText(keyOf("before"))} to see it as it was.` });
+            const done = () => { step.ids.splice(step.i, 1); if (!step.ids.length) this.histStep = null; else { step.i %= step.ids.length; go(step.ids[step.i]); } this.drawHistory(); };
+            const big = body.createDiv({ cls: "vl-hbig2" });
+            const b1 = big.createEl("button", { cls: "mod-cta" }); setIcon(b1.createSpan(), "check"); b1.appendText(k === "agent" ? "Keep" : "Built");
+            const b2 = big.createEl("button"); setIcon(b2.createSpan(), k === "agent" ? "undo-2" : "clipboard-copy"); b2.appendText(k === "agent" ? "Undo" : "Copy");
+            const p = this.page(id);
+            b1.addEventListener("click", () => { void (k === "agent" ? this.keepChange([id]) : this.markBuilt([id])).then(done); });
+            b2.addEventListener("click", () => { if (k === "agent") { if (p) void this.undoChange(p).then(() => { if (!this.store?.befores.has(id)) done(); }); } else this.copyEdits(b2, [id]); });
+            body.createDiv({ cls: "vl-hprog" }).createDiv().setCssStyles({ width: `${Math.round(((step.i + 1) / step.ids.length) * 100)}%` });
+        } else {
+            for (const rd of rounds) {
+                const k = rd.who, card = body.createDiv({ cls: "vl-hround is-" + k });
+                const hd = card.createDiv({ cls: "vl-hhead" });
+                who(hd, k);
+                const n = rd.ids.length;
+                const t = hd.createSpan({ cls: "vl-hwhat" }); t.createEl("b", { text: k === "agent" ? "Agent" : "You" });
+                t.appendText(k === "agent" ? ` changed ${n} ${n === 1 ? "screen" : "screens"}` : ` changed ${n} ${n === 1 ? "screen" : "screens"}, not built yet`);
+                hd.createSpan({ cls: "vl-hwhen", text: ago(rd.at) });
+                // what changed: a line on every screen said once; the rest by screen ("01 PKI also: …")
+                const per = new Map(rd.ids.map((id) => [id, this.histLines(k, id)]));
+                const all = [...new Set([...per.values()].flat())];
+                const common = all.filter((l) => [...per.values()].every((ls) => ls.includes(l)));
+                const box = card.createDiv({ cls: "vl-hlines" });
+                for (const l of common) lineRow(box, n > 1 ? `${l}` : l, k);
+                const rest: string[] = [];
+                for (const [id, ls] of per) for (const l of ls) if (!common.includes(l)) rest.push(`${this.histName(id)}: ${l.charAt(0).toLowerCase()}${l.slice(1)}`);
+                for (const l of rest.slice(0, 3)) lineRow(box, l, k).addClass("is-also");
+                if (rest.length > 3) box.createDiv({ cls: "vl-hmore", text: `and ${rest.length - 3} more` });
+                if (!common.length && !rest.length) lineRow(box, "No change to the design", k);
+                // its screens, a click opens one
+                const key = `${k}:${rd.at}`, open = this.histMore.has(key), MAX = 6;
+                const chips = card.createDiv({ cls: "vl-hchips" });
+                for (const id of open ? rd.ids : rd.ids.slice(0, MAX)) {
+                    const c = chips.createEl("button", { cls: "vl-hchip" + (id === this.current()?.id ? " is-on" : ""), text: this.histName(id) });
+                    if (this.page(id)) c.addEventListener("click", () => go(id)); else c.disabled = true;
+                }
+                if (rd.ids.length > MAX) chips.createEl("button", { cls: "vl-hchip is-more", text: open ? "Fewer" : `+${rd.ids.length - MAX} more` }).addEventListener("click", () => { if (open) this.histMore.delete(key); else this.histMore.add(key); this.drawHistory(); });
+                // its buttons, for every screen in it
+                const acts = card.createDiv({ cls: "vl-hacts" });
+                const a1 = acts.createEl("button", { cls: "mod-cta" }); setIcon(a1.createSpan(), k === "agent" ? "check" : "clipboard-copy"); a1.appendText(k === "agent" ? (n > 1 ? "Keep all" : "Keep") : "Copy the changes");
+                const a2 = acts.createEl("button"); setIcon(a2.createSpan(), k === "agent" ? "undo-2" : "check"); a2.appendText(k === "agent" ? (n > 1 ? "Undo all" : "Undo") : n > 1 ? "All built" : "Built");
+                if (k === "agent") {
+                    a1.addEventListener("click", () => { void this.keepChange(rd.ids); });
+                    a2.addEventListener("click", () => { void this.undoChanges(rd.ids); });
+                } else {
+                    a1.addEventListener("click", () => this.copyEdits(a1, rd.ids));
+                    a2.addEventListener("click", () => { void this.markBuilt(rd.ids); });
+                }
+                if (n > 1 && rd.ids.some((id) => this.page(id))) {
+                    const one = acts.createEl("button", { cls: "vl-linkbtn vl-hone", text: "One by one" }); setIcon(one.createSpan(), "chevron-right");
+                    one.addEventListener("click", () => { const ids = rd.ids.filter((id) => this.page(id)); this.histStep = { who: k, ids, i: 0 }; go(ids[0]); this.drawHistory(); });
+                }
             }
-            if (acts.length) this.actions(it, acts);
-        };
-        // from the agent
-        const ch = this.changes();
-        if (ch.length) {
-            const c = this.section(body, "From the agent", false, { hint: `${ch.length} to review` });
-            c.createDiv({ cls: "vl-frameinfo", text: `Screens the agent changed. Keep each change or undo it. Hold ${keyText(keyOf("before"))} on a screen to see it as it was.` });
-            for (const p of ch) {
-                const b = st.befores.get(p.id)!;
-                row(c, p, p.name, st.since(b.path), "changed", describeEdit(b.page, p), [["check", "Keep", () => { void this.keepChange([p.id]); }], ["undo-2", "Undo", () => { void this.undoChange(p); }]]);
+            // mocks: options waiting for a choice
+            const mk = this.doc.pages.filter((p) => p.mock);
+            if (mk.length) {
+                const card = body.createDiv({ cls: "vl-hround is-mock" });
+                const hd = card.createDiv({ cls: "vl-hhead" });
+                setIcon(hd.createSpan({ cls: "vl-hwho is-mock" }), "git-fork");
+                const t = hd.createSpan({ cls: "vl-hwhat" }); t.createEl("b", { text: `${mk.length} ${mk.length === 1 ? "mock" : "mocks"}` }); t.appendText(" to choose from");
+                card.createDiv({ cls: "vl-frameinfo", text: "Tell the agent which to keep: it becomes the real screen, the others go." });
+                const chips = card.createDiv({ cls: "vl-hchips" });
+                for (const p of mk) chips.createEl("button", { cls: "vl-hchip" + (p.id === this.current()?.id ? " is-on" : ""), text: p.name }).addEventListener("click", () => go(p.id));
             }
-            if (ch.length > 1) this.actions(c, [["check-check", `Keep all ${ch.length}`, () => { void this.keepChange(ch.map((q) => q.id)); }]]);
-        }
-        // yours, not built yet
-        const ed = this.edits();
-        if (ed.length) {
-            const c = this.section(body, "Not built yet", false, { hint: `${ed.length} ${ed.length === 1 ? "screen" : "screens"}` });
-            c.createDiv({ cls: "vl-frameinfo", text: "Screens you changed since the agent last built the app. Copy the changes for the agent; once it has built them, mark them built." });
-            for (const e of ed) {
-                const p = this.doc.pages.find((q) => q.id === e.id);
-                const was = e.kind === "edited" ? parseDoc(`{"pages": [${e.text}]}`).doc.pages[0] : undefined;
-                row(c, p, p?.name ?? e.name, st.since(e.path), e.kind === "new" ? "new" : e.kind === "removed" ? "deleted" : "edited", was && p ? describeEdit(was, p) : [], [["check", "Built", () => { void this.markBuilt([e.id]); }]]);
+            if (!rounds.length && !mk.length) {
+                const none = body.createDiv({ cls: "vl-histnone" });
+                setIcon(none.createSpan(), "circle-check");
+                none.createDiv({ text: "Nothing waiting. When the agent changes screens, they show here as one card to keep or undo." });
             }
-            const cp: HTMLElement[] = [];
-            this.actions(c, [["clipboard-copy", "Copy the changes", () => this.copyEdits(cp[0])], ...(ed.length > 1 ? [["check-check", `Mark all ${ed.length} built`, () => { void this.markBuilt(ed.map((e) => e.id)); }] as [string, string, () => void]] : [])]);
-            const b0 = c.lastElementChild?.querySelector<HTMLElement>("button"); if (b0) cp.push(b0);
         }
-        // mocks
-        const mk = this.doc.pages.filter((p) => p.mock);
-        if (mk.length) {
-            const c = this.section(body, "Mocks", false, { hint: `${mk.length} to choose` });
-            c.createDiv({ cls: "vl-frameinfo", text: "Options to compare. Tell the agent which to keep: it becomes the real screen, the others go." });
-            for (const p of mk) row(c, p, p.name, 0, p.parent ? `for ${this.doc.pages.find((q) => q.id === p.parent)?.name ?? "?"}` : "", [], []);
-        }
-        if (!ch.length && !ed.length && !mk.length) body.createDiv({ cls: "vl-histnone", text: "Nothing waiting. When the agent changes a screen, it shows here for you to keep or undo." });
         // the switch: is this app built into code?
-        const bs = this.section(body, "Built into code");
-        const sw = bs.createDiv({ cls: "vl-seg2" });
+        const ft = w.createDiv({ cls: "vl-hfoot" });
+        setIcon(ft.createSpan({ cls: "vl-hli" }), "code-xml");
+        const lb = ft.createSpan({ text: "Built into code" });
+        setTooltip(lb, this.doc.build ? "Yes: the screens you change wait here until the agent builds them. No: that record is cleared." : "Yes, once the agent builds the app from these screens: the screens you change then wait here until it builds them.", { placement: "top" });
+        const sw = ft.createDiv({ cls: "vl-seg2" });
         for (const [on, text] of [[false, "No"], [true, "Yes"]] as const) {
             const x = sw.createEl("button", { cls: !!this.doc.build === on ? "is-on" : "", text });
             x.addEventListener("click", () => { if (!!this.doc.build !== on) void this.setBuild(on); });
         }
-        bs.createDiv({ cls: "vl-frameinfo", text: this.doc.build
-            ? "Vellum keeps track of the screens you change, so the agent builds only the difference. No: that record is cleared."
-            : "Yes, once the agent builds the app from these screens: Vellum then keeps track of the screens you change, so the agent builds only the difference." });
         const old = st.edits.size;
         if (!this.doc.build && old) {
-            const o = bs.createDiv({ cls: "vl-frameinfo", text: `${old} old ${old === 1 ? "copy" : "copies"} of your edits ${old === 1 ? "is" : "are"} still in _edited/, not used while this is No.` });
-            o.createEl("button", { cls: "vl-linkbtn", text: "Clear them" }).addEventListener("click", () => { void st.built([...st.edits.keys()]).then(() => { this.drawHistory(); this.hint("Cleared"); }); });
+            const o = w.createDiv({ cls: "vl-hold", text: `${old} old ${old === 1 ? "copy" : "copies"} in _edited/, unused while this is No.` });
+            o.createEl("button", { cls: "vl-linkbtn", text: "Clear" }).addEventListener("click", () => { void st.built([...st.edits.keys()]).then(() => { this.drawHistory(); this.hint("Cleared"); }); });
         }
         body.scrollTop = keep;
-        // under its button in the top bar
-        const btn = this.bar?.querySelector<HTMLElement>(".vl-histbtn");
-        if (!Platform.isMobile && btn) {
-            const rr = R.getBoundingClientRect(), br = btn.getBoundingClientRect();
-            w.style.left = `${Math.max(8, Math.min(br.left - rr.left, rr.width - 368))}px`;
-            w.style.top = `${br.bottom - rr.top + 6}px`;
-            w.style.maxHeight = `${Math.max(240, rr.bottom - br.bottom - 20)}px`;
+        // where it was put (kept on this device), else at the right under the top bar; inside the editor either way
+        const rr = R.getBoundingClientRect();
+        if (!Platform.isMobile) {
+            let at: { x: number; y: number } | null = null;
+            try { at = JSON.parse(getLocal("vellum:histAt") ?? "null") as { x: number; y: number } | null; } catch { /* */ }
+            const W = 380, top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
+            const place = (x: number, y: number) => {
+                const cx = Math.max(8, Math.min(rr.width - W - 8, x)), cy = Math.max(8, Math.min(rr.height - 120, y));
+                w.setCssStyles({ left: `${cx}px`, top: `${cy}px`, maxHeight: `${Math.max(240, rr.height - cy - 16)}px` });
+                return { x: cx, y: cy };
+            };
+            place(at?.x ?? rr.width - W - 16, at?.y ?? top);
+            // dragged by its title bar (not its buttons)
+            head.addEventListener("pointerdown", (e) => {
+                if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+                e.preventDefault();
+                const x0 = e.clientX, y0 = e.clientY, l0 = parseFloat(w.style.left), t0 = parseFloat(w.style.top);
+                head.setPointerCapture(e.pointerId); w.addClass("is-moving");
+                let last = { x: l0, y: t0 };
+                const mv = (m: PointerEvent) => { last = place(l0 + m.clientX - x0, t0 + m.clientY - y0); };
+                const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); w.removeClass("is-moving"); try { setLocal("vellum:histAt", JSON.stringify(last)); } catch { /* */ } };
+                head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
+            });
+            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); } catch { /* */ } this.drawHistory(); });   // back to its place
         }
-        // a press outside closes it (a screen opened from it keeps it open)
-        const doc = R.doc;
-        const outside = (e: PointerEvent) => {
-            const t = e.target as HTMLElement | null;
-            if (!t || w.contains(t) || t.closest(".vl-histbtn, .menu")) return;
-            this.histOpen = false; this.drawHistory(); this.bar?.querySelector(".vl-histbtn")?.removeClass("is-on");
-        };
-        doc.addEventListener("pointerdown", outside, true);
-        this.histOff = () => doc.removeEventListener("pointerdown", outside, true);
         w.addEventListener("keydown", (e) => { if (e.key === "Escape" || (e.key === "Tab" && keyOf("history") === "Tab")) { e.preventDefault(); e.stopPropagation(); this.openHistory(false); } });
         if (focus) w.focus({ preventScroll: true });
+    }
+    // Undo all: each screen back as it was, then the folder read once. Not over unsaved work (as one Undo)
+    async undoChanges(ids: string[]) {
+        if (!this.store) return;
+        if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
+        for (const id of ids) await this.store.restore(id);
+        this.mapCache = null;
+        await this.outside(); this.draw();
+        this.hint(ids.length > 1 ? `${ids.length} screens back as they were` : "Back as it was");
     }
     // the switch in History: written to _doc.json at once (no Save), as the Colours window's Save does
     async setBuild(on: boolean) {
@@ -5386,3 +5492,6 @@ function ago(t: number): string {
     if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
     return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+// a plain-words change line's icon: by the first kind of change it names
+const lineIcon = (l: string) => /colour/.test(l) ? "palette" : /moved/.test(l) ? "move" : /resized/.test(l) ? "scaling" : /text|font/.test(l) ? "type" : /added/.test(l) ? "plus" : /removed|Deleted/.test(l) ? "minus" : /note/i.test(l) ? "message-square" : /renamed/.test(l) ? "pencil" : /New screen/.test(l) ? "file-plus" : "pencil-line";
