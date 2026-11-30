@@ -128,6 +128,17 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
+// a time as a short "how long ago": minutes, hours, then the day
+function ago(t: number): string {
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m} min ago`;
+    if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
+    return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+// a plain-words change line's icon: by the first kind of change it names
+const lineIcon = (l: string) => /colour/.test(l) ? "palette" : /moved/.test(l) ? "move" : /resized/.test(l) ? "scaling" : /text|font/.test(l) ? "type" : /added/.test(l) ? "plus" : /removed|Deleted/.test(l) ? "minus" : /note/i.test(l) ? "message-square" : /renamed/.test(l) ? "pencil" : /New screen/.test(l) ? "file-plus" : "pencil-line";
 const colourUses = (d: Doc, name: string, to?: string, at?: (page: string, el: { block?: string; item?: string }, fill: boolean) => void) => {
     let n = 0; const screens = new Set<string>(), kinds: Record<string, number> = {};
     // [field, kind, default when unset]; at hears whether the use is a fill (not a text's colour, a border or a line)
@@ -5484,14 +5495,3 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     plugin.registerEvent(v.on("rename", (f, old) => { touched(f.path); touched(old); }));
 }
 
-// a time as a short "how long ago": minutes, hours, then the day
-function ago(t: number): string {
-    const m = Math.round((Date.now() - t) / 60000);
-    if (m < 1) return "just now";
-    if (m < 60) return `${m} min ago`;
-    if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
-    return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-// a plain-words change line's icon: by the first kind of change it names
-const lineIcon = (l: string) => /colour/.test(l) ? "palette" : /moved/.test(l) ? "move" : /resized/.test(l) ? "scaling" : /text|font/.test(l) ? "type" : /added/.test(l) ? "plus" : /removed|Deleted/.test(l) ? "minus" : /note/i.test(l) ? "message-square" : /renamed/.test(l) ? "pencil" : /New screen/.test(l) ? "file-plus" : "pencil-line";
