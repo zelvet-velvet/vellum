@@ -126,21 +126,30 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
-// Windows: a window that closes hands the focus to Obsidian's main window, and when that one is on another virtual desktop
-// Windows switches to it. While the editor's window closes (its close button, or the window's own), the main window
-// takes no focus for a moment, so the focus stays on this desktop. Returns the hold, for the close button to start
-// before the window goes; it always ends (the main window takes the focus again after a moment)
-type Win = { setFocusable(on: boolean): void; once(ev: string, fn: () => void): void; isDestroyed(): boolean };
+// Windows: a window that closes hands the focus to another window of the app (Obsidian's main window, or another vault's),
+// and when that one is on another virtual desktop Windows switches to it. While the editor's window closes (its close
+// button, or the window's own), every other Obsidian window takes no focus for a moment, so the focus stays on this
+// desktop. Returns the hold, for the close button to start before the window goes; it always ends (each window takes
+// the focus again after a moment)
+type Win = { id: number; setFocusable(on: boolean): void; isFocusable(): boolean; once(ev: string, fn: () => void): void; isDestroyed(): boolean };
+type Remote = { getCurrentWindow(): Win; BrowserWindow: { getAllWindows(): Win[] } };
+const remoteOf = (w: Window): Remote | null => {
+    try { return (w as unknown as { require?: (m: string) => { remote?: Remote } }).require?.("electron").remote ?? null; } catch { return null; }
+};
 const quietClose = (pop: Window): (() => void) | null => {
     if (!Platform.isWin || pop === window) return null;
-    const winOf = (w: Window): Win | null => {
-        try { return (w as unknown as { require?: (m: string) => { remote?: { getCurrentWindow(): Win } } }).require?.("electron").remote?.getCurrentWindow() ?? null; } catch { return null; }
-    };
-    const main = winOf(window), own = winOf(pop);
-    if (!main || !own) return null;
+    const rm = remoteOf(window);
+    let own: Win | null = null;
+    try { own = remoteOf(pop)?.getCurrentWindow() ?? null; } catch { /* */ }
+    if (!rm || !own) return null;
+    const me = own.id;
+    let held = false;
     const hold = () => {
-        try { main.setFocusable(false); } catch { return; }
-        window.setTimeout(() => { try { if (!main.isDestroyed()) main.setFocusable(true); } catch { /* */ } }, 700);
+        if (held) return; held = true;
+        let others: Win[] = [];
+        try { others = rm.BrowserWindow.getAllWindows().filter((w) => w.id !== me && !w.isDestroyed() && w.isFocusable()); } catch { return; }
+        for (const w of others) try { w.setFocusable(false); } catch { /* */ }
+        window.setTimeout(() => { for (const w of others) try { if (!w.isDestroyed()) w.setFocusable(true); } catch { /* */ } }, 800);
     };
     try { own.once("close", hold); } catch { /* the close button still holds */ }
     return hold;
@@ -1014,16 +1023,35 @@ class Editor {
         const key = this.draftKey();
         const w = windows.get(key) ?? this.plugin.app.workspace.getLeavesOfType(VIEW).map((l) => l.view).find((v): v is VellumWindow => v instanceof VellumWindow && v.key === key);
         if (w) { if (page) this.draw(); void this.plugin.app.workspace.revealLeaf(w.leaf); raise(w.contentEl.win); return; }
-        // a new window opens maximized: the editor wants the room (its size is not remembered). It stays see-through while
-        // it grows and the editor draws, then shows once, finished: no small empty window that jumps and fills in. Only
-        // the new window is touched (its own, not the main one), and it always shows within two seconds
-        const leaf = this.plugin.app.workspace.openPopoutLeaf({ size: { width: 1280, height: 880 } });
+        // a new window opens maximized: the editor wants the room (its size is not remembered). It is made at the screen's
+        // size (no jump from a small window), kept see-through while it maximizes and the editor draws and fits, then
+        // fades in. Only the new window is touched (its own, not the main one); it always shows within two seconds
+        const sc = window.screen, leaf = this.plugin.app.workspace.openPopoutLeaf({ size: { width: sc.availWidth || 1280, height: sc.availHeight || 880 } });
         const win = leaf.getContainer().win;
-        const ew = win !== window ? (win as Window & { electronWindow?: { setOpacity?(o: number): void; maximize?(): void } }).electronWindow : undefined;
-        try { ew?.setOpacity?.(0); ew?.maximize?.(); } catch { /* not Electron */ }
-        const show = () => { window.clearTimeout(late); try { ew?.setOpacity?.(1); } catch { /* */ } };
+        type EW = { setOpacity?(o: number): void; maximize?(): void; isMaximized?(): boolean };
+        const ew = win !== window ? (win as Window & { electronWindow?: EW }).electronWindow : undefined;
+        const op = (o: number) => { try { ew?.setOpacity?.(o); } catch { /* not Electron */ } };
+        op(0); try { ew?.maximize?.(); } catch { /* */ }
+        let shown = false;
+        const show = () => {
+            if (shown) return; shown = true; window.clearTimeout(late);
+            let k = 0; const step = () => { k++; op(Math.min(1, k / 8)); if (k < 8) window.setTimeout(step, 20); };   // a fade of about 0.16 s
+            step();
+        };
         const late = window.setTimeout(show, 2000);
-        void leaf.setViewState({ type: VIEW, active: true, state: { key } }).then(() => win.requestAnimationFrame(() => win.requestAnimationFrame(show)), show);
+        // ready: the view drawn, the window maximized and its size the same for three frames (the editor has fitted to it)
+        const settle = () => {
+            let w0 = -1, h0 = -1, same = 0, n = 0;
+            const tick = () => {
+                if (shown) return;
+                const ok = !ew?.isMaximized || ew.isMaximized();
+                if (ok && win.innerWidth === w0 && win.innerHeight === h0) same++; else same = 0;
+                w0 = win.innerWidth; h0 = win.innerHeight;
+                if (same >= 3 || ++n > 90) win.requestAnimationFrame(() => win.requestAnimationFrame(show)); else win.requestAnimationFrame(tick);
+            };
+            win.requestAnimationFrame(tick);
+        };
+        void leaf.setViewState({ type: VIEW, active: true, state: { key } }).then(settle, show);
     }
     mount(container: HTMLElement) {
         this.escOff?.(); this.escOff = null;
