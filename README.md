@@ -238,7 +238,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 
 | Edit | |
 | :--- | :--- |
-| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Nudge 1 pt, with <kbd>Shift</kbd> one grid step |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Nudge 1 pt, with <kbd>Shift</kbd> one grid step (<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> work as the arrows everywhere) |
 | <kbd>Alt</kbd> · <kbd>Shift</kbd> while dragging | No snapping · keep the shape |
 | <kbd>Ctrl</kbd> <kbd>D</kbd> · <kbd>Delete</kbd> | Duplicate · delete |
 | <kbd>Ctrl</kbd> <kbd>G</kbd> · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd> | Group the chosen items · ungroup (a group, row or column: its items stay where they are) |
@@ -249,10 +249,10 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | View | |
 | :--- | :--- |
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> | Edit · Show · Map |
-| <kbd>[</kbd> · <kbd>]</kbd> | The screens list · the settings panel |
+| <kbd>Q</kbd> · <kbd>E</kbd> | The screens list · the settings panel |
 | <kbd>F</kbd> | Fit to the window (in the Map: Fit or Full) |
 | Middle button, drag · <kbd>Ctrl</kbd> + wheel | Move the view · zoom at the pointer (up to 1600 %) |
-| <kbd>Ctrl</kbd> <kbd>.</kbd> | Hide the bars (in full screen: leave it) |
+| <kbd>Tab</kbd> · <kbd>Shift</kbd> <kbd>F</kbd> | Hide the bars (in full screen: leave it) · full screen |
 | <kbd>←</kbd> <kbd>→</kbd> in Show | The previous · the next screen |
 | Arrows · <kbd>Enter</kbd> in the Map | The screen beside, above (the one it opens from) or below (the first it opens) · open it |
 

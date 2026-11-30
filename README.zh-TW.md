@@ -238,7 +238,7 @@ Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改�
 
 | 編輯 | |
 | :--- | :--- |
-| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | 移動 1 pt，按住 <kbd>Shift</kbd> 移動一格 |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> 或 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | 移動 1 pt，按住 <kbd>Shift</kbd> 移動一格（<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 在各處都等同方向鍵） |
 | 拖曳時按住 <kbd>Alt</kbd> · <kbd>Shift</kbd> | 不吸附 · 維持比例 |
 | <kbd>Ctrl</kbd> <kbd>D</kbd> · <kbd>Delete</kbd> | 複製 · 刪除 |
 | <kbd>Ctrl</kbd> <kbd>G</kbd> · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd> | 將選取的項目組成群組 · 解散群組、列或欄（項目留在原位） |
@@ -249,10 +249,10 @@ Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改�
 | 檢視 | |
 | :--- | :--- |
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> | Edit · Show · Map |
-| <kbd>[</kbd> · <kbd>]</kbd> | 畫面列表 · 設定面板 |
+| <kbd>Q</kbd> · <kbd>E</kbd> | 畫面列表 · 設定面板 |
 | <kbd>F</kbd> | 符合視窗（Map 中：Fit 或 Full） |
 | 按住滑鼠中鍵拖曳 · <kbd>Ctrl</kbd> + 滾輪 | 移動視野 · 以游標為中心縮放（最大 1600 %） |
-| <kbd>Ctrl</kbd> <kbd>.</kbd> | 隱藏工具列（全螢幕時：離開全螢幕） |
+| <kbd>Tab</kbd> · <kbd>Shift</kbd> <kbd>F</kbd> | 隱藏工具列（全螢幕時：離開全螢幕） · 全螢幕 |
 | Show 模式下 <kbd>←</kbd> <kbd>→</kbd> | 上一個 · 下一個畫面 |
 | Map 模式下方向鍵 · <kbd>Enter</kbd> | 選取同一列的相鄰畫面、上層畫面或第一個下層畫面 · 開啟該畫面 |
 
