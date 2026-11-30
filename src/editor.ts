@@ -1888,7 +1888,7 @@ class Editor {
             if (size) w.setCssStyles({ width: `${Math.min(size.w, rr.width - 16)}px`, height: `${size.h}px` });
             place(at?.x ?? rr.width - (size?.w ?? W) - 16, at?.y ?? top);
             let t = 0;
-            const ro = new ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(() => { if (!w.isConnected || !w.style.height && !w.style.width) return; try { setLocal("vellum:histSize", JSON.stringify({ w: w.offsetWidth, h: w.offsetHeight })); } catch { /* */ } }, 300); });
+            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => {   // the editor's window's own (see the stage's) window.clearTimeout(t); t = window.setTimeout(() => { if (!w.isConnected || !w.style.height && !w.style.width) return; try { setLocal("vellum:histSize", JSON.stringify({ w: w.offsetWidth, h: w.offsetHeight })); } catch { /* */ } }, 300); });
             ro.observe(w); this.histOff = () => ro.disconnect();
             head.addEventListener("pointerdown", (e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
