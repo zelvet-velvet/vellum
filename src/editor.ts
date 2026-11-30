@@ -1014,12 +1014,16 @@ class Editor {
         const key = this.draftKey();
         const w = windows.get(key) ?? this.plugin.app.workspace.getLeavesOfType(VIEW).map((l) => l.view).find((v): v is VellumWindow => v instanceof VellumWindow && v.key === key);
         if (w) { if (page) this.draw(); void this.plugin.app.workspace.revealLeaf(w.leaf); raise(w.contentEl.win); return; }
-        // a new window opens maximized: the editor wants the room (its size is not remembered)
+        // a new window opens maximized: the editor wants the room (its size is not remembered). It stays see-through while
+        // it grows and the editor draws, then shows once, finished: no small empty window that jumps and fills in. Only
+        // the new window is touched (its own, not the main one), and it always shows within two seconds
         const leaf = this.plugin.app.workspace.openPopoutLeaf({ size: { width: 1280, height: 880 } });
-        void leaf.setViewState({ type: VIEW, active: true, state: { key } }).then(() => {
-            const ew = (leaf.view.containerEl.win as Window & { electronWindow?: { maximize?(): void } }).electronWindow;
-            try { ew?.maximize?.(); } catch { /* not Electron */ }
-        });
+        const win = leaf.getContainer().win;
+        const ew = win !== window ? (win as Window & { electronWindow?: { setOpacity?(o: number): void; maximize?(): void } }).electronWindow : undefined;
+        try { ew?.setOpacity?.(0); ew?.maximize?.(); } catch { /* not Electron */ }
+        const show = () => { window.clearTimeout(late); try { ew?.setOpacity?.(1); } catch { /* */ } };
+        const late = window.setTimeout(show, 2000);
+        void leaf.setViewState({ type: VIEW, active: true, state: { key } }).then(() => win.requestAnimationFrame(() => win.requestAnimationFrame(show)), show);
     }
     mount(container: HTMLElement) {
         this.escOff?.(); this.escOff = null;
