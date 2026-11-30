@@ -126,33 +126,34 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
-// Windows: a window that closes hands the focus to another window of the app (Obsidian's main window, or another vault's),
-// and when that one is on another virtual desktop Windows switches to it. While the editor's window closes (its close
-// button, or the window's own), every other Obsidian window takes no focus for a moment, so the focus stays on this
-// desktop. Returns the hold, for the close button to start before the window goes; it always ends (each window takes
-// the focus again after a moment)
-type Win = { id: number; setFocusable(on: boolean): void; isFocusable(): boolean; once(ev: string, fn: () => void): void; isDestroyed(): boolean };
-type Remote = { getCurrentWindow(): Win; BrowserWindow: { getAllWindows(): Win[] } };
+type Rect = { x: number; y: number; width: number; height: number };
+type Win = { on(ev: string, fn: () => void): void; isDestroyed(): boolean; isMaximized(): boolean; getNormalBounds(): Rect };
+type Remote = { getCurrentWindow(): Win; screen?: { getAllDisplays(): { workArea: Rect }[] } };
 const remoteOf = (w: Window): Remote | null => {
     try { return (w as unknown as { require?: (m: string) => { remote?: Remote } }).require?.("electron").remote ?? null; } catch { return null; }
 };
-const quietClose = (pop: Window): (() => void) | null => {
-    if (!Platform.isWin || pop === window) return null;
-    const rm = remoteOf(window);
+// the editor's window where you left it: its size and place (or maximized), kept on this device as it changes; the next
+// window opens so. A place on no screen now (a monitor unplugged): none
+type Place = Rect & { max: boolean };
+const PLACE = "vellum:winAt";
+const keepPlace = (pop: Window) => {
+    if (pop === window || Platform.isMobile) return;
     let own: Win | null = null;
     try { own = remoteOf(pop)?.getCurrentWindow() ?? null; } catch { /* */ }
-    if (!rm || !own) return null;
-    const me = own.id;
-    let held = false;
-    const hold = () => {
-        if (held) return; held = true;
-        let others: Win[] = [];
-        try { others = rm.BrowserWindow.getAllWindows().filter((w) => w.id !== me && !w.isDestroyed() && w.isFocusable()); } catch { return; }
-        for (const w of others) try { w.setFocusable(false); } catch { /* */ }
-        window.setTimeout(() => { for (const w of others) try { if (!w.isDestroyed()) w.setFocusable(true); } catch { /* */ } }, 800);
-    };
-    try { own.once("close", hold); } catch { /* the close button still holds */ }
-    return hold;
+    if (!own) return;
+    const w = own;
+    let t = 0;
+    const save = () => { window.clearTimeout(t); t = window.setTimeout(() => { try { if (!w.isDestroyed()) setLocal(PLACE, JSON.stringify({ ...w.getNormalBounds(), max: w.isMaximized() })); } catch { /* */ } }, 400); };
+    for (const ev of ["resize", "move", "maximize", "unmaximize"]) try { w.on(ev, save); } catch { /* */ }
+};
+const placeOf = (): Place | null => {
+    let p: Place | null = null;
+    try { p = JSON.parse(getLocal(PLACE) ?? "null") as Place | null; } catch { return null; }
+    if (!p || !(p.width > 200 && p.height > 150)) return null;
+    if (p.max) return p;
+    const q = p, shows = (d: Rect) => q.x < d.x + d.width - 80 && q.x + q.width > d.x + 80 && q.y >= d.y - 8 && q.y < d.y + d.height - 80;   // its title bar on a screen
+    try { const sc = remoteOf(window)?.screen; if (sc && !sc.getAllDisplays().some((d) => shows(d.workArea))) return null; } catch { /* */ }
+    return p;
 };
 const colourUses = (d: Doc, name: string, to?: string, at?: (page: string, el: { block?: string; item?: string }, fill: boolean) => void) => {
     let n = 0; const screens = new Set<string>(), kinds: Record<string, number> = {};
@@ -1023,15 +1024,18 @@ class Editor {
         const key = this.draftKey();
         const w = windows.get(key) ?? this.plugin.app.workspace.getLeavesOfType(VIEW).map((l) => l.view).find((v): v is VellumWindow => v instanceof VellumWindow && v.key === key);
         if (w) { if (page) this.draw(); void this.plugin.app.workspace.revealLeaf(w.leaf); raise(w.contentEl.win); return; }
-        // a new window opens maximized: the editor wants the room (its size is not remembered). It is made at the screen's
-        // size (no jump from a small window), kept see-through while it maximizes and the editor draws and fits, then
-        // fades in. Only the new window is touched (its own, not the main one); it always shows within two seconds
-        const sc = window.screen, leaf = this.plugin.app.workspace.openPopoutLeaf({ size: { width: sc.availWidth || 1280, height: sc.availHeight || 880 } });
+        // a new window opens where you left the last one (its size and place, or maximized); the first time maximized.
+        // It is made at that size (no jump from a small window), kept see-through while it takes its place and the
+        // editor draws and fits, then fades in. Only the new window is touched (its own, not the main one); it always
+        // shows within two seconds
+        const at = placeOf(), sc = window.screen, max = !at || at.max;
+        const leaf = this.plugin.app.workspace.openPopoutLeaf({ size: max ? { width: sc.availWidth || 1280, height: sc.availHeight || 880 } : { width: at.width, height: at.height } });
         const win = leaf.getContainer().win;
-        type EW = { setOpacity?(o: number): void; maximize?(): void; isMaximized?(): boolean };
+        type EW = { setOpacity?(o: number): void; maximize?(): void; isMaximized?(): boolean; setBounds?(b: Rect): void };
         const ew = win !== window ? (win as Window & { electronWindow?: EW }).electronWindow : undefined;
         const op = (o: number) => { try { ew?.setOpacity?.(o); } catch { /* not Electron */ } };
-        op(0); try { ew?.maximize?.(); } catch { /* */ }
+        op(0);
+        try { if (max) ew?.maximize?.(); else ew?.setBounds?.({ x: at.x, y: at.y, width: at.width, height: at.height }); } catch { /* */ }
         let shown = false;
         const show = () => {
             if (shown) return; shown = true; window.clearTimeout(late);
@@ -1044,7 +1048,7 @@ class Editor {
             let w0 = -1, h0 = -1, same = 0, n = 0;
             const tick = () => {
                 if (shown) return;
-                const ok = !ew?.isMaximized || ew.isMaximized();
+                const ok = !max || !ew?.isMaximized || ew.isMaximized();
                 if (ok && win.innerWidth === w0 && win.innerHeight === h0) same++; else same = 0;
                 w0 = win.innerWidth; h0 = win.innerHeight;
                 if (same >= 3 || ++n > 90) win.requestAnimationFrame(() => win.requestAnimationFrame(show)); else win.requestAnimationFrame(tick);
@@ -1060,7 +1064,7 @@ class Editor {
         if (pop) container.empty();   // a phone: the editor lies over Obsidian on the body, which must keep the app (emptied, a close left a blank screen)
         const R = (this.root = container.createDiv({ cls: "vl vl-ws" + (Platform.isMobile ? " is-phone" : "") + (pop ? " is-pop" : ""), attr: { tabindex: "-1" } }));
         this.paint(R);
-        if (pop) this.quiet = quietClose(R.win);
+        if (pop) keepPlace(R.win);
         // keys: on the editor itself (it may be in another window); capture so Obsidian's own keys do not take them first
         // (the window's own capture phase: Obsidian takes Ctrl+S there before it reaches the editor)
         // a click in a side panel redraws it: the button it focused is gone and the focus falls to the page, so the last
@@ -1123,14 +1127,13 @@ class Editor {
     escOff: (() => void) | null = null;
     unmount() { this.escOff?.(); this.escOff = null; this.end(); this.root?.remove(); this.root = null; this.panel = null; this.drawCard(); }
     // its own tab or window closes with it (an empty one would be left on a phone too); over the app, it only goes
-    quiet: (() => void) | null = null;   // its window closing leaves the focus on this desktop (Windows)
-    // its window: gone at once (see-through first, so it isn't seen emptying), the focus kept on this desktop
+    // its window: gone at once (see-through first, so it isn't seen emptying)
     closeWs() {
         const w = windows.get(this.draftKey());
         if (!w || !this.root || !w.contentEl.contains(this.root)) { this.unmount(); return; }
         const win = w.contentEl.win;
         if (win !== window) try { (win as Window & { electronWindow?: { setOpacity?(o: number): void } }).electronWindow?.setOpacity?.(0); } catch { /* not Electron */ }
-        this.quiet?.(); w.leaf.detach();
+        w.leaf.detach();
     }
     draw() {
         const R = this.root; if (!R) return;
