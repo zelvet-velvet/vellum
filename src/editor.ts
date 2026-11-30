@@ -74,7 +74,7 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "notes", name: "Show the notes", desc: "Or hide them", icon: "message-square", key: "Shift+N" },
     { id: "overlay", name: "Show the overlay", desc: "Or hide it", icon: "grid-3x3", key: "Mod+'" },
     { id: "bars", name: "Hide the bars", desc: "Or show them; in full screen, leaves it", icon: "panel-top", key: "Tab" },
-    { id: "full", name: "Full screen", desc: "The editor alone on the monitor; again to leave", icon: "maximize", key: "Shift+F" },
+    { id: "full", name: "Full screen", desc: "The editor alone on the monitor; again to leave (on a Mac, Ctrl+Cmd+F too)", icon: "maximize", key: "Mod+Alt+F" },
 ];
 // the keys that can't be changed, listed so every key is in one place
 export const FIXED_KEYS: [string, string][] = [
@@ -3695,7 +3695,7 @@ class Editor {
             return true;
         }
         if (this.v.show && !this.v.map && !mod && (key === "ArrowLeft" || key === "ArrowRight" || key === "PageUp" || key === "PageDown")) { this.showGo(key === "ArrowLeft" || key === "PageUp" ? -1 : 1); return true; }
-        if (is("full")) { if (this.full()) void this.root?.doc.exitFullscreen(); else this.fullOn(); return true; }
+        if (is("full") || (Platform.isMacOS && e.ctrlKey && e.metaKey && !e.altKey && !e.shiftKey && k === "f")) { if (this.full()) void this.root?.doc.exitFullscreen(); else this.fullOn(); return true; }
         if (is("bars") && this.full()) { void this.root?.doc.exitFullscreen(); return true; }   // Esc may not reach a pop-out window
         if (is("bars")) { this.setBars(this.v.bars === false); return true; }
         if (e.key === "Escape" && !this.sel && this.full()) { void this.root?.doc.exitFullscreen(); return true; }
