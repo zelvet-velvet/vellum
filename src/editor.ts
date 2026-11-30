@@ -59,8 +59,8 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "map", name: "Map", desc: "Every screen as a tree", icon: "network", key: "3" },
     { id: "prev", name: "Previous screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-up", key: "R" },
     { id: "next", name: "Next screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-down", key: "F" },
-    { id: "screens", name: "Screens list", desc: "Open or close the list on the left", icon: "sidebar-left", key: "Q" },
-    { id: "panel", name: "Settings panel", desc: "Open or close the panel on the right, in Edit", icon: "sidebar-right", key: "E" },
+    { id: "screens", name: "Screens list", desc: "Open or close the list on the left; [ too", icon: "sidebar-left", key: "Q" },
+    { id: "panel", name: "Settings panel", desc: "Open or close the panel on the right, in Edit; ] too", icon: "sidebar-right", key: "E" },
     { id: "save", name: "Save", desc: "Write the screens to their files", icon: "save", key: "Mod+S" },
     { id: "undo", name: "Undo", desc: "", icon: "undo-2", key: "Mod+Z" },
     { id: "redo", name: "Redo", desc: "Mod+Y too", icon: "redo-2", key: "Mod+Shift+Z" },
@@ -3660,8 +3660,9 @@ class Editor {
         if (is("duplicate")) { this.duplicate(); return true; }
         for (const m of ["edit", "show", "map"] as const) if (is(m)) { if ((m === "map") !== !!this.v.map || (m === "show") !== (!!this.v.show && !this.v.map)) this.setMode(m); return true; }
         if ((is("prev") || is("next")) && !this.v.map) { this.showGo(is("prev") ? -1 : 1); return true; }
-        if (is("screens")) { this.flipRail(); return true; }
-        if (is("panel") && editing && !Platform.isMobile) { this.flipPanel(); return true; }
+        const free = (k: string) => c === k && !KEY_ACTIONS.some((a) => keyOf(a.id) === c);   // [ and ] too, unless set as another key
+        if (is("screens") || free("[")) { this.flipRail(); return true; }
+        if ((is("panel") || free("]")) && editing && !Platform.isMobile) { this.flipPanel(); return true; }
         if (is("notes") && editing) { this.toggleMarks(); return true; }
         if (is("note") && editing) { this.markTool(); return true; }
         // Measure: its key or Alt, held before the press, then a drag (the same: a crosshair, a measure wherever it starts);

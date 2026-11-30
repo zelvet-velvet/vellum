@@ -249,7 +249,7 @@ Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改�
 | 檢視 | |
 | :--- | :--- |
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> | Edit · Show · Map |
-| <kbd>Q</kbd> · <kbd>E</kbd> | 畫面列表 · 設定面板 |
+| <kbd>Q</kbd> 或 <kbd>[</kbd> · <kbd>E</kbd> 或 <kbd>]</kbd> | 畫面列表 · 設定面板 |
 | <kbd>R</kbd> · <kbd>F</kbd> | 上一個 · 下一個畫面（沿畫面列表上下，Edit 與 Show 模式） |
 | <kbd>G</kbd> | 符合視窗（Map 中：Fit 或 Full） |
 | 按住滑鼠中鍵拖曳 · <kbd>Ctrl</kbd> + 滾輪 | 移動視野 · 以游標為中心縮放（最大 1600 %） |

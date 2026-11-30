@@ -249,7 +249,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | View | |
 | :--- | :--- |
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> | Edit · Show · Map |
-| <kbd>Q</kbd> · <kbd>E</kbd> | The screens list · the settings panel |
+| <kbd>Q</kbd> or <kbd>[</kbd> · <kbd>E</kbd> or <kbd>]</kbd> | The screens list · the settings panel |
 | <kbd>R</kbd> · <kbd>F</kbd> | The previous · the next screen (up and down the screens list), in Edit and Show |
 | <kbd>G</kbd> | Fit to the window (in the Map: Fit or Full) |
 | Middle button, drag · <kbd>Ctrl</kbd> + wheel | Move the view · zoom at the pointer (up to 1600 %) |
