@@ -3706,14 +3706,23 @@ class Editor {
         if (d && this.sel?.block) { this.nudge(d[0] * (e.shiftKey ? grid() : 1), d[1] * (e.shiftKey ? grid() : 1)); return true; }
         return false;
     }
+    // the arrow keys: a run of moves is one undo step. A press joins the run when the same thing is chosen, the last press
+    // was under a second ago and nothing else made a step since (a held key: one run). A run starts only from a press
+    // that made a step, so nothing is left out of undo
+    nudgeRun: { key: string; at: number; past: number } | null = null;
     nudge(dx: number, dy: number) {
         const f = this.item(), b = this.block(), many = this.many, mi = this.manyItems;
-        if (mi.length) { this.edit(() => { for (const { it } of mi) { const [ax, ay] = axes(it.g); if (it.w !== "fill") it.dx = (it.dx ?? 0) + (ax > 0 ? -dx : dx); if (it.h !== "fill") it.dy = (it.dy ?? 0) + (ay > 0 ? -dy : dy); } }, false); return; }
-        if (many.length) { const p = this.page()!; this.edit(() => { for (const g of many) { const R = this.room(p, g), keep = !g.bleed && inRoom(g, R); g.x += dx; g.y += dy; if (keep) clampTo(g, R, false); } }, false); return; }
+        const key = JSON.stringify([this.sel, many.map((g) => g.id), mi.map((x) => x.it.id)]), now = Date.now(), run = this.nudgeRun;
+        const join = !!run && run.key === key && now - run.at < 1000 && this.past.length === run.past;
+        const step: Step = join ? "none" : "design", before = this.past.length;
+        const after = () => { this.nudgeRun = join && run ? { ...run, at: now } : this.past.length > before ? { key, at: now, past: this.past.length } : null; };
+        if (mi.length) { this.edit(() => { for (const { it } of mi) { const [ax, ay] = axes(it.g); if (it.w !== "fill") it.dx = (it.dx ?? 0) + (ax > 0 ? -dx : dx); if (it.h !== "fill") it.dy = (it.dy ?? 0) + (ay > 0 ? -dy : dy); } }, false, step); after(); return; }
+        if (many.length) { const p = this.page()!; this.edit(() => { for (const g of many) { const R = this.room(p, g), keep = !g.bleed && inRoom(g, R); g.x += dx; g.y += dy; if (keep) clampTo(g, R, false); } }, false, step); after(); return; }
         this.edit(() => {
             if (f) { const [ax, ay] = axes(f.item.g); if (f.item.w !== "fill") f.item.dx = (f.item.dx ?? 0) + (ax > 0 ? -dx : dx); if (f.item.h !== "fill") f.item.dy = (f.item.dy ?? 0) + (ay > 0 ? -dy : dy); }
             else if (b) { const p = this.page()!, R = this.room(p, b), keep = !b.bleed && inRoom(b, R); b.x += dx; b.y += dy; if (keep) clampTo(b, R, false); }
-        });
+        }, true, step);
+        after();
     }
     duplicate() {
         const f = this.item(), b = this.block(), p = this.page(), many = this.many, mi = this.manyItems, mk = this.mark();
