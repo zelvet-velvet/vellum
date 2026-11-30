@@ -57,6 +57,8 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "edit", name: "Edit", desc: "Frames and safe areas", icon: "pencil", key: "1" },
     { id: "show", name: "Show", desc: "The screen alone", icon: "play", key: "2" },
     { id: "map", name: "Map", desc: "Every screen as a tree", icon: "network", key: "3" },
+    { id: "prev", name: "Previous screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-left", key: "R" },
+    { id: "next", name: "Next screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-right", key: "T" },
     { id: "screens", name: "Screens list", desc: "Open or close the list on the left", icon: "sidebar-left", key: "Q" },
     { id: "panel", name: "Settings panel", desc: "Open or close the panel on the right, in Edit", icon: "sidebar-right", key: "E" },
     { id: "save", name: "Save", desc: "Write the screens to their files", icon: "save", key: "Mod+S" },
@@ -3657,6 +3659,7 @@ class Editor {
         if (is("redo") || (mod && !e.shiftKey && !e.altKey && k === "y")) { this.redo(); return true; }
         if (is("duplicate")) { this.duplicate(); return true; }
         for (const m of ["edit", "show", "map"] as const) if (is(m)) { if ((m === "map") !== !!this.v.map || (m === "show") !== (!!this.v.show && !this.v.map)) this.setMode(m); return true; }
+        if ((is("prev") || is("next")) && !this.v.map) { this.showGo(is("prev") ? -1 : 1); return true; }
         if (is("screens")) { this.flipRail(); return true; }
         if (is("panel") && editing && !Platform.isMobile) { this.flipPanel(); return true; }
         if (is("notes") && editing) { this.toggleMarks(); return true; }
