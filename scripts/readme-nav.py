@@ -14,6 +14,9 @@ One colour for both themes (a warm grey of the banner's tone, the other language
 theme: GitHub picks a <picture> source by its own theme only through a script it doesn't load for signed-in visitors,
 who then got the system's theme's picture on a page of the other.
 
+The older pictures in assets/nav (<lang>-links, -lang-en, -lang-zh, -meta-gap) are kept: Obsidian's website shows a
+cached copy of an older README that still uses them.
+
 Writes assets/nav/<lang>-<name>.svg for English and Traditional Chinese, then the rows
 between <!-- nav --> and <!-- /nav --> in README.md and README.zh-TW.md.
 
@@ -120,8 +123,10 @@ def row(items: list, h: int) -> list:
 
 
 def cell(share: float, src: str, alt: str, href) -> str:
-    """align="middle" so the picture sits in the middle of its cell on GitHub, not on the text's baseline"""
-    img = f'<img src="{src}" width="100%" align="middle" alt="{alt}">'
+    """align="middle" so the picture sits in the middle of its cell on GitHub, not on the text's baseline. No width: the
+    picture fills its cell by itself (its size is larger than any cell, and the sites cap pictures at their box), and
+    Obsidian's own README view read width="100%" as 100 px, every label a different size"""
+    img = f'<img src="{src}" align="middle" alt="{alt}">'
     return f'<td width="{share:.2f}%">' + (f'<a href="{href}">{img}</a>' if href else img) + "</td>"
 
 
@@ -131,8 +136,6 @@ def write(name: str, svg: str):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for f in os.listdir(OUT):
-        if f.endswith(".svg"): os.remove(os.path.join(OUT, f))
     for lang in LINKS:
         links = row([link_item(n, l) for n, l in zip(ICON_OF, LINKS[lang])], H)
         meta = row([meta_item(label, sq) for _, label, sq, _, _ in META[lang]], META_H)
