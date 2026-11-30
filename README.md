@@ -250,8 +250,8 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | :--- | :--- |
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> | Edit · Show · Map |
 | <kbd>Q</kbd> or <kbd>[</kbd> · <kbd>E</kbd> or <kbd>]</kbd> | The screens list · the settings panel |
-| <kbd>R</kbd> · <kbd>F</kbd> | The previous · the next screen (up and down the screens list), in Edit and Show |
-| <kbd>G</kbd> | Fit to the window (in the Map: Fit or Full) |
+| <kbd>T</kbd> · <kbd>G</kbd> | The previous · the next screen (up and down the screens list), in Edit and Show |
+| <kbd>F</kbd> | Fit to the window (in the Map: Fit or Full) |
 | Middle button, drag · <kbd>Ctrl</kbd> + wheel | Move the view · zoom at the pointer (up to 1600 %) |
 | <kbd>`</kbd> or <kbd>Ctrl</kbd> <kbd>.</kbd> · <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>F</kbd> | Hide the bars (in full screen: leave it) · full screen (on a Mac, <kbd>Ctrl</kbd> <kbd>Cmd</kbd> <kbd>F</kbd> too) |
 | <kbd>←</kbd> <kbd>→</kbd> in Show | The previous · the next screen |
