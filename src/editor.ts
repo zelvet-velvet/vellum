@@ -5494,4 +5494,3 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     for (const ev of ["create", "modify", "delete"] as const) plugin.registerEvent(v.on(ev as "modify", (f) => touched(f.path)));
     plugin.registerEvent(v.on("rename", (f, old) => { touched(f.path); touched(old); }));
 }
-
