@@ -64,10 +64,17 @@
 /* blocks: a thin faint frame while editing, the chosen one in the selection colour (as chosen items), its kind only as the
    tag's icon; nothing in Show (the real page) */
 .vl-block { position: absolute; box-sizing: border-box; overflow: hidden; z-index: 1; --vl-own: 0 0 transparent; box-shadow: var(--vl-own); --k: var(--vl-sel, var(--interactive-accent)); --vl-frame: color-mix(in srgb, var(--text-faint) 70%, transparent); }
-.vl-screen:not(.is-show) .vl-block { outline: calc(1px * var(--vl-iz, 1)) dashed var(--vl-frame); outline-offset: calc(-1px * var(--vl-iz, 1)); cursor: move; }
-.vl-screen:not(.is-show) .vl-block.is-sel { outline: calc(2px * var(--vl-iz, 1)) solid var(--k); overflow: visible; z-index: 2; }
+.vl-screen:not(.is-show) .vl-block { cursor: move; }
+/* a block's frame (Edit): drawn on a layer that undoes the zoom, one device pixel wide (two when chosen) at any zoom, its
+   dashes whole device pixels, so it never smudges onto a thin line beside it. (An outline's width is rounded to whole
+   pixels of the zoomed screen: it drew 16 px wide at 1600 %.) --fc colour, --ft width, --fp the dash (100%: solid), --fl
+   a dash and its gap; drawPage sets the --vl-f… sizes for the monitor's pixel ratio */
+.vl-screen:not(.is-show) .vl-block, .vl-spill > .vl-block { --fc: var(--vl-frame); --ft: var(--vl-f1, 1px); --fp: var(--vl-fdp, 4px); --fl: var(--vl-fdl, 7px); }
+.vl-screen:not(.is-show) .vl-block::after, .vl-spill > .vl-block::after { content: ""; position: absolute; left: 0; top: 0; z-index: 30; width: calc(100% * var(--vl-z, 1)); height: calc(100% * var(--vl-z, 1)); transform: scale(var(--vl-iz, 1)); transform-origin: 0 0; pointer-events: none;
+    background: linear-gradient(90deg, var(--fc) var(--fp), transparent 0) 0 0 / var(--fl) var(--ft) repeat-x, linear-gradient(90deg, var(--fc) var(--fp), transparent 0) 0 100% / var(--fl) var(--ft) repeat-x, linear-gradient(180deg, var(--fc) var(--fp), transparent 0) 0 0 / var(--ft) var(--fl) repeat-y, linear-gradient(180deg, var(--fc) var(--fp), transparent 0) 100% 0 / var(--ft) var(--fl) repeat-y; }
+.vl-screen:not(.is-show) .vl-block.is-sel { --fc: var(--k); --ft: var(--vl-f2, 2px); --fp: 100%; overflow: visible; z-index: 2; }
 /* an item of it chosen: the block a thin dashed line, so the item's own ring is what reads as chosen; its tag still drags it */
-.vl-screen:not(.is-show) .vl-block.is-sel.is-host, .vl-spill > .vl-block.is-sel.is-host { outline: calc(1px * var(--vl-iz, 1)) dashed color-mix(in srgb, var(--k) 70%, transparent); }
+.vl-screen:not(.is-show) .vl-block.is-sel.is-host, .vl-spill > .vl-block.is-sel.is-host { --fc: color-mix(in srgb, var(--k) 70%, transparent); --ft: var(--vl-f1, 1px); --fp: var(--vl-fdp, 4px); }
 .vl-screen:not(.is-show) .vl-block.is-holds { overflow: visible; z-index: 2; }   /* some of several chosen items: they show past its edge */
 .vl-tag { position: absolute; left: var(--vl-rtl, 0px); top: 0; display: flex; align-items: center; gap: 4px; height: calc(var(--vl-ls, 11) * 1.4px); font: 600 calc(var(--vl-ls, 11) * 1px)/1.4 var(--font-interface); color: var(--k); padding: 0 2px; white-space: nowrap; pointer-events: none; opacity: 0; transform-origin: 0 0; transform: scale(var(--vl-iz, 1)) translateY(-100%); }   /* drawn at monitor size, then scaled as a whole (as the size label): the text stays centred at any zoom */
 .vl-block.is-sel > .vl-tag, .vl-screen:not(.is-show) .vl-block:hover > .vl-tag { opacity: 1; }
@@ -392,7 +399,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-iconpick { max-height: 172px; overflow-y: auto; padding: 1px; }
 
 /* a frame's blocks on a page that inherits them: faded and locked while editing; an override has a small mark */
-.vl-screen:not(.is-show) .vl-block.is-inh { opacity: 0.5; cursor: pointer; outline-style: dotted; }
+.vl-screen:not(.is-show) .vl-block.is-inh { opacity: 0.5; cursor: pointer; --fp: var(--vl-f1, 1px); --fl: calc(var(--vl-f1, 1px) * 3); }   /* dotted */
 .vl-screen:not(.is-show) .vl-block.is-inh.is-sel { opacity: 0.75; z-index: 1; overflow: hidden; }   /* chosen, it stays under the page's own blocks */
 .vl-tagi { display: inline-flex; vertical-align: -1px; margin-right: 2px; --icon-size: calc(var(--vl-ls, 11) * 0.82px); --icon-stroke: 2.5px; }
 .vl-tag > .vl-tagi { vertical-align: 0; margin-right: 0; --icon-stroke: 3px; }   /* in a block's tag the flex row centres it */
@@ -951,7 +958,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 }
 /* area selection: the box being dragged, the blocks it touches, a group (no grip: they move together) */
 .vl-marq { position: absolute; z-index: 9; pointer-events: none; border: calc(1px * var(--vl-iz, 1)) solid var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }
-.vl-screen:not(.is-show) .vl-block.is-hit { outline: calc(2px * var(--vl-iz, 1)) solid color-mix(in srgb, var(--interactive-accent) 70%, transparent); }
+.vl-screen:not(.is-show) .vl-block.is-hit { --fc: color-mix(in srgb, var(--interactive-accent) 70%, transparent); --ft: var(--vl-f2, 2px); --fp: 100%; }
 .vl-screen:not(.is-show) .vl-block.is-many { overflow: hidden; }
 .vl-marq.is-deep { border-style: dashed; }
 .vl.vl.vl.is-holding.is-holding.is-holding, .vl.vl.vl.is-holding.is-holding.is-holding * { cursor: crosshair; }
@@ -990,11 +997,12 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-screen.vl-screen.vl-screen.is-marking.is-marking.is-marking, .vl-screen.vl-screen.vl-screen.is-marking.is-marking.is-marking *, .vl-screen.vl-screen.vl-screen.is-marking.is-marking.is-marking ~ .vl-marks * { cursor: crosshair; }
 /* blocks past the screen's edge, faded, outside it (the screen clips its own copy, round corners and all) */
 .vl-spill { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
-.vl-spill > .vl-block { opacity: 0.4; pointer-events: auto; cursor: move; outline: calc(1px * var(--vl-iz, 1)) dashed var(--vl-frame); outline-offset: calc(-1px * var(--vl-iz, 1)); }
+.vl-spill > .vl-block { opacity: 0.4; pointer-events: auto; cursor: move; }
 .vl-spill > .vl-block.is-draft { opacity: 0.6; }   /* a draft: beside the screen, never part of it */
-.vl-spill > .vl-block.is-sel { opacity: 0.75; outline: calc(2px * var(--vl-iz, 1)) solid var(--k); }
+.vl-spill > .vl-block.is-sel { opacity: 0.75; --fc: var(--k); --ft: var(--vl-f2, 2px); --fp: 100%; }
 .vl-spill > .vl-block:not(.is-inh) { overflow: visible; }   /* its items past the screen show faded, as inside it */
 /* items past their block's edge (the block not chosen): a faded copy over the block, its inside cut away */
+.vl-screen:not(.is-show) .vl-block.vl-past::after { display: none; }
 .vl-screen:not(.is-show) .vl-block.vl-past { overflow: visible; opacity: 0.45; outline: none; clip-path: polygon(evenodd, -9999px -9999px, 9999px -9999px, 9999px 9999px, -9999px 9999px, -9999px -9999px, 0 0, 0 100%, 100% 100%, 100% 0, 0 0); }
 .vl-screen:not(.is-show) .vl-block.vl-past:hover { opacity: 0.7; }
 .vl-block.vl-past > :not(.vl-it) { display: none; }

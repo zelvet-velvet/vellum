@@ -2501,6 +2501,10 @@ class Editor {
         if (bg) { scr.style.background = colorOf(this.theme, bg); phone.style.background = scr.style.background; }
         Object.assign(scr.style, { width: `${W}px`, height: `${H}px`, transform: `scale(${z})`, borderRadius: `${dev.radius}px` });
         scr.style.setProperty("--vl-iz", String(1 / z)); scr.style.setProperty("--vl-ls", String(editCfg.labelSize));   // handles, outlines and labels keep their size on the monitor at any zoom
+        {   // the blocks' frames: whole device pixels (see .vl-block::after)
+            const dpr = phone.win.devicePixelRatio || 1, dp = (v: number) => `${Math.max(1, Math.round(v * dpr)) / dpr}px`;
+            phone.setCssProps({ "--vl-z": String(z), "--vl-f1": dp(1), "--vl-f2": dp(2), "--vl-fdp": dp(4), "--vl-fdl": dp(7) });
+        }
         scr.win.requestAnimationFrame(() => crisp(scr, z));
         // the device: status bar, cut-out, home indicator; safe areas shaded while editing
         // the bar is as high as the doc's top safe area when that is set, else the device's
@@ -5276,9 +5280,10 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
 
 // thin lines and outlines on whole device pixels. The screen is drawn at its own size and scaled (zoom × the monitor's
 // pixel ratio), so a 1 pt line can start part way into a device pixel and be smudged over two: equal lines then look
-// unequal. Each block or item that is thin (1.5 pt or less across) or has its own outline is moved (by under half a
-// device pixel) so its edges sit on whole device pixels; its thin size and its outline are rounded the same way, never
-// under one device pixel. Blocks first: their items are measured where the blocks ended up
+// unequal. Every block (its frame sits on its edges), and each item that is thin (1.5 pt or less across) or has its own
+// outline, is moved (by under half a device pixel) so its edges sit on whole device pixels; its size (a thin item's thin
+// side) and its outline are rounded the same way, never under one device pixel. Blocks first: their items are measured
+// where the blocks ended up
 function crisp(scr: HTMLElement, z: number) {
     if (!scr.isConnected || z <= 0) return;
     const dpr = scr.win.devicePixelRatio || 1, u = z * dpr;   // device pixels per screen point
@@ -5289,7 +5294,7 @@ function crisp(scr: HTMLElement, z: number) {
         for (const el of els) el.setCssStyles({ translate: "" });
         const plan = els.map((el) => {
             const r = el.getBoundingClientRect(), w = r.width / z, h = r.height / z, thinW = w <= 1.5, thinH = h <= 1.5;
-            return { el, r, w, h, thinW, thinH, out: own(el) };
+            return { el, r, w, h, thinW, thinH, out: sel === ".vl-block" || own(el) };
         }).filter((x) => x.r.width > 0 && x.r.height > 0 && (x.thinW || x.thinH || x.out));
         // sizes first (one held by its bottom or right edge moves with its size), then measured again for its place
         for (const { el, w, h, thinW, thinH, out } of plan) {
