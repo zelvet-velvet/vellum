@@ -1,8 +1,10 @@
 <p align="center">
-  <img src="assets/banner.svg" width="100%" alt="Vellum：app 畫面的草稿在輸送帶上逐塊建好，agent 放上最後一塊，成品畫面送出。草稿進，畫面出。"><br>
-  <img src="assets/nav/zh-links.svg" width="100.00%" alt="為何選 Vellum · 安裝 · 快速開始 · 搭配 agent · 檔案格式 · 快捷鍵 · 常見問題"><br>
-  <a href="README.md"><img src="assets/nav/zh-lang-en.svg" width="9.59%" alt="English"></a><img src="assets/nav/zh-lang-zh.svg" width="9.59%" alt="繁體中文"><img src="assets/nav/zh-meta-gap.svg" width="30.81%" alt=""><a href="https://github.com/zelvet-velvet/vellum/releases/latest"><img src="assets/nav/zh-release.svg" width="15.30%" alt="最新版本"></a><a href="https://obsidian.md"><img src="assets/nav/zh-obsidian.svg" width="21.83%" alt="Obsidian 1.6.6 以上"></a><a href="LICENSE"><img src="assets/nav/zh-license.svg" width="12.85%" alt="MIT 授權"></a>
+  <img src="assets/banner.svg" width="100%" alt="Vellum：app 畫面的草稿在輸送帶上逐塊建好，agent 放上最後一塊，成品畫面送出。草稿進，畫面出。">
 </p>
+<!-- nav -->
+<table><tr><td width="18.90%"><a href="#-為何不用-artifact-或-canvas"><img src="assets/nav/zh-star.svg" width="100%" align="middle" alt="為何選 Vellum"></a></td><td width="10.80%"><a href="#-安裝"><img src="assets/nav/zh-download.svg" width="100%" align="middle" alt="安裝"></a></td><td width="14.10%"><a href="#-快速開始"><img src="assets/nav/zh-play.svg" width="100%" align="middle" alt="快速開始"></a></td><td width="15.30%"><a href="#-搭配-agent"><img src="assets/nav/zh-robot.svg" width="100%" align="middle" alt="搭配 agent"></a></td><td width="14.30%"><a href="#-檔案格式"><img src="assets/nav/zh-braces.svg" width="100%" align="middle" alt="檔案格式"></a></td><td width="12.70%"><a href="#-快捷鍵"><img src="assets/nav/zh-keyboard.svg" width="100%" align="middle" alt="快捷鍵"></a></td><td width="13.90%"><a href="#-常見問題"><img src="assets/nav/zh-question.svg" width="100%" align="middle" alt="常見問題"></a></td></tr></table>
+<table><tr><td width="19.80%"><a href="README.md"><img src="assets/nav/zh-lang.svg" width="100%" align="middle" alt="English"></a></td><td width="25.40%"><a href="https://github.com/zelvet-velvet/vellum/releases/latest"><img src="assets/nav/zh-release.svg" width="100%" align="middle" alt="最新版本"></a></td><td width="31.70%"><a href="https://obsidian.md"><img src="assets/nav/zh-obsidian.svg" width="100%" align="middle" alt="Obsidian 1.6.6 以上"></a></td><td width="23.10%"><a href="LICENSE"><img src="assets/nav/zh-license.svg" width="100%" align="middle" alt="MIT 授權"></a></td></tr></table>
+<!-- /nav -->
 
 於儲存庫內以真實裝置外框排版 app 畫面，不需另開設計工具、網站或註冊帳號。每個畫面存為一個小型 JSON 檔，agent 可得知每個元件的位置，並與你修改同一批檔案。
 
