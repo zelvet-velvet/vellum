@@ -1603,10 +1603,13 @@ class Editor {
                 // Full: the chosen screen's whole tree (every screen with no screen chosen) in the window, inside the
                 // map's padding and clear of the pill, up to 200 px a screen
                 const rw = this.wall.clientWidth - 66, rh = this.wall.clientHeight - 130, fits = (t: number) => { const z = size(t, cur?.id); return z.w <= rw && z.h <= rh; };
-                let lo = 2, hi = 200;
-                if (fits(hi)) lo = hi;
-                else for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-                this.setView({ mapTW: this.mapClamp(Math.floor(lo * 10) / 10) });
+                // a window with no size yet (just opened): the zoom as it was; Full fits once the window has its size
+                if (rw > 40 && rh > 40) {
+                    let lo = 2, hi = 200;
+                    if (fits(hi)) lo = hi;
+                    else for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+                    this.setView({ mapTW: this.mapClamp(Math.floor(lo * 10) / 10) });
+                }
             }
             lay(this.mapW());
             this.mapLay = lay;
