@@ -128,12 +128,12 @@ const designOf = (s: string) => {
 };
 type Rect = { x: number; y: number; width: number; height: number };
 type Win = { on(ev: string, fn: () => void): void; isDestroyed(): boolean; isMaximized(): boolean; getNormalBounds(): Rect };
-type Remote = { getCurrentWindow(): Win; screen?: { getAllDisplays(): { workArea: Rect }[] } };
+type Remote = { getCurrentWindow(): Win };
 const remoteOf = (w: Window): Remote | null => {
     try { return (w as unknown as { require?: (m: string) => { remote?: Remote } }).require?.("electron").remote ?? null; } catch { return null; }
 };
-// the editor's window where you left it: its size and place (or maximized), kept on this device as it changes; the next
-// window opens so. A place on no screen now (a monitor unplugged): none
+// the editor's window at the size you left it (or maximized), kept on this device as it changes; the next window opens
+// at that size, in the middle of the screen
 type Place = Rect & { max: boolean };
 const PLACE = "vellum:winAt";
 const keepPlace = (pop: Window) => {
@@ -150,9 +150,6 @@ const placeOf = (): Place | null => {
     let p: Place | null = null;
     try { p = JSON.parse(getLocal(PLACE) ?? "null") as Place | null; } catch { return null; }
     if (!p || !(p.width > 200 && p.height > 150)) return null;
-    if (p.max) return p;
-    const q = p, shows = (d: Rect) => q.x < d.x + d.width - 80 && q.x + q.width > d.x + 80 && q.y >= d.y - 8 && q.y < d.y + d.height - 80;   // its title bar on a screen
-    try { const sc = remoteOf(window)?.screen; if (sc && !sc.getAllDisplays().some((d) => shows(d.workArea))) return null; } catch { /* */ }
     return p;
 };
 const colourUses = (d: Doc, name: string, to?: string, at?: (page: string, el: { block?: string; item?: string }, fill: boolean) => void) => {
@@ -1024,12 +1021,18 @@ class Editor {
         const key = this.draftKey();
         const w = windows.get(key) ?? this.plugin.app.workspace.getLeavesOfType(VIEW).map((l) => l.view).find((v): v is VellumWindow => v instanceof VellumWindow && v.key === key);
         if (w) { if (page) this.draw(); void this.plugin.app.workspace.revealLeaf(w.leaf); raise(w.contentEl.win); return; }
-        // a new window opens where you left the last one (its size and place, or maximized); the first time maximized.
+        // a new window opens in the middle of the screen, at the size you left the last one (or maximized); the first
+        // time 80 % of the screen.
         // It is made at that size (no jump from a small window), kept see-through while it takes its place and the
         // editor draws and fits, then fades in. Only the new window is touched (its own, not the main one); it always
         // shows within two seconds
-        const at = placeOf(), sc = window.screen, max = !at || at.max;
-        const leaf = this.plugin.app.workspace.openPopoutLeaf({ size: max ? { width: sc.availWidth || 1280, height: sc.availHeight || 880 } : { width: at.width, height: at.height } });
+        // the first time: 80 % of the screen Obsidian is on, in its middle (not maximized)
+        const sc = window.screen as Screen & { availLeft?: number; availTop?: number }, SW = sc.availWidth || 1280, SH = sc.availHeight || 880;
+        const first: Place = { x: Math.round((sc.availLeft ?? 0) + SW * 0.1), y: Math.round((sc.availTop ?? 0) + SH * 0.1), width: Math.round(SW * 0.8), height: Math.round(SH * 0.8), max: false };
+        // always in the middle of that screen, at the size you left it (no bigger than the screen)
+        const kept = placeOf() ?? first, w0 = Math.min(kept.width, SW), h0 = Math.min(kept.height, SH);
+        const at: Place = { x: Math.round((sc.availLeft ?? 0) + (SW - w0) / 2), y: Math.round((sc.availTop ?? 0) + (SH - h0) / 2), width: w0, height: h0, max: kept.max }, max = at.max;
+        const leaf = this.plugin.app.workspace.openPopoutLeaf({ size: max ? { width: SW, height: SH } : { width: at.width, height: at.height } });
         const win = leaf.getContainer().win;
         type EW = { setOpacity?(o: number): void; maximize?(): void; isMaximized?(): boolean; setBounds?(b: Rect): void };
         const ew = win !== window ? (win as Window & { electronWindow?: EW }).electronWindow : undefined;
