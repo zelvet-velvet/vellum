@@ -1057,7 +1057,8 @@ class Editor {
         {   // the editor resized (its window, full screen, a side folded): Fit fits again, and the Map's Full (a new window
             // is drawn before it has its size)
             let raf = 0;
-            new ResizeObserver(() => {
+            // the editor's own window's observer: one from Obsidian's main window never hears an element in a pop-out
+            new (R.win as Window & typeof globalThis).ResizeObserver(() => {
                 if (!R.isConnected) return;
                 window.cancelAnimationFrame(raf);
                 raf = window.requestAnimationFrame(() => {
