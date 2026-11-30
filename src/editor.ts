@@ -1061,7 +1061,7 @@ class Editor {
                 if (!R.isConnected) return;
                 window.cancelAnimationFrame(raf);
                 raf = window.requestAnimationFrame(() => {
-                    if ((this.v.fit || (this.v.map && this.v.mapFit !== false)) && this.pending === null) this.drawPages();
+                    if ((this.v.fit || (this.v.map && this.v.mapFit !== false)) && this.pending === null) { this.drawPages(); if (this.v.fit) this.centreSoon(); }
                 });
             }).observe(R);
         }
@@ -1208,9 +1208,9 @@ class Editor {
     fullOn() {
         const R = this.root; if (!R || this.full()) return;
         const { rail, panel } = this.v, d = R.doc;
-        const off = () => { if (this.full()) return; d.removeEventListener("fullscreenchange", off); this.setView({ rail, panel }); if (this.root === R) this.draw(); };
+        const off = () => { if (this.full()) return; d.removeEventListener("fullscreenchange", off); this.setView({ rail, panel, ...(this.v.map ? {} : { fit: true }) }); if (this.root === R) { this.draw(); this.centreSoon(); } };
         // the sides fold and Fit is on: the screen grows to the monitor (fitted again once the window has its size)
-        R.requestFullscreen().then(() => { d.addEventListener("fullscreenchange", off); this.setView({ rail: false, panel: false, fit: true }); this.draw(); }, () => new Notice("Vellum: full screen is not available here"));
+        R.requestFullscreen().then(() => { d.addEventListener("fullscreenchange", off); this.setView({ rail: false, panel: false, fit: true }); this.draw(); this.centreSoon(); }, () => new Notice("Vellum: full screen is not available here"));
     }
     // the bars hidden: by the button, or in full screen in Show (the screen alone); Edit and Map keep their tools
     bare() { return this.v.bars === false || (this.full() && this.v.show && !this.v.map);
@@ -1222,8 +1222,8 @@ class Editor {
         if (on === (this.v.bars !== false)) return;
         const { rail, panel, fit, zoom } = this.v;
         if (!on) this.setView({ bars: false, sides: { rail, panel, fit, zoom }, fit: true, ...(Platform.isMobile ? {} : { rail: false, panel: false }) });
-        else { const sd = this.v.sides; this.setView({ bars: true, sides: undefined, ...(sd ?? {}) }); }
-        this.draw();
+        else { const sd = this.v.sides; this.setView({ bars: true, sides: undefined, ...(sd ?? {}), fit: true }); }
+        this.draw(); this.centreSoon();
     }
     camKey() { const v = this.v; return v.map ? "map" : `${this.current()?.id}|${v.land ? 1 : 0}|${v.show ? 1 : 0}`; }
     zbar!: HTMLElement; rail!: HTMLElement; side!: HTMLElement; railTop = 0;
