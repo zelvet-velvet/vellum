@@ -221,7 +221,33 @@ class VellumWindow extends ItemView {
         return super.setState(state, result);
     }
     async onClose() { if (windows.get(this.key) === this) windows.delete(this.key); editors.get(this.key)?.unmount(); }
-    async onOpen() { this.registerEvent(this.app.workspace.on("layout-change", () => { if (this.frame()) editors.get(this.key)?.drawBar(); })); }
+    async onOpen() { this.registerEvent(this.app.workspace.on("layout-change", () => { void this.alone(); if (this.frame()) editors.get(this.key)?.drawBar(); })); }
+    // its window keeps to the editor: a note or anything else opened there (a link, the quick switcher, a tab dragged in)
+    // goes to Obsidian's main window, as it was (scrolled where it was), and shows there; an empty new tab just closes
+    moving = false;
+    async alone() {
+        const w = this.containerEl.win, ws = this.app.workspace;
+        if (w === window || Platform.isMobile || this.moving) return;
+        const others: WorkspaceLeaf[] = [];
+        ws.iterateAllLeaves((l) => { if (l !== this.leaf && l.view.containerEl.win === w) others.push(l); });
+        if (!others.length) return;
+        this.moving = true;
+        try {
+            let last: WorkspaceLeaf | null = null;
+            for (const l of others) {
+                const st = l.getViewState(), es: unknown = l.getEphemeralState();
+                if (st.type === "empty") { l.detach(); continue; }
+                const into = ws.getMostRecentLeaf(ws.rootSplit);
+                if (into) ws.setActiveLeaf(into, { focus: false });
+                const nl = into ? ws.getLeaf("tab") : ws.createLeafInParent(ws.rootSplit, 0);
+                if (nl.view.containerEl.win !== window) continue;   // nowhere in the main window to put it: left as it is
+                await nl.setViewState({ ...st, active: true }, es);
+                l.detach();
+                last = nl;
+            }
+            if (last) await ws.revealLeaf(last);
+        } finally { this.moving = false; }
+    }
     // Vellum alone in its window: Obsidian's tab bar and the view's back / forward row are hidden and the editor's top bar
     // is the window's bar (it drags the window, with its own window buttons when Obsidian draws the frame). Another tab
     // put in the window brings them back. True when that changed
