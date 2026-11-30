@@ -527,13 +527,13 @@ class Editor {
         const open = () => {
             window.clearTimeout(t); if (!list.length) return;
             held = true;
-            const m = new Menu(), MAX = 30;
+            const m = new Menu().setNoIcon(), MAX = 30;
             const at = (i: number) => (i === list.length ? this.snap() : list[i]);
             for (let k = 0; k < Math.min(MAX, list.length); k++) {
                 // the step and the state next to it: after it (Undo's list), before it (Redo's)
                 const i = list.length - 1 - k, s = list[i], other = at(i + 1), [a, b] = redo ? [other, s] : [s, other];
                 const label = stepName(parseSnap(a), parseSnap(b), s.startsWith(BACK), redo);
-                m.addItem((it) => { it.setTitle(label).onClick(() => { if (redo) this.redo(k + 1); else this.undo(k + 1); }); if (k === 0) it.setIcon(redo ? "redo-2" : "undo-2"); });
+                m.addItem((it) => it.setTitle(label).onClick(() => { if (redo) this.redo(k + 1); else this.undo(k + 1); }));
             }
             if (list.length > MAX) m.addItem((it) => it.setTitle(`${list.length - MAX} older`).setDisabled(true));
             // the editor keeps its clicks to itself: a press anywhere but the list closes it
@@ -542,6 +542,10 @@ class Editor {
             m.onHide(() => x.doc.removeEventListener("pointerdown", out, true));
             const r = x.getBoundingClientRect();
             m.showAtPosition({ x: r.left, y: r.bottom + 4 }, x.doc);
+            // a row is lit only while the pointer is on it (Obsidian keeps the last one lit)
+            const dom = (m as unknown as { dom?: HTMLElement }).dom;
+            const unlit = () => dom?.querySelectorAll(".menu-item.selected").forEach((e) => e.removeClass("selected"));
+            unlit(); dom?.addEventListener("mouseleave", unlit);
         };
         x.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; held = false; window.clearTimeout(t); t = window.setTimeout(open, 450); });
         for (const ev of ["pointerup", "pointerleave", "pointercancel"] as const) x.addEventListener(ev, () => window.clearTimeout(t));
