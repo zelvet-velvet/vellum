@@ -47,9 +47,9 @@ const ovls = new Map<string, OvlCfg>();
 // screen points (marks zoom with the screen);
 // labelSize: a block's name tag and size label, in px on the monitor
 // noteStack: notes whose text boxes would overlap are moved apart on screen (a box dragged by hand never moves)
-// agentName: what History calls the agent ("Claude"); agentIcon, youIcon: a Lucide name or a picture in the vault
+// agentName: what History calls the agent ("Claude"); agentIcon, youIcon (Not built's): a Lucide name or a picture in the vault
 export interface EditCfg { arrow: number; hold: boolean; markSize: number; labelSize: number; noteW: number; noteStack: boolean; agentName: string; agentIcon: string; youIcon: string }
-export const EDIT_DEFAULT: EditCfg = { arrow: 1, hold: true, markSize: 11, labelSize: 11, noteW: 0, noteStack: true, agentName: "", agentIcon: "bot", youIcon: "user" };
+export const EDIT_DEFAULT: EditCfg = { arrow: 1, hold: true, markSize: 11, labelSize: 11, noteW: 0, noteStack: true, agentName: "", agentIcon: "bot", youIcon: "hammer" };
 let editCfg: EditCfg = { ...EDIT_DEFAULT };
 export const setEdit = (c: EditCfg) => { editCfg = c; };
 // the editor's keys: each action and its key, set in Settings → Keys. The editor handles them itself: it runs in its own
@@ -1739,13 +1739,13 @@ class Editor {
         const old = new Map([...was.blocks, ...(was.land ?? [])].map((b) => [b.id, JSON.stringify(b)]));
         for (const b of [...p.blocks, ...(p.land ?? [])]) if (old.get(b.id) !== JSON.stringify(b)) this.wall?.querySelectorAll(`.vl-screen .vl-block[data-block="${b.id}"]`).forEach((e) => e.addClass("is-chg", ...(h.who === "you" ? ["is-you"] : [])));
     }
-    // who: their icon, a Lucide name or a picture in the vault (never an address on the web: Vellum makes no requests)
+    // who: the agent's icon, or Not built's; a Lucide name or a picture in the vault (never an address on the web: Vellum makes no requests)
     whoIcon(el: HTMLElement, k: "agent" | "you") {
-        const v = (k === "agent" ? editCfg.agentIcon : editCfg.youIcon).trim(), def = k === "agent" ? "bot" : "user";
+        const v = (k === "agent" ? editCfg.agentIcon : editCfg.youIcon).trim(), def = k === "agent" ? "bot" : "hammer";
         if (/\.(svg|png|jpe?g|webp|gif)$/i.test(v) && !/^[a-z]+:/i.test(v)) { el.addClass("is-pic"); el.createEl("img", { attr: { src: pictureUrl(v), alt: "" } }); return; }
         setIcon(el, v || def); if (!el.querySelector("svg")) setIcon(el, def);
     }
-    whoName(k: "agent" | "you") { return k === "agent" ? editCfg.agentName.trim() || "The agent" : "You"; }
+    whoName() { return editCfg.agentName.trim() || "The agent"; }
     drawHistory(focus = false) {
         const R = this.root, keep = this.histWin?.querySelector(".vl-devwinb")?.scrollTop ?? 0;
         this.histWin?.remove(); this.histWin = null; this.histOff?.(); this.histOff = null;
@@ -1803,8 +1803,10 @@ class Editor {
                 const lead = sec.createDiv({ cls: "vl-hlead" });
                 this.whoIcon(lead.createSpan({ cls: "vl-hav is-" + k }), k);
                 const lt = lead.createDiv();
-                lt.createDiv({ cls: "vl-hlt", text: `${this.whoName(k)} changed ${n === 1 ? this.histName(rd.ids[0]) : `${n} screens`}` });
-                lt.createDiv({ cls: "vl-hls", text: `${ago(rd.at)} · ${k === "agent" ? "waiting for you" : "not built yet"}` });
+                // the agent's: who changed them. Not built: screens that differ from the last build, whoever changed them (an
+                // accepted change of the agent's is built too)
+                lt.createDiv({ cls: "vl-hlt", text: k === "agent" ? `${this.whoName()} changed ${n === 1 ? this.histName(rd.ids[0]) : `${n} screens`}` : `${n === 1 ? this.histName(rd.ids[0]) : `${n} screens`} not built yet` });
+                lt.createDiv({ cls: "vl-hls", text: k === "agent" ? `${ago(rd.at)} · waiting for you` : `changed since the last build · ${ago(rd.at)}` });
                 // what changed: one row a change, the screens it is on at the right
                 const per = new Map(rd.ids.map((id) => [id, this.histLines(k, id)]));
                 const by = new Map<string, string[]>();
@@ -1861,7 +1863,7 @@ class Editor {
         // the footer: track my edits (an app built into code)
         const ft = w.createDiv({ cls: "vl-hfoot" });
         const lb = ft.createSpan({ text: "Track my edits for the agent to build" });
-        setTooltip(lb, "On once the agent builds the app from these screens: the screens you change then wait here until it builds them.", { placement: "top" });
+        setTooltip(lb, "On once the agent builds the app from these screens: from then on, every screen that changes waits here until the agent builds it. Switching it on or off starts the record again.", { placement: "top" });
         new ToggleComponent(ft).setValue(!!this.doc.build).onChange((on) => { void this.setBuild(on); });
         const old = st.edits.size;
         if (!this.doc.build && old) {
@@ -1876,11 +1878,18 @@ class Editor {
             try { at = JSON.parse(getLocal("vellum:histAt") ?? "null") as { x: number; y: number } | null; } catch { /* */ }
             const W = 340, top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
             const place = (x: number, y: number) => {
-                const cx = Math.max(8, Math.min(rr.width - W - 8, x)), cy = Math.max(8, Math.min(rr.height - 120, y));
-                w.setCssStyles({ left: `${cx}px`, top: `${cy}px`, maxHeight: `${Math.max(240, rr.height - cy - 16)}px` });
+                const ww = w.offsetWidth || W, cx = Math.max(8, Math.min(rr.width - ww - 8, x)), cy = Math.max(8, Math.min(rr.height - 120, y));
+                w.setCssStyles({ left: `${cx}px`, top: `${cy}px`, maxHeight: `${Math.max(200, rr.height - cy - 8)}px`, maxWidth: `${rr.width - cx - 8}px` });
                 return { x: cx, y: cy };
             };
-            place(at?.x ?? rr.width - W - 16, at?.y ?? top);
+            // its size: dragged at its corner, kept on this device
+            let size: { w: number; h: number } | null = null;
+            try { size = JSON.parse(getLocal("vellum:histSize") ?? "null") as { w: number; h: number } | null; } catch { /* */ }
+            if (size) w.setCssStyles({ width: `${Math.min(size.w, rr.width - 16)}px`, height: `${size.h}px` });
+            place(at?.x ?? rr.width - (size?.w ?? W) - 16, at?.y ?? top);
+            let t = 0;
+            const ro = new ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(() => { if (!w.isConnected || !w.style.height && !w.style.width) return; try { setLocal("vellum:histSize", JSON.stringify({ w: w.offsetWidth, h: w.offsetHeight })); } catch { /* */ } }, 300); });
+            ro.observe(w); this.histOff = () => ro.disconnect();
             head.addEventListener("pointerdown", (e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
                 e.preventDefault();
@@ -1891,7 +1900,7 @@ class Editor {
                 const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); w.removeClass("is-moving"); try { setLocal("vellum:histAt", JSON.stringify(last)); } catch { /* */ } };
                 head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
             });
-            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); } catch { /* */ } this.drawHistory(); });   // back to its place
+            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); setLocal("vellum:histSize", null); } catch { /* */ } this.drawHistory(); });   // back to its place and size
         }
         w.addEventListener("keydown", (e) => { if (e.key === "Escape" || (e.key === "Tab" && keyOf("history") === "Tab")) { e.preventDefault(); e.stopPropagation(); this.openHistory(false); } });
         if (focus) w.focus({ preventScroll: true });

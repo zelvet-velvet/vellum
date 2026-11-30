@@ -146,7 +146,7 @@ export class FolderStore {
         if (on) meta.build = true; else delete meta.build;
         const text = JSON.stringify(meta, null, 2) + "\n";
         if ((await v.read(m)) !== text) await v.modify(m, text);
-        if (!on) await this.built([...this.edits.keys()]);
+        await this.built([...this.edits.keys()]);   // either way the record starts again: old copies would count changes made before it was on
         this.ownUntil = Date.now() + 1500;
     }
     // when a copy was made: the agent's change (_before/) or your first edit since the last build (_edited/)

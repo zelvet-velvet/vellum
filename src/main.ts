@@ -757,8 +757,8 @@ class VellumSettings extends PluginSettingTab {
                 // who made a change, in History: the agent's name; an icon each, a Lucide name or a picture in the vault (a logo
                 // you keep there: Vellum ships none, and fetches nothing). Their colours: Editor theme → Agent, You
                 this.input(this.row(eg, "Agent name", "What History calls it.", "bot", "Claude, Codex, Gemini… Empty: \"The agent\"."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); }, { cls: "is-short", placeholder: "The agent" });
-                for (const [k, name, desc, def] of [["agentIcon", "Agent icon", "Its changes, in History.", "bot"], ["youIcon", "Your icon", "Your edits, in History.", "user"]] as const) {
-                    const row = this.row(eg, name, desc, "image", "A Lucide icon name (lucide.dev: bot, sparkles, user…), or a picture in this vault (an .svg or .png path, such as a logo you keep there). Its colour: Editor theme → Agent or You.");
+                for (const [k, name, desc, def] of [["agentIcon", "Agent icon", "Its changes, in History.", "bot"], ["youIcon", "Not built icon", "Screens to build, in History.", "hammer"]] as const) {
+                    const row = this.row(eg, name, desc, "image", "A Lucide icon name (lucide.dev: bot, sparkles, user…), or a picture in this vault (an .svg or .png path, such as a logo you keep there). Its colour: Editor theme → Agent or Not built.");
                     const pv = row.createSpan({ cls: "vls-iconpv" });
                     const show = () => {
                         pv.empty(); const v = ed[k] || def;

@@ -588,7 +588,8 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 /* History: a window of its own, dragged by its title bar. Rounds one under the other: who and when in a sentence, what
    changed as rows (block, what, where), the main button wide and the one that throws work away quiet. Who: an icon (or a
    picture) in their colour, the editor theme's Agent and You. Text large enough to read at a glance */
-.vl-histwin { width: 380px; }
+.vl-histwin { width: 380px; min-width: 300px; min-height: 180px; resize: both; overflow: hidden; }   /* resized at its corner */
+.vl-histwin .vl-histb { flex: 1; }
 .vl-histwin.is-moving { opacity: 0.92; }
 .vl-histh { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 16px; font-size: 16px; font-weight: 600; cursor: grab; user-select: none; }
 .vl-histwin.is-moving .vl-histh { cursor: grabbing; }
