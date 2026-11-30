@@ -1374,7 +1374,7 @@ class Editor {
         for (const [land, icon, label] of [[false, "rectangle-vertical", "Portrait"], [true, "rectangle-horizontal", "Landscape"]] as const) {
             const x = ori.createEl("button", { cls: this.land === land ? "is-on" : "", attr: { "aria-label": label } });
             setIcon(x, icon); if (!x.querySelector("svg")) x.setText(label);
-            x.addEventListener("click", () => { if (this.land === land) return; this.setView({ land, ...(this.v.map ? {} : { fit: true }) }); this.sel = null; this.thumbs.clear(); this.draw(); });
+            x.addEventListener("click", () => { if (this.land === land) return; this.setView({ land, ...(this.v.map ? {} : { fit: true }) }); this.sel = null; this.thumbs.clear(); this.draw(); this.centreSoon(); });   // fitted and in the middle (the stage's scroll starts again at its corner)
         }
         // every button is in the pill in every mode, so Edit / Show / Map never move: one that does nothing here is faded,
         // its tooltip says where it works
