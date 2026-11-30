@@ -2524,7 +2524,7 @@ class Editor {
             const dpr = phone.win.devicePixelRatio || 1, dp = (v: number) => `${Math.max(1, Math.round(v * dpr)) / dpr}px`;
             phone.setCssProps({ "--vl-z": String(z), "--vl-f1": dp(1), "--vl-f2": dp(2), "--vl-fdp": dp(4), "--vl-fdl": dp(7) });
         }
-        if (!zoomWorks(scr.doc)) scr.win.requestAnimationFrame(() => crisp(scr, z));   // CSS zoom: the browser snaps every edge itself
+        scr.win.requestAnimationFrame(() => crisp(scr, z, !zoomWorks(scr.doc)));   // CSS zoom: sizes only, the browser places every edge itself
         // the device: status bar, cut-out, home indicator; safe areas shaded while editing
         // the bar is as high as the doc's top safe area when that is set, else the device's
         const bar = this.doc.bar ?? {}, style = bar.style ?? barOf(dev), barH = this.doc.safe?.top ?? dev.top;
@@ -5304,17 +5304,20 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
 // outline, is moved (by under half a device pixel) so its edges sit on whole device pixels; its size (a thin item's thin
 // side) and its outline are rounded the same way, never under one device pixel. Blocks first: their items are measured
 // where the blocks ended up
-function crisp(scr: HTMLElement, z: number) {
+// With CSS zoom (move false) the browser already puts each edge on a whole pixel, rounding top and bottom apart, so a
+// line 2.5 device pixels thick drew 2 or 3 rows by where it sat: then only the thin items' size (and outlines) are
+// rounded, nothing is moved (a translate would stop the browser's own snapping)
+function crisp(scr: HTMLElement, z: number, move = true) {
     if (!scr.isConnected || z <= 0) return;
     const dpr = scr.win.devicePixelRatio || 1, u = z * dpr;   // device pixels per screen point
     const dev = (v: number) => Math.max(1, Math.round(v * u)) / u;   // a size in points, rounded to whole device pixels
     const own = (el: HTMLElement) => /inset 0 0 0 [\d.]+px/.test(el.style.getPropertyValue("--vl-own")) || !!el.style.borderWidth;
-    for (const sel of [".vl-block", ".vl-it"]) {
+    for (const sel of move ? [".vl-block", ".vl-it"] : [".vl-it"]) {
         const els = [...scr.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.closest(".vl-past"));
         for (const el of els) el.setCssStyles({ translate: "" });
         const plan = els.map((el) => {
             const r = el.getBoundingClientRect(), w = r.width / z, h = r.height / z, thinW = w <= 1.5, thinH = h <= 1.5;
-            return { el, r, w, h, thinW, thinH, out: sel === ".vl-block" || own(el) };
+            return { el, r, w, h, thinW, thinH, out: (move && sel === ".vl-block") || own(el) };
         }).filter((x) => x.r.width > 0 && x.r.height > 0 && (x.thinW || x.thinH || x.out));
         // sizes first (one held by its bottom or right edge moves with its size), then measured again for its place
         for (const { el, w, h, thinW, thinH, out } of plan) {
@@ -5326,7 +5329,7 @@ function crisp(scr: HTMLElement, z: number) {
         for (const [i, { el, out }] of plan.entries()) {
             const r = at[i];
             const dx = (Math.round(r.left * dpr) - r.left * dpr) / u, dy = (Math.round(r.top * dpr) - r.top * dpr) / u;
-            el.setCssStyles({ translate: `${dx}px ${dy}px` });
+            if (move) el.setCssStyles({ translate: `${dx}px ${dy}px` });
             if (!out) continue;
             const o = el.style.getPropertyValue("--vl-own"), m = /inset 0 0 0 ([\d.]+)px/.exec(o);
             if (m) el.style.setProperty("--vl-own", o.replace(m[0], `inset 0 0 0 ${dev(parseFloat(m[1]))}px`));
