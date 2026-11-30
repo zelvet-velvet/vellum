@@ -127,9 +127,9 @@ def light(svg: str) -> str:
 
 def cell(share: float, src: str, alt: str, href) -> str:
     """the picture for the theme: light text on GitHub's dark theme (and Obsidian's website, when the system is dark),
-    dark text on its light theme"""
+    dark text on its light theme; align="middle" so it sits in the middle of its cell on GitHub, not on the text's baseline"""
     img = (f'<picture><source media="(prefers-color-scheme: light)" srcset="{src[:-4]}-light.svg">'
-           f'<img src="{src}" width="100%" alt="{alt}"></picture>')
+           f'<img src="{src}" width="100%" align="middle" alt="{alt}"></picture>')
     return f'<td width="{share:.2f}%">' + (f'<a href="{href}">{img}</a>' if href else img) + "</td>"
 
 
