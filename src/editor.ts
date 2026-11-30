@@ -1096,7 +1096,14 @@ class Editor {
     unmount() { this.escOff?.(); this.escOff = null; this.end(); this.root?.remove(); this.root = null; this.panel = null; this.drawCard(); }
     // its own tab or window closes with it (an empty one would be left on a phone too); over the app, it only goes
     quiet: (() => void) | null = null;   // its window closing leaves the focus on this desktop (Windows)
-    closeWs() { const w = windows.get(this.draftKey()); if (w && this.root && w.contentEl.contains(this.root)) { this.quiet?.(); w.leaf.detach(); } else this.unmount(); }
+    // its window: gone at once (see-through first, so it isn't seen emptying), the focus kept on this desktop
+    closeWs() {
+        const w = windows.get(this.draftKey());
+        if (!w || !this.root || !w.contentEl.contains(this.root)) { this.unmount(); return; }
+        const win = w.contentEl.win;
+        if (win !== window) try { (win as Window & { electronWindow?: { setOpacity?(o: number): void } }).electronWindow?.setOpacity?.(0); } catch { /* not Electron */ }
+        this.quiet?.(); w.leaf.detach();
+    }
     draw() {
         const R = this.root; if (!R) return;
         // the camera: a rebuild (undo, redo, a change from outside, a side folded) keeps the stage scrolled where it was,
