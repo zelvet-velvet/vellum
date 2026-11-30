@@ -35,12 +35,12 @@ TEXT, SOFT, LANG = "#9C968C", "#9C968C", "#E8552F"   # read on GitHub's light an
 FONT = "-apple-system, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif"
 H, SIZE, GAP, ICON = 44, 17, 9, 4 / 3        # the links: height, font size, icon to label, the icons' scale
 META_H, META_SIZE, SQ = 40, 16, 10            # the lower row
-TABLE, CELL, ZOOM = 1000, 27, 4               # the table's width a picture is drawn for; GitHub's cell padding and border; drawn size
+TRIM, ZOOM = 4, 4                             # room beside the longest label; drawn size
 
 README = {"en": "README.md", "zh": "README.zh-TW.md"}
 LINKS = {
     "en": ["Why", "Install", "Start", "Agent", "Format", "Keys", "FAQ"],
-    "zh": ["選我!", "安裝", "開始", "agent", "格式", "快捷鍵", "問答"],
+    "zh": ["選我！", "安裝", "開始", "agent", "格式", "快捷鍵", "問答"],
 }
 HEADS = {
     "en": ["why-not-an-artifact-or-a-canvas", "install", "quick-start", "with-your-agent", "file-format", "shortcuts", "faq"],
@@ -113,8 +113,7 @@ def row(items: list, h: int) -> list:
     """(svg, cell share in %) for each item: every cell the same width and every picture the same size, its contents
     centred. Equal columns are the only way the labels come out one size on every site: GitHub, Obsidian's app and its
     website each pad a cell differently, and a cell's padding takes a bigger share of a narrow cell than of a wide one."""
-    W = round(TABLE / len(items) - CELL)
-    if max(w for w, _ in items) > W: raise SystemExit(f"a label is wider than its cell ({W} px): shorten it")
+    W = round(max(w for w, _ in items) + TRIM)   # as wide as the longest label: the labels fill their cells
     out = []
     for w, draw in items:
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W * ZOOM}" height="{h * ZOOM}" viewBox="0 0 {W} {h}" shape-rendering="crispEdges">{draw(round((W - w) / 2))}</svg>\n'
