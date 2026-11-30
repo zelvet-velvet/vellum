@@ -36,7 +36,7 @@
 | <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **agent 讀回的內容** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> 自己的程式碼，不含你的手動修改 | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **你留下的檔案：每個區塊、位置與尺寸** |
 | <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **整個 app** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> 一次一頁 | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **所有畫面，以 Map 串連，於真實裝置外框上** |
 | <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **多個方案** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> 對話中的新版本 | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **與正式畫面並列的 mock，保留其一** |
-| <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **agent 的下一次修改** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> 直接取代頁面 | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **等你確認：按住 <kbd>B</kbd>，再選 Keep 或 Undo** |
+| <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **agent 的下一次修改** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> 直接取代頁面 | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **等你確認：按住 <kbd>B</kbd>，再選 Accept 或 Revert** |
 | <img src="assets/icons/h/star.svg" width="12" height="13" alt=""> **適用的 agent** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> 該對話中的那一個 | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **可讀寫檔案的任一個：Claude Code、Codex、Cursor** |
 
 ## <img src="assets/icons/h/star.svg" width="18" height="19" alt=""> 運作方式
@@ -69,7 +69,7 @@
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**：一鍵將所選畫面、block 或 item 複製為 `[檔案 › block (id)]`，貼給 agent 並說明要改的地方
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **標註**：在畫面上加圖釘註記、命名區域與參考線，給你與 agent 溝通。agent 也能以標註回覆
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Keep** 或 **Undo**。**History**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**。**History**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 以子畫面產生兩到三個方案，保留選定的版本
 
 ### 檢視整個 app 與變更
@@ -105,12 +105,12 @@ Vellum 為與 coding agent 協作而設計：你與 agent 修改同一批檔案�
 flowchart LR
     D["agent 產生畫面草稿"] --> V["你，在 Vellum 中"]
     V -- "Copy reference 或標註：<br>要改的地方" --> C["agent 修改畫面"]
-    C -- "From the agent：按住 B，<br>再選 Keep 或 Undo" --> V
+    C -- "From the agent：按住 B，<br>再選 Accept 或 Revert" --> V
     V -- "你修改並儲存：<br>Not built" --> B["agent 實作 app"]
     B -- "刪除 _edited 副本" --> V
 ```
 
-- **agent 修改，你確認。** 選取 block，按 **Copy reference**，說明要改的地方（或在畫面上釘註記）。agent 修改過的畫面標示 **From the agent**：按住 <kbd>B</kbd> 檢視修改前，再於畫面或 **History**（<kbd>Tab</kbd>）選 **Keep** 或 **Undo**。
+- **agent 修改，你確認。** 選取 block，按 **Copy reference**，說明要改的地方（或在畫面上釘註記）。agent 修改過的畫面標示 **From the agent**：按住 <kbd>B</kbd> 檢視修改前，再於畫面或 **History**（<kbd>Tab</kbd>）選 **Accept** 或 **Revert**。
 - **你修改，agent 實作。** agent 依畫面實作 app 後，在 **History** 將 **Built into code** 設為 Yes。之後你親手移動、調整的畫面標示 **Not built**：在那裡按 **Copy the changes**，貼給 agent 並說「實作」。
 
 <p align="center"><img src="assets/agent.png" alt="1：對 Dock block 按 Copy reference，顯示提示。2：參照貼到 Claude Code 並說明要改的地方，一行回覆，下一個要求已輸入。3：手機上的 Dock，搜尋按鈕已改為實心墨色"><br><sub><b>1</b> 對 block 按 Copy reference，<b>2</b> 貼給 agent 並說明要改的地方，<b>3</b> 檔案修改後手機上的 block 隨即更新。</sub></p>
@@ -153,7 +153,7 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 - **一個部件一個項目**：每個標籤、數值、圖示與按鈕各為一個項目，每個區塊都命名，方便選取與拖曳
 - **寫入前先讀取**：每次修改前重新讀取檔案，只修改參照或標註指出的部分
 - **方案以 mock 呈現**：以子畫面在 Vellum 中比較，不做成網頁
-- **修改正式畫面需經確認**：舊版本存於 `_before/`，直到你選擇 Keep 或 Undo
+- **修改正式畫面需經確認**：舊版本存於 `_before/`，直到你選擇 Accept 或 Revert
 - **你的修改等 agent 實作**：已實作成程式碼的 app 中，你修改過的畫面，上次實作時的版本存於 `_edited/`，只需說「實作我在 Vellum 的修改」
 - **依畫面實作**：錨點即對齊，`dx dy` 為內距，`hug` / `fill` 對應包覆與填滿；顏色與字型為 token
 - **保持同步**：實作的 app 變更時，畫面一併更新
@@ -167,7 +167,7 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 1. 請 agent 為某個畫面提出兩到三個方案，以標示 `"mock": true` 的子畫面寫入
 2. 各處皆標示 **Mock**：Map 中為虛線外框與專屬顏色，列表中有標籤，頂列的 **N mocks to choose** 可依序開啟每個方案
 3. 於 **Show** 逐一切換（<kbd>←</kbd> <kbd>→</kbd>），或在 Map 中並排比較
-4. 說明要保留哪一個。agent 將其覆蓋到正式畫面（舊版本存於 `_before/`，等你選擇 **Keep**），並刪除其他方案
+4. 說明要保留哪一個。agent 將其覆蓋到正式畫面（舊版本存於 `_before/`，等你選擇 **Accept**），並刪除其他方案
 </details>
 
 <sub>[Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) 與 Ledgerline 的畫面皆以此方式與 Claude Code 協作設計。</sub>

@@ -13,7 +13,7 @@ Vellum can show what changed and nothing is lost:
 | **Who** | You write the screen's file | The user changes it in Vellum and saves |
 | **The copy** | You copy the screen to `_before/` first (section 3) | Vellum copies it to `_edited/` by itself, only when `_doc.json` has `"build": true` |
 | **Vellum shows** | **From the agent**, in its History window | **Not built**, in its History window |
-| **Then** | The user keeps it (the copy goes) or undoes it (the copy comes back) | You build it in the code and delete the copy (section 8) |
+| **Then** | The user accepts it (the copy goes) or reverts it (the copy comes back) | You build it in the code and delete the copy (section 8) |
 
 So "change the screen" is your change, reviewed by the user; "build my edits" is theirs, built by you. One round goes
 like this:
@@ -144,11 +144,11 @@ For "change it", change the real screen, and leave its old version where Vellum 
 - Before you change a screen, copy its file to `_before/<the same file name>` in the app folder, unless a copy is
   already there (that copy is the version the user last approved; keep it). Then edit the screen in place.
 - Every change of yours to a screen goes through this, whatever the reason: the user's request, a fix you make on your
-  own, both at once. One copy covers them all; say in your reply what changed, so the user knows what Keep accepts.
+  own, both at once. One copy covers them all; say in your reply what changed, so the user knows what Accept takes.
 - Never keep the old version in a temporary folder or anywhere else: Vellum can't see it, and the next session won't
   know it is there.
-- Vellum marks the screen **Changed**; the user holds **B** to see it as it was, then keeps the change (the copy goes)
-  or undoes it (the copy is put back). Don't write a copy again for a screen whose copy is gone until your next change.
+- Vellum marks the screen **From the agent**; the user holds **B** to see it as it was, then accepts the change (the copy goes)
+  or reverts it (the copy is put back). Don't write a copy again for a screen whose copy is gone until your next change.
 - Don't edit or delete files in `_before/` yourself, and never treat them as screens.
 - Options stay mock sub screens, as above.
 

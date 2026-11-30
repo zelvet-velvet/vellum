@@ -585,50 +585,54 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-devwinb { overflow-y: auto; padding: 4px 14px 14px; min-height: 0; }
 /* the app's Colours window: themes as chips, then each colour name with its value */
 .vl-lookwin { width: 320px; }
-/* History: a window of its own, dragged by its title bar. Rounds as cards: who (their icon in their colour: the editor
-   theme's Agent and You), what changed in plain words, its screens as chips, its buttons */
+/* History: a window of its own, dragged by its title bar. Rounds one under the other: who and when in a sentence, what
+   changed as rows (block, what, where), the main button wide and the one that throws work away quiet. Who: an icon (or a
+   picture) in their colour, the editor theme's Agent and You. Text large enough to read at a glance */
 .vl-histwin { width: 380px; }
 .vl-histwin.is-moving { opacity: 0.92; }
-.vl-histh { cursor: grab; user-select: none; gap: 6px; }
+.vl-histh { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 16px; font-size: 16px; font-weight: 600; cursor: grab; user-select: none; }
 .vl-histwin.is-moving .vl-histh { cursor: grabbing; }
-.vl-histgrip, .vl-histhi { display: inline-flex; color: var(--text-faint); } .vl-histgrip svg, .vl-histhi svg { width: 15px; height: 15px; }
-.vl-histh .vl-devwinsub { font-weight: 400; color: var(--text-muted); }
+.vl-histh .vl-close { margin-left: auto; }
+.vl-histb { padding: 0 16px 8px; }
 .vl .vl-review.vl-histbtn.is-quiet { border-color: transparent; padding: 0 7px; }   /* nothing waiting: a plain button */
 .vl .vl-review.vl-histbtn.is-quiet svg { color: var(--text-muted); }
 .vl .vl-review.vl-histbtn.is-on { background: var(--background-modifier-hover); }
-.vl-hround { border: 1px solid var(--background-modifier-border); border-radius: 10px; padding: 10px 12px 12px; margin-bottom: 10px; }
-.vl-hhead { display: flex; align-items: center; gap: 8px; font-size: var(--font-ui-small); color: var(--text-muted); margin-bottom: 8px; }
-.vl-hwhat b { color: var(--text-normal); font-weight: 600; }
-.vl-hwhen { margin-left: auto; color: var(--text-faint); white-space: nowrap; font-size: var(--font-ui-smaller); }
-.vl-hwho { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; color: var(--background-primary); background: var(--vlu-changed, var(--color-yellow, #e0ac00)); }
-.vl-hwho.is-you { background: var(--vlu-edited, var(--color-green, #08b94e)); }
-.vl-hwho.is-mock { background: var(--vlu-mock, var(--color-orange, #ec7500)); }
-.vl-hwho svg { width: 13px; height: 13px; }
-.vl-hlines { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 8px; }
-.vl-hline { display: flex; align-items: center; gap: 8px; font-size: var(--font-ui-medium); font-weight: 600; color: var(--text-normal); }
-.vl-hline.is-also { font-size: var(--font-ui-small); font-weight: 400; color: var(--text-muted); }
-.vl-hli { display: inline-flex; flex: none; color: var(--vl-changed-ink); } .vl-hli svg { width: 16px; height: 16px; }
-.vl-hline.is-you .vl-hli { color: var(--vl-edited-ink); }
-.vl-hline.is-also .vl-hli svg { width: 14px; height: 14px; }
-.vl-hmore { font-size: var(--font-ui-smaller); color: var(--text-faint); padding-left: 24px; }
-.vl-hchips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
-.vl .vl-hchip { height: 22px; padding: 0 8px; border-radius: 11px; font-size: var(--font-ui-smaller); background: var(--background-modifier-hover); color: var(--text-muted); border: 0; box-shadow: none; }
-.vl .vl-hchip:hover { color: var(--text-normal); }
-.vl .vl-hchip.is-on { color: var(--text-normal); box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover); }
-.vl .vl-hchip.is-more { background: none; color: var(--text-accent); }
-.vl-hacts { display: flex; align-items: center; gap: 6px; }
-.vl .vl-hacts > button:not(.vl-linkbtn), .vl .vl-hbig2 > button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: var(--font-ui-small); }
-.vl-hacts button svg, .vl-hbig2 button svg, .vl-hone svg, .vl-hback svg { width: 14px; height: 14px; }
-.vl .vl-hone { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
-.vl-hnav { margin-bottom: 6px; } .vl .vl-hback { display: inline-flex; align-items: center; gap: 2px; margin: 0; }
-.vl-hstep { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.vl-hbig { flex: 1; font-size: var(--font-ui-medium); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vl-hbig2 { display: flex; gap: 8px; margin-top: 12px; } .vl .vl-hbig2 > button { flex: 1; justify-content: center; height: 32px; }
-.vl-hprog { height: 3px; margin-top: 12px; border-radius: 2px; background: var(--background-modifier-border); } .vl-hprog > div { height: 100%; border-radius: 2px; background: var(--interactive-accent); }
-.vl-hfoot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); color: var(--text-muted); }
-.vl-hfoot .vl-seg2 { margin-left: auto; } .vl-hfoot .vl-hli { color: var(--text-faint); }
-.vl-hold { padding: 0 12px 8px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
-.vl-histnone { display: flex; gap: 10px; align-items: flex-start; padding: 14px 4px; font-size: var(--font-ui-small); color: var(--text-muted); } .vl-histnone svg { width: 18px; height: 18px; color: var(--text-faint); flex: none; }
+.vl-hround { padding: 6px 0 16px; }
+.vl-hround + .vl-hround { border-top: 1px solid var(--background-modifier-border); padding-top: 16px; }
+.vl-hlead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.vl-hav { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; color: var(--background-primary); background: var(--vlu-changed, var(--color-yellow, #e0ac00)); }
+.vl-hav.is-you { background: var(--vlu-edited, var(--color-green, #08b94e)); }
+.vl-hav.is-mock { background: var(--vlu-mock, var(--color-orange, #ec7500)); }
+.vl-hav svg { width: 20px; height: 20px; }
+.vl-hav.is-pic { background: var(--background-modifier-hover); } .vl-hav img { width: 100%; height: 100%; object-fit: contain; }
+.vl-hlt { font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text-normal); }
+.vl-hls { font-size: 14px; color: var(--text-muted); margin-top: 2px; }
+.vl-hcap { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 4px; }
+.vl-hch { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--background-modifier-border); font-size: 18px; line-height: 1.3; }
+.vl-hci { flex: none; display: inline-flex; color: var(--vl-changed-ink); } .vl-hci svg { width: 18px; height: 18px; }
+.vl-hch.is-you .vl-hci { color: var(--vl-edited-ink); }
+.vl-hct { color: var(--text-normal); } .vl-hck { color: var(--text-muted); }
+.vl-hcw { margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--text-faint); text-align: right; }
+.vl-hmore { font-size: 14px; color: var(--text-faint); padding: 6px 0 0 28px; }
+.vl-hacts { display: flex; gap: 8px; margin-top: 14px; }
+.vl .vl-hacts > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; font-size: 16px; }
+.vl .vl-hacts > button.mod-cta { flex: 1; }
+.vl .vl-hacts > button.vl-hquiet { background: none; box-shadow: none; color: var(--text-muted); }
+.vl .vl-hacts > button.vl-hquiet:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.vl-hacts button svg { width: 18px; height: 18px; }
+.vl .vl-hlink { display: inline-flex; align-items: center; gap: 6px; height: auto; margin-top: 10px; padding: 0; background: none; border: 0; box-shadow: none; font-size: 15px; color: var(--text-accent); cursor: pointer; }
+.vl .vl-hlink svg { width: 16px; height: 16px; }
+.vl .vl-hlink.is-screen { display: flex; margin-top: 6px; color: var(--text-normal); }
+.vl .vl-hlink.is-inline { display: inline; margin: 0 0 0 6px; font-size: inherit; }
+.vl-hstep { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.vl-hbig { flex: 1; font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-hcount { font-size: 14px; color: var(--text-faint); white-space: nowrap; }
+.vl-htip { margin-top: 12px; font-size: 14px; color: var(--text-muted); } .vl-htip kbd { font-size: 12px; }
+.vl-hprog { height: 4px; margin-top: 14px; border-radius: 2px; background: var(--background-modifier-border); } .vl-hprog > div { height: 100%; border-radius: 2px; background: var(--interactive-accent); }
+.vl-hfoot { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--background-modifier-border); font-size: 15px; color: var(--text-muted); }
+.vl-hfoot .checkbox-container { margin-left: auto; flex: none; }
+.vl-hold { padding: 0 16px 12px; font-size: 14px; color: var(--text-faint); }
+.vl-histnone { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; font-size: 16px; color: var(--text-muted); } .vl-histnone svg { width: 22px; height: 22px; color: var(--text-faint); flex: none; }
 /* One by one: the blocks its change touched, ringed in the stage in the Agent's (or your) colour */
 .vl-screen .vl-block.is-chg { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-changed, var(--color-yellow, #e0ac00)), var(--vl-own, 0 0 transparent); }
 .vl-screen .vl-block.is-chg.is-you { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-edited, var(--color-green, #08b94e)), var(--vl-own, 0 0 transparent); }
@@ -1366,4 +1370,4 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl.is-light .vl-chtag { border-color: var(--vl-changed-ink); }
 .vl.is-light .vl-chtag.is-edited { border-color: var(--vl-edited-ink); }
 .vl.is-light .vl-mocktag { border-color: var(--vl-mock-ink); }
-.vls-iconpv { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; color: var(--text-muted); } .vls-iconpv svg { width: 16px; height: 16px; }
+.vls-iconpv { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; color: var(--text-muted); } .vls-iconpv svg { width: 16px; height: 16px; } .vls-iconpv img { width: 18px; height: 18px; object-fit: contain; }

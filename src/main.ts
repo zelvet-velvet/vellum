@@ -3,7 +3,7 @@ import { EDIT_DEFAULT, EditCfg, FIXED_KEYS, KEY_ACTIONS, comboOf, keyOf, keyText
 import { getLocal, setLocal, useApp } from "./local";
 import { coloursOfDoc, Doc, docColours, hasAuto } from "./model";
 import { NewsModal, newsSince } from "./news";
-import { BASE_THEME, EDITOR_THEMES, modeOf, Theme, UI_COLORS } from "./render";
+import { BASE_THEME, EDITOR_THEMES, modeOf, pictureUrl, Theme, UI_COLORS } from "./render";
 import { ungroupBlock } from "./flatten";
 import { FolderStore, pageText, storeHooks } from "./store";
 import { refreshGuides, writeGuide, writeSkill } from "./guide";
@@ -754,11 +754,17 @@ class VellumSettings extends PluginSettingTab {
                 this.input(this.row(eg, "Label size", "Block names, sizes, Map tags, in px.", "tag", "In pixels on the monitor: the name tag over a block and the size label under it at any zoom; the Mock, From the agent and Not built tags in the Map when zoomed in (zoomed out, they shrink with the screens; the screens' names zoom with them)."), String(ed.labelSize), (v) => { const n = Math.round(Number(v)); if (n >= 8 && n <= 24) { ed.labelSize = n; this.save(); refreshLook(); } }, { cls: "is-num", type: "number" });
                 this.input(this.row(eg, "Note width", "Empty: as wide as its text.", "sticky-note", "In points on the screen, when a note sets none. Empty or 0: as wide as its text, up to 200."), ed.noteW ? String(ed.noteW) : "", (v) => { const n = Math.round(Number(v || 0)); if (n === 0 || (n >= 60 && n <= 600)) { ed.noteW = n; this.save(); refreshLook(); } }, { cls: "is-num", type: "number", placeholder: "Auto" });
                 new ToggleComponent(this.row(eg, "Notes avoid each other", "Overlapping notes move apart.", "layers", "Notes whose text would overlap are shown one under the other, with a line to their pin. A text box dragged by hand stays where it is. Only how they show: the files keep where the notes were put.")).setValue(ed.noteStack).onChange((v) => { ed.noteStack = v; this.save(); refreshLook(); });
-                // who made a change, in History: a Lucide icon each (their colours: Editor theme → Agent, You)
-                for (const [k, name, desc, def] of [["agentIcon", "Agent icon", "The agent's changes, in History.", "bot"], ["youIcon", "Your icon", "Your edits, in History.", "user"]] as const) {
-                    const row = this.row(eg, name, desc, ed[k] || def, "A Lucide icon name (lucide.dev): bot, sparkles, user, pencil… Its colour: Editor theme → Agent or You.");
+                // who made a change, in History: the agent's name; an icon each, a Lucide name or a picture in the vault (a logo
+                // you keep there: Vellum ships none, and fetches nothing). Their colours: Editor theme → Agent, You
+                this.input(this.row(eg, "Agent name", "What History calls it.", "bot", "Claude, Codex, Gemini… Empty: \"The agent\"."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); }, { cls: "is-short", placeholder: "The agent" });
+                for (const [k, name, desc, def] of [["agentIcon", "Agent icon", "Its changes, in History.", "bot"], ["youIcon", "Your icon", "Your edits, in History.", "user"]] as const) {
+                    const row = this.row(eg, name, desc, "image", "A Lucide icon name (lucide.dev: bot, sparkles, user…), or a picture in this vault (an .svg or .png path, such as a logo you keep there). Its colour: Editor theme → Agent or You.");
                     const pv = row.createSpan({ cls: "vls-iconpv" });
-                    const show = () => { pv.empty(); setIcon(pv, ed[k] || def); if (!pv.querySelector("svg")) pv.setText("?"); };
+                    const show = () => {
+                        pv.empty(); const v = ed[k] || def;
+                        if (/\.(svg|png|jpe?g|webp|gif)$/i.test(v) && !/^[a-z]+:/i.test(v)) { pv.createEl("img", { attr: { src: pictureUrl(v), alt: "" } }); return; }
+                        setIcon(pv, v); if (!pv.querySelector("svg")) pv.setText("?");
+                    };
                     this.input(row, ed[k], (v) => { ed[k] = v.trim() || def; this.save(); show(); }, { cls: "is-short", placeholder: def });
                     show();
                 }
