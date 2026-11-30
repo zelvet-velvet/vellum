@@ -126,6 +126,25 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
+// Windows: a window that closes hands the focus to Obsidian's main window, and when that one is on another virtual desktop
+// Windows switches to it. While the editor's window closes (its close button, or the window's own), the main window
+// takes no focus for a moment, so the focus stays on this desktop. Returns the hold, for the close button to start
+// before the window goes; it always ends (the main window takes the focus again after a moment)
+type Win = { setFocusable(on: boolean): void; once(ev: string, fn: () => void): void; isDestroyed(): boolean };
+const quietClose = (pop: Window): (() => void) | null => {
+    if (!Platform.isWin || pop === window) return null;
+    const winOf = (w: Window): Win | null => {
+        try { return (w as unknown as { require?: (m: string) => { remote?: { getCurrentWindow(): Win } } }).require?.("electron").remote?.getCurrentWindow() ?? null; } catch { return null; }
+    };
+    const main = winOf(window), own = winOf(pop);
+    if (!main || !own) return null;
+    const hold = () => {
+        try { main.setFocusable(false); } catch { return; }
+        window.setTimeout(() => { try { if (!main.isDestroyed()) main.setFocusable(true); } catch { /* */ } }, 700);
+    };
+    try { own.once("close", hold); } catch { /* the close button still holds */ }
+    return hold;
+};
 const colourUses = (d: Doc, name: string, to?: string, at?: (page: string, el: { block?: string; item?: string }, fill: boolean) => void) => {
     let n = 0; const screens = new Set<string>(), kinds: Record<string, number> = {};
     // [field, kind, default when unset]; at hears whether the use is a fill (not a text's colour, a border or a line)
@@ -1009,6 +1028,7 @@ class Editor {
         if (pop) container.empty();   // a phone: the editor lies over Obsidian on the body, which must keep the app (emptied, a close left a blank screen)
         const R = (this.root = container.createDiv({ cls: "vl vl-ws" + (Platform.isMobile ? " is-phone" : "") + (pop ? " is-pop" : ""), attr: { tabindex: "-1" } }));
         this.paint(R);
+        if (pop) this.quiet = quietClose(R.win);
         // keys: on the editor itself (it may be in another window); capture so Obsidian's own keys do not take them first
         // (the window's own capture phase: Obsidian takes Ctrl+S there before it reaches the editor)
         // a click in a side panel redraws it: the button it focused is gone and the focus falls to the page, so the last
@@ -1071,7 +1091,8 @@ class Editor {
     escOff: (() => void) | null = null;
     unmount() { this.escOff?.(); this.escOff = null; this.end(); this.root?.remove(); this.root = null; this.panel = null; this.drawCard(); }
     // its own tab or window closes with it (an empty one would be left on a phone too); over the app, it only goes
-    closeWs() { const w = windows.get(this.draftKey()); if (w && this.root && w.contentEl.contains(this.root)) w.leaf.detach(); else this.unmount(); }
+    quiet: (() => void) | null = null;   // its window closing leaves the focus on this desktop (Windows)
+    closeWs() { const w = windows.get(this.draftKey()); if (w && this.root && w.contentEl.contains(this.root)) { this.quiet?.(); w.leaf.detach(); } else this.unmount(); }
     draw() {
         const R = this.root; if (!R) return;
         // the camera: a rebuild (undo, redo, a change from outside, a side folded) keeps the stage scrolled where it was,
