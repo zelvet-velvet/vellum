@@ -132,6 +132,32 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
+type Rect = { x: number; y: number; width: number; height: number };
+type Win = { on(ev: string, fn: () => void): void; isDestroyed(): boolean; isMaximized(): boolean; getNormalBounds(): Rect };
+type Remote = { getCurrentWindow(): Win };
+const remoteOf = (w: Window): Remote | null => {
+    try { return (w as unknown as { require?: (m: string) => { remote?: Remote } }).require?.("electron").remote ?? null; } catch { return null; }
+};
+// the editor's window at the size you left it (or maximized), kept on this device as it changes; the next window opens
+// at that size, in the middle of the screen
+type Place = Rect & { max: boolean };
+const PLACE = "vellum:winAt";
+const keepPlace = (pop: Window) => {
+    if (pop === window || Platform.isMobile) return;
+    let own: Win | null = null;
+    try { own = remoteOf(pop)?.getCurrentWindow() ?? null; } catch { /* */ }
+    if (!own) return;
+    const w = own;
+    let t = 0;
+    const save = () => { window.clearTimeout(t); t = window.setTimeout(() => { try { if (!w.isDestroyed()) setLocal(PLACE, JSON.stringify({ ...w.getNormalBounds(), max: w.isMaximized() })); } catch { /* */ } }, 400); };
+    for (const ev of ["resize", "move", "maximize", "unmaximize"]) try { w.on(ev, save); } catch { /* */ }
+};
+const placeOf = (): Place | null => {
+    let p: Place | null = null;
+    try { p = JSON.parse(getLocal(PLACE) ?? "null") as Place | null; } catch { return null; }
+    if (!p || !(p.width > 200 && p.height > 150)) return null;
+    return p;
+};
 // a screen (and the layers over it) drawn k times its size. CSS zoom where the browser has the standard one (Chromium 128
 // and later): it lays the screen out at that size, so every edge lands on whole pixels and a 1 pt line is as sharp as the
 // next. A transform scales a picture of the screen instead, which drew equal thin lines 4 and 8 pixels tall at 385 %.
@@ -1066,12 +1092,44 @@ class Editor {
         const key = this.draftKey();
         const w = windows.get(key) ?? this.plugin.app.workspace.getLeavesOfType(VIEW).map((l) => l.view).find((v): v is VellumWindow => v instanceof VellumWindow && v.key === key);
         if (w) { if (page) this.draw(); void this.plugin.app.workspace.revealLeaf(w.leaf); raise(w.contentEl.win); return; }
-        // a new window opens maximized: the editor wants the room (its size is not remembered)
-        const leaf = this.plugin.app.workspace.openPopoutLeaf({ size: { width: 1280, height: 880 } });
-        void leaf.setViewState({ type: VIEW, active: true, state: { key } }).then(() => {
-            const ew = (leaf.view.containerEl.win as Window & { electronWindow?: { maximize?(): void } }).electronWindow;
-            try { ew?.maximize?.(); } catch { /* not Electron */ }
-        });
+        // a new window opens in the middle of the screen, at the size you left the last one (or maximized); the first
+        // time 80 % of the screen.
+        // It is made at that size (no jump from a small window), kept see-through while it takes its place and the
+        // editor draws and fits, then fades in. Only the new window is touched (its own, not the main one); it always
+        // shows within two seconds
+        // the first time: 80 % of the screen Obsidian is on, in its middle (not maximized)
+        const sc = window.screen as Screen & { availLeft?: number; availTop?: number }, SW = sc.availWidth || 1280, SH = sc.availHeight || 880;
+        const first: Place = { x: Math.round((sc.availLeft ?? 0) + SW * 0.1), y: Math.round((sc.availTop ?? 0) + SH * 0.1), width: Math.round(SW * 0.8), height: Math.round(SH * 0.8), max: false };
+        // always in the middle of that screen, at the size you left it (no bigger than the screen)
+        const kept = placeOf() ?? first, w0 = Math.min(kept.width, SW), h0 = Math.min(kept.height, SH);
+        const at: Place = { x: Math.round((sc.availLeft ?? 0) + (SW - w0) / 2), y: Math.round((sc.availTop ?? 0) + (SH - h0) / 2), width: w0, height: h0, max: kept.max }, max = at.max;
+        const leaf = this.plugin.app.workspace.openPopoutLeaf({ size: max ? { width: SW, height: SH } : { width: at.width, height: at.height } });
+        const win = leaf.getContainer().win;
+        type EW = { setOpacity?(o: number): void; maximize?(): void; isMaximized?(): boolean; setBounds?(b: Rect): void };
+        const ew = win !== window ? (win as Window & { electronWindow?: EW }).electronWindow : undefined;
+        const op = (o: number) => { try { ew?.setOpacity?.(o); } catch { /* not Electron */ } };
+        op(0);
+        try { if (max) ew?.maximize?.(); else ew?.setBounds?.({ x: at.x, y: at.y, width: at.width, height: at.height }); } catch { /* */ }
+        let shown = false;
+        const show = () => {
+            if (shown) return; shown = true; window.clearTimeout(late);
+            let k = 0; const step = () => { k++; op(Math.min(1, k / 8)); if (k < 8) window.setTimeout(step, 20); };   // a fade of about 0.16 s
+            step();
+        };
+        const late = window.setTimeout(show, 2000);
+        // ready: the view drawn, the window maximized and its size the same for three frames (the editor has fitted to it)
+        const settle = () => {
+            let w0 = -1, h0 = -1, same = 0, n = 0;
+            const tick = () => {
+                if (shown) return;
+                const ok = !max || !ew?.isMaximized || ew.isMaximized();
+                if (ok && win.innerWidth === w0 && win.innerHeight === h0) same++; else same = 0;
+                w0 = win.innerWidth; h0 = win.innerHeight;
+                if (same >= 3 || ++n > 90) win.requestAnimationFrame(() => win.requestAnimationFrame(show)); else win.requestAnimationFrame(tick);
+            };
+            win.requestAnimationFrame(tick);
+        };
+        void leaf.setViewState({ type: VIEW, active: true, state: { key } }).then(settle, show);
     }
     mount(container: HTMLElement) {
         this.escOff?.(); this.escOff = null;
@@ -1080,6 +1138,7 @@ class Editor {
         if (pop) container.empty();   // a phone: the editor lies over Obsidian on the body, which must keep the app (emptied, a close left a blank screen)
         const R = (this.root = container.createDiv({ cls: "vl vl-ws" + (Platform.isMobile ? " is-phone" : "") + (pop ? " is-pop" : ""), attr: { tabindex: "-1" } }));
         this.paint(R);
+        if (pop) keepPlace(R.win);
         // keys: on the editor itself (it may be in another window); capture so Obsidian's own keys do not take them first
         // (the window's own capture phase: Obsidian takes Ctrl+S there before it reaches the editor)
         // a click in a side panel redraws it: the button it focused is gone and the focus falls to the page, so the last
@@ -1143,7 +1202,14 @@ class Editor {
     escOff: (() => void) | null = null;
     unmount() { this.escOff?.(); this.escOff = null; this.end(); this.root?.remove(); this.root = null; this.panel = null; this.drawCard(); }
     // its own tab or window closes with it (an empty one would be left on a phone too); over the app, it only goes
-    closeWs() { const w = windows.get(this.draftKey()); if (w && this.root && w.contentEl.contains(this.root)) w.leaf.detach(); else this.unmount(); }
+    // its window: gone at once (see-through first, so it isn't seen emptying)
+    closeWs() {
+        const w = windows.get(this.draftKey());
+        if (!w || !this.root || !w.contentEl.contains(this.root)) { this.unmount(); return; }
+        const win = w.contentEl.win;
+        if (win !== window) try { (win as Window & { electronWindow?: { setOpacity?(o: number): void } }).electronWindow?.setOpacity?.(0); } catch { /* not Electron */ }
+        w.leaf.detach();
+    }
     draw() {
         const R = this.root; if (!R) return;
         // the camera: a rebuild (undo, redo, a change from outside, a side folded) keeps the stage scrolled where it was,
