@@ -2408,8 +2408,11 @@ class Editor {
             scr.style.transform = `scale(${d.k})`; scr.style.setProperty("--vl-iz", String(1 / d.k));   // outlines keep their size
         });
         box.style.setProperty("--vl-ls", String(editCfg.labelSize));   // the tags: Label size (Settings → General → Editing)
+        let zoomT = 0;
         const lay = (TW0: number) => {
             const k = TW0 / REF;
+            // no ring fade while zooming: the map scales at once, a ring easing to its new width would flare for a moment
+            box.addClass("is-zooming"); box.win.clearTimeout(zoomT); zoomT = box.win.setTimeout(() => box.removeClass("is-zooming"), 200);
             box.style.transform = `scale(${k})`;
             box.style.setProperty("--vl-mk", String(1 / Math.max(1, k)));
             box.style.setProperty("--vl-nk", String(Math.min(1, NAMEMAX / k)));
