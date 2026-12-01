@@ -741,8 +741,6 @@ class Editor {
         if (!this.store) return;
         for (const id of ids) await this.store.keep(id);
         this.dropMap(); this.draw();
-        this.hint(ids.length > 1 ? `Kept ${ids.length} changes` : "Change kept");
-        this.dropMap(); this.draw();
         this.hint(ids.length > 1 ? `Accepted ${ids.length} changes` : "Accepted");
     }
     // undone: the copy goes back as the screen's file and the folder is read again. Not over unsaved work here: that
