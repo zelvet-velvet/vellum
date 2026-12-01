@@ -698,8 +698,9 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-pill.is-on { border-color: var(--interactive-accent); color: var(--text-normal); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); }
 
 /* an item's place: the block drawn small, the item's box in it, the nine points (the chosen one lit), the line between */
-.vl-apv { position: relative; margin: 8px auto 10px; border: 1.5px solid var(--interactive-accent); border-radius: 6px; background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-primary)); }
-.vl-abox { position: absolute; border: 1px solid var(--text-muted); border-radius: 2px; background: color-mix(in srgb, var(--text-muted) 18%, transparent); pointer-events: none; }
+.vl-apv { position: relative; margin: 8px auto 4px; border: 1.5px solid var(--text-faint); border-radius: 6px; background: var(--background-secondary); }   /* the block (or group) it sits in */
+.vl-abox { position: absolute; border: 1.5px solid var(--interactive-accent); border-radius: 2px; background: color-mix(in srgb, var(--interactive-accent) 30%, transparent); pointer-events: none; }   /* the chosen item: the canvas's selection colour */
+.vl-apvcap { text-align: center; margin-bottom: 8px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .vl .vl-adot { position: absolute; z-index: 2; width: 18px; height: 18px; padding: 0; transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: transparent; box-shadow: none; display: grid; place-items: center; cursor: pointer; }
 .vl .vl-adot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-muted); background: var(--background-primary); box-sizing: border-box; }
 .vl .vl-adot:hover::after { border-color: var(--text-normal); }
