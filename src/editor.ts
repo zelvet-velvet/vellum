@@ -2492,14 +2492,16 @@ class Editor {
         const o = c.thumbs.find((th) => th.id === cur?.id), p0 = o ? at(o) : { x: 0, y: 0 };
         const list = [...c.thumbs].sort((a, b) => { const pa = at(a), pb = at(b); return Math.hypot(pa.x - p0.x, pa.y - p0.y) - Math.hypot(pb.x - p0.x, pb.y - p0.y); });
         let i = 0;
-        const step = (dl?: IdleDeadline) => {
+        const step = (dl?: IdleDeadline, ms = 8) => {
             if (run !== this.mapRun || this.mapCache !== c || !this.wall?.isConnected) return;   // replaced, or the editor closed
             const t0 = win.performance.now();
-            while (i < list.length && (dl ? dl.timeRemaining() > 2 : win.performance.now() - t0 < 8)) this.fillThumb(list[i++]);
+            while (i < list.length && (dl ? dl.timeRemaining() > 2 : win.performance.now() - t0 < ms)) this.fillThumb(list[i++]);
             if (i < list.length) next();
         };
         const next = () => { if (idle) win.requestIdleCallback(step, { timeout: 3000 }); else win.requestAnimationFrame(() => step()); };
-        next();
+        // on show, the first ones drawn before the Map is first painted (up to 60 ms: a usual tree, all of it), so it
+        // doesn't show with empty screens for a frame and then fill in; a big one goes on a few per frame
+        if (idle) next(); else step(undefined, 60);
     }
     // after a redraw in Edit or Show, once things are quiet: the Map built (or brought up to date) out of sight
     mapLater() {
