@@ -5,6 +5,15 @@ import { App, Modal, setIcon } from "obsidian";
 export interface News { version: string; items: [string, string, string][] }   // [icon, title, words]
 export const NEWS: News[] = [
     {
+        version: "0.14.0",
+        items: [
+            ["history", "History", "Press Tab: each round of the agent's changes on one card, in plain words, and your edits not built into the app yet."],
+            ["undo-2", "Undo to any step", "Hold Undo or Redo for the list of steps, each named for what it changed. A run of arrow-key moves is one step."],
+            ["keyboard", "Keys for the left hand", "Q E fold the sides, T G switch screens, W A S D move like the arrows, ` hides the bars, Ctrl+Alt+F goes full screen."],
+            ["git-fork", "A calmer Map", "Names and labels stay readable at any zoom, tags sit on the screen's ring, and the Map no longer blinks when it redraws."],
+        ],
+    },
+    {
         version: "0.13.0",
         items: [
             ["git-compare", "Review what the agent changed", "A screen the agent changed shows Changed: hold B to see it as it was, then Keep or Undo. Screens you edit show Edited, mocks wait to be chosen."],
