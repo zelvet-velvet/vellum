@@ -1951,7 +1951,7 @@ class Editor {
             const lines = this.histLines(k, id);
             for (const l of lines.length ? lines : ["No change to the design"]) change(body, l, k);
             const done = () => { step.ids.splice(step.i, 1); if (!step.ids.length) this.histStep = null; else { step.i %= step.ids.length; go(step.ids[step.i]); } this.drawHistory(); };
-            const acts = body.createDiv({ cls: "vl-hacts" });
+            const acts = body.createDiv({ cls: "vl-histacts" });
             const a1 = acts.createEl("button", { cls: "mod-cta" }); setIcon(a1.createSpan(), k === "agent" ? "check" : "clipboard-copy"); a1.appendText(k === "agent" ? "Accept" : "Copy for the agent");
             const a2 = acts.createEl("button"); setIcon(a2.createSpan(), k === "agent" ? "undo-2" : "check"); a2.appendText(k === "agent" ? "Revert" : "Built");
             if (k === "agent") {
@@ -1992,7 +1992,7 @@ class Editor {
                 if (rows.length > MAX) sec.createDiv({ cls: "vl-hmore", text: `and ${rows.length - MAX} more changes` });
                 if (!rows.length) change(sec, "No change to the design", k);
                 // its buttons: the main one wide; the one that throws work away quiet
-                const acts = sec.createDiv({ cls: "vl-hacts" });
+                const acts = sec.createDiv({ cls: "vl-histacts" });
                 const a1 = acts.createEl("button", { cls: "mod-cta" }); setIcon(a1.createSpan(), k === "agent" ? "check" : "clipboard-copy");
                 a1.appendText(k === "agent" ? (n > 1 ? `Accept all ${n}` : "Accept") : "Copy for the agent");
                 const a2 = acts.createEl("button", { cls: "vl-hquiet" }); setIcon(a2.createSpan(), k === "agent" ? "undo-2" : "check");
