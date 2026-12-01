@@ -1075,11 +1075,12 @@ class Editor {
         {   // the editor resized (its window, full screen, a side folded): Fit fits again, and the Map's Full (a new window
             // is drawn before it has its size)
             let raf = 0;
-            new ResizeObserver(() => {
+            // the editor's own window's observer: one from Obsidian's main window never hears an element in a pop-out
+            new (R.win as Window & typeof globalThis).ResizeObserver(() => {
                 if (!R.isConnected) return;
                 window.cancelAnimationFrame(raf);
                 raf = window.requestAnimationFrame(() => {
-                    if ((this.v.fit || (this.v.map && this.v.mapFit !== false)) && this.pending === null) this.drawPages();
+                    if ((this.v.fit || (this.v.map && this.v.mapFit !== false)) && this.pending === null) { this.drawPages(); if (this.v.fit) this.centreSoon(); }
                 });
             }).observe(R);
         }
@@ -1158,16 +1159,17 @@ class Editor {
     // screen already); back in Edit it comes back as it was
     setMode(m: "edit" | "show" | "map") {
         const wasEdit = !this.v.show && !this.v.map;
+        const was = this.v.map ? "map" : this.v.show ? "show" : "edit";
         if (m !== "edit" && wasEdit && !Platform.isMobile) this.setView({ railShow: this.v.rail, rail: false });
         if (m === "edit" && !wasEdit && this.v.railShow !== undefined) this.setView({ rail: this.v.railShow, railShow: undefined });
         const toMap = m === "map" && !this.v.map;
         this.setView({ show: m === "show", map: m === "map" });
         if (m !== "edit") this.sel = null;
         if (toMap) this.setView({ mapFit: true });   // the Map opens in Full: the chosen screen's whole tree; Fit then shows its row
-        const toEdit = m === "edit" && !wasEdit;
-        if (toEdit) this.setView({ fit: true });   // Edit opens fitted: the whole screen in the window, in its middle
+        const fitted = m !== "map" && m !== was;
+        if (fitted) this.setView({ fit: true });   // Edit and Show open fitted: the whole screen in the window, in its middle
         this.draw();
-        if (toEdit) this.centreSoon();
+        if (fitted) this.centreSoon();
     }
     // Fit in the Map: the chosen screen's row as tall as the window allows, its
     // link above and its name under it, some room round it, then centred where the tree lets it (its edges stop the scroll)
@@ -1234,9 +1236,9 @@ class Editor {
     fullOn() {
         const R = this.root; if (!R || this.full()) return;
         const { rail, panel } = this.v, d = R.doc;
-        const off = () => { if (this.full()) return; d.removeEventListener("fullscreenchange", off); this.setView({ rail, panel }); if (this.root === R) this.draw(); };
+        const off = () => { if (this.full()) return; d.removeEventListener("fullscreenchange", off); this.setView({ rail, panel, ...(this.v.map ? {} : { fit: true }) }); if (this.root === R) { this.draw(); this.centreSoon(); } };
         // the sides fold and Fit is on: the screen grows to the monitor (fitted again once the window has its size)
-        R.requestFullscreen().then(() => { d.addEventListener("fullscreenchange", off); this.setView({ rail: false, panel: false, fit: true }); this.draw(); }, () => new Notice("Vellum: full screen is not available here"));
+        R.requestFullscreen().then(() => { d.addEventListener("fullscreenchange", off); this.setView({ rail: false, panel: false, fit: true }); this.draw(); this.centreSoon(); }, () => new Notice("Vellum: full screen is not available here"));
     }
     // the bars hidden: by the button, or in full screen in Show (the screen alone); Edit and Map keep their tools
     bare() { return this.v.bars === false || (this.full() && this.v.show && !this.v.map);
@@ -1248,8 +1250,8 @@ class Editor {
         if (on === (this.v.bars !== false)) return;
         const { rail, panel, fit, zoom } = this.v;
         if (!on) this.setView({ bars: false, sides: { rail, panel, fit, zoom }, fit: true, ...(Platform.isMobile ? {} : { rail: false, panel: false }) });
-        else { const sd = this.v.sides; this.setView({ bars: true, sides: undefined, ...(sd ?? {}) }); }
-        this.draw();
+        else { const sd = this.v.sides; this.setView({ bars: true, sides: undefined, ...(sd ?? {}), fit: true }); }
+        this.draw(); this.centreSoon();
     }
     camKey() { const v = this.v; return v.map ? "map" : `${this.current()?.id}|${v.land ? 1 : 0}|${v.show ? 1 : 0}`; }
     zbar!: HTMLElement; rail!: HTMLElement; side!: HTMLElement; railTop = 0;
@@ -1397,7 +1399,7 @@ class Editor {
         for (const [land, icon, label] of [[false, "rectangle-vertical", "Portrait"], [true, "rectangle-horizontal", "Landscape"]] as const) {
             const x = ori.createEl("button", { cls: this.land === land ? "is-on" : "", attr: { "aria-label": label } });
             setIcon(x, icon); if (!x.querySelector("svg")) x.setText(label);
-            x.addEventListener("click", () => { if (this.land === land) return; this.setView({ land }); this.sel = null; this.thumbs.clear(); this.draw(); });
+            x.addEventListener("click", () => { if (this.land === land) return; this.setView({ land, ...(this.v.map ? {} : { fit: true }) }); this.sel = null; this.thumbs.clear(); this.draw(); this.centreSoon(); });   // fitted and in the middle (the stage's scroll starts again at its corner)
         }
         // every button is in the pill in every mode, so Edit / Show / Map never move: one that does nothing here is faded,
         // its tooltip says where it works
@@ -1585,8 +1587,10 @@ class Editor {
     // a short tooltip, a line or two, centred; over the pill it opens above
     tip(el: HTMLElement, text: string) { setTooltip(el, text, { placement: "top", classes: ["vl-tip"] }); return el; }
     // a side opened again comes back at its default width (a width dragged by hand lasts until the side is folded)
-    flipRail() { const open = !this.v.rail; if (open) { try { setLocal("vellum:railW", null); } catch { /* */ } } this.setView({ rail: open }); this.draw(); }
-    flipPanel() { const open = this.v.panel === false; if (open) { try { setLocal("vellum:panelW", null); } catch { /* */ } } this.setView({ panel: open }); this.draw(); }
+    // a side folded or opened: Edit and Show fit the screen to the room it leaves
+    flipRail() { const open = !this.v.rail; if (open) { try { setLocal("vellum:railW", null); } catch { /* */ } } this.setView({ rail: open }); this.refitSides(); }
+    flipPanel() { const open = this.v.panel === false; if (open) { try { setLocal("vellum:panelW", null); } catch { /* */ } } this.setView({ panel: open }); this.refitSides(); }
+    refitSides() { const fitted = !this.v.map; if (fitted) this.setView({ fit: true }); this.draw(); if (fitted) this.centreSoon(); }
     // the settings panel's toggle: dimmed and not clickable in Show and the Map, which have no settings panel
     panelBtn(parent: HTMLElement) {
         const none = this.v.show || this.v.map, shut = none || this.v.panel === false;
@@ -1623,10 +1627,13 @@ class Editor {
                 // Full: the chosen screen's whole tree (every screen with no screen chosen) in the window, inside the
                 // map's padding and clear of the pill, up to 200 px a screen
                 const rw = this.wall.clientWidth - 66, rh = this.wall.clientHeight - 130, fits = (t: number) => { const z = size(t, cur?.id); return z.w <= rw && z.h <= rh; };
-                let lo = 2, hi = 200;
-                if (fits(hi)) lo = hi;
-                else for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-                this.setView({ mapTW: this.mapClamp(Math.floor(lo * 10) / 10) });
+                // a window with no size yet (just opened): the zoom as it was; Full fits once the window has its size
+                if (rw > 40 && rh > 40) {
+                    let lo = 2, hi = 200;
+                    if (fits(hi)) lo = hi;
+                    else for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+                    this.setView({ mapTW: this.mapClamp(Math.floor(lo * 10) / 10) });
+                }
             }
             lay(this.mapW());
             this.mapLay = lay;
@@ -2901,7 +2908,7 @@ class Editor {
         for (const p of pages) walk(p);
         return out;
     }
-    showGo(step: number) { const o = this.order(), i = o.findIndex((x) => x.id === this.current()?.id), n = o[i + step]; if (n) this.openPage(n); }
+    showGo(step: number) { const o = this.order(), i = o.findIndex((x) => x.id === this.current()?.id), n = o[i + step]; if (n) { this.setView({ fit: true }); this.openPage(n); } }   // fitted: screens can differ in size
     // the screen's name, the way to it, its note and the screens it opens: in a card under the screen's name in the top bar
     showInfo(box: HTMLElement, p: Page) {
         const o = this.order(), i = o.findIndex((x) => x.id === p.id);
