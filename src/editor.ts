@@ -132,6 +132,24 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
+// a screen (and the layers over it) drawn k times its size. CSS zoom where the browser has the standard one (Chromium 128
+// and later): it lays the screen out at that size, so every edge lands on whole pixels and a 1 pt line is as sharp as the
+// next. A transform scales a picture of the screen instead, which drew equal thin lines 4 and 8 pixels tall at 385 %.
+// Elsewhere (older Obsidian, some phones' web views), the transform. Either way the editor's sums hold: a rect on the
+// monitor is scaled, offsetWidth and the like are in screen points
+let zoomOk: boolean | undefined;
+const zoomWorks = (doc: Document) => {
+    if (zoomOk === undefined) {
+        const o = doc.body.createDiv({ cls: "vl-zoomtest" });
+        zoomOk = Math.round(o.getBoundingClientRect().width) === 200 && o.offsetWidth === 100;
+        o.remove();
+    }
+    return zoomOk;
+};
+const scaleTo = (el: HTMLElement, k: number) => {
+    if (zoomWorks(el.doc)) el.setCssStyles({ zoom: String(k), transform: "" });
+    else el.setCssStyles({ transform: `scale(${k})`, zoom: "" });
+};
 // a time as a short "how long ago": minutes, hours, then the day
 function ago(t: number): string {
     const m = Math.round((Date.now() - t) / 60000);
@@ -733,7 +751,7 @@ class Editor {
         const phone = scr.parentElement!;
         phone.querySelector(":scope > .vl-marks")?.remove();
         const layer = phone.createDiv({ cls: "vl-marks" });
-        Object.assign(layer.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform });
+        Object.assign(layer.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform, zoom: scr.style.zoom });   // scaled as the screen is
         for (const m of this.marksOf(p)) {
             const on = this.sel?.mark === m.id;
             const el = layer.createDiv({ cls: `vl-mark is-${m.kind}` + (on ? " is-on" : ""), attr: { "data-mark": m.id } });
@@ -1105,6 +1123,12 @@ class Editor {
         this.rail.addEventListener("click", (e) => { if (e.target === this.rail) { this.setView({ rail: false }); this.draw(); } });   // phone: a tap on the dim closes the list
         const mid = body.createDiv({ cls: "vl-mid" });
         this.wall = mid.createDiv({ cls: "vl-stage" });
+        {   // a scroll can move the screen by part of a device pixel: its thin lines and outlines are lined up again
+            let sraf = 0;
+            this.wall.addEventListener("scroll", () => {
+                if (!sraf) sraf = this.wall.win.requestAnimationFrame(() => { sraf = 0; const sc = this.wall.querySelector<HTMLElement>(".vl-page .vl-screen"); if (sc && !this.v.map && !zoomWorks(sc.doc)) crisp(sc, this.v.zoom); });
+            }, { passive: true });
+        }
         // Ctrl+wheel: the steps of one frame as one zoom (a wheel or a touchpad sends several a frame), drawn once a frame
         let wf = 1, wat = { x: 0, y: 0 }, wraf = 0;
         this.wall.addEventListener("wheel", (e) => {
@@ -2764,8 +2788,14 @@ class Editor {
         const scr = phone.createDiv({ cls: "vl-screen" + (show ? " is-show" : ""), attr: { "data-page": p.id } });
         const bg = bgOf(this.doc.pages, p);
         if (bg) { scr.style.background = colorOf(this.theme, bg); phone.style.background = scr.style.background; }
-        Object.assign(scr.style, { width: `${W}px`, height: `${H}px`, transform: `scale(${z})`, borderRadius: `${dev.radius}px` });
+        Object.assign(scr.style, { width: `${W}px`, height: `${H}px`, borderRadius: `${dev.radius}px` });
+        scaleTo(scr, z);
         scr.style.setProperty("--vl-iz", String(1 / z)); scr.style.setProperty("--vl-ls", String(editCfg.labelSize));   // handles, outlines and labels keep their size on the monitor at any zoom
+        {   // the blocks' frames: whole device pixels (see .vl-block::after)
+            const dpr = phone.win.devicePixelRatio || 1, dp = (v: number) => `${Math.max(1, Math.round(v * dpr)) / dpr}px`;
+            phone.setCssProps({ "--vl-z": String(z), "--vl-f1": dp(1), "--vl-f2": dp(2), "--vl-fdp": dp(4), "--vl-fdl": dp(7) });
+        }
+        scr.win.requestAnimationFrame(() => crisp(scr, z, !zoomWorks(scr.doc)));   // CSS zoom: sizes only, the browser places every edge itself
         // the device: status bar, cut-out, home indicator; safe areas shaded while editing
         // the bar is as high as the doc's top safe area when that is set, else the device's
         const bar = this.doc.bar ?? {}, style = bar.style ?? barOf(dev), barH = this.doc.safe?.top ?? dev.top;
@@ -3006,7 +3036,7 @@ class Editor {
         const out = blocks.filter((el) => px(el, "left") < 0 || px(el, "top") < 0 || px(el, "left") + px(el, "width") > W || px(el, "top") + px(el, "height") > H || itemsOut(el));
         if (!out.length) return;
         const g = createDiv({ cls: "vl-spill" });
-        Object.assign(g.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform });
+        Object.assign(g.style, { width: scr.style.width, height: scr.style.height, transform: scr.style.transform, zoom: scr.style.zoom });   // scaled as the screen is
         g.style.setProperty("--vl-iz", scr.style.getPropertyValue("--vl-iz"));
         for (const el of out) {
             const c = g.appendChild(el.cloneNode(true) as HTMLElement), L = px(el, "left"), T = px(el, "top");
@@ -5545,4 +5575,46 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     const v = plugin.app.vault;
     for (const ev of ["create", "modify", "delete"] as const) plugin.registerEvent(v.on(ev as "modify", (f) => touched(f.path)));
     plugin.registerEvent(v.on("rename", (f, old) => { touched(f.path); touched(old); }));
+}
+
+// thin lines and outlines on whole device pixels, where the screen is scaled with a transform (no standard CSS zoom: see
+// scaleTo; with it the browser snaps every edge itself, and a translate here would stop that). The screen is drawn at its own size and scaled (zoom × the monitor's
+// pixel ratio), so a 1 pt line can start part way into a device pixel and be smudged over two: equal lines then look
+// unequal. Every block (its frame sits on its edges), and each item that is thin (1.5 pt or less across) or has its own
+// outline, is moved (by under half a device pixel) so its edges sit on whole device pixels; its size (a thin item's thin
+// side) and its outline are rounded the same way, never under one device pixel. Blocks first: their items are measured
+// where the blocks ended up
+// With CSS zoom (move false) the browser already puts each edge on a whole pixel, rounding top and bottom apart, so a
+// line 2.5 device pixels thick drew 2 or 3 rows by where it sat: then only the thin items' size (and outlines) are
+// rounded, nothing is moved (a translate would stop the browser's own snapping)
+function crisp(scr: HTMLElement, z: number, move = true) {
+    if (!scr.isConnected || z <= 0) return;
+    const dpr = scr.win.devicePixelRatio || 1, u = z * dpr;   // device pixels per screen point
+    const dev = (v: number) => Math.max(1, Math.round(v * u)) / u;   // a size in points, rounded to whole device pixels
+    const own = (el: HTMLElement) => /inset 0 0 0 [\d.]+px/.test(el.style.getPropertyValue("--vl-own")) || !!el.style.borderWidth;
+    for (const sel of move ? [".vl-block", ".vl-it"] : [".vl-it"]) {
+        const els = [...scr.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.closest(".vl-past"));
+        for (const el of els) el.setCssStyles({ translate: "" });
+        const plan = els.map((el) => {
+            const r = el.getBoundingClientRect(), w = r.width / z, h = r.height / z, thinW = w <= 1.5, thinH = h <= 1.5;
+            return { el, r, w, h, thinW, thinH, out: (move && sel === ".vl-block") || own(el) };
+        }).filter((x) => x.r.width > 0 && x.r.height > 0 && (x.thinW || x.thinH || x.out));
+        // sizes first (one held by its bottom or right edge moves with its size), then measured again for its place
+        for (const { el, w, h, thinW, thinH, out } of plan) {
+            // its size: only one set in points (not a fill or a hug), else its neighbours would move
+            if ((thinW || out) && el.style.width.endsWith("px")) el.setCssStyles({ width: `${dev(w)}px` });
+            if ((thinH || out) && el.style.height.endsWith("px")) el.setCssStyles({ height: `${dev(h)}px` });
+        }
+        const at = plan.map((x) => x.el.getBoundingClientRect());   // all read, then all written: one layout
+        for (const [i, { el, out }] of plan.entries()) {
+            const r = at[i];
+            const dx = (Math.round(r.left * dpr) - r.left * dpr) / u, dy = (Math.round(r.top * dpr) - r.top * dpr) / u;
+            if (move) el.setCssStyles({ translate: `${dx}px ${dy}px` });
+            if (!out) continue;
+            const o = el.style.getPropertyValue("--vl-own"), m = /inset 0 0 0 ([\d.]+)px/.exec(o);
+            if (m) el.style.setProperty("--vl-own", o.replace(m[0], `inset 0 0 0 ${dev(parseFloat(m[1]))}px`));
+            const bw = parseFloat(el.style.borderWidth);
+            if (bw > 0) el.setCssStyles({ borderWidth: `${dev(bw)}px` });
+        }
+    }
 }
