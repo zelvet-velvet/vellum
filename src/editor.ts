@@ -2414,8 +2414,8 @@ class Editor {
             box.style.setProperty("--vl-mk", String(1 / Math.max(1, k)));
             box.style.setProperty("--vl-nk", String(Math.min(1, NAMEMAX / k)));
             sizer.style.width = `${W * k}px`; sizer.style.height = `${H * k}px`;
-            // room over the top row for its tags: they sit past the state's rings (up to 4 px, zooming), at Label size
-            sizer.style.marginTop = `${Math.max(0, editCfg.labelSize * 1.5 + 4 * k + 6 - 32)}px`;
+            // room over the top row for its tags: they sit past the state's rings (up to 4 px, growing with the names), at Label size
+            sizer.style.marginTop = `${Math.max(0, editCfg.labelSize * 1.5 + 4 * Math.min(k, NAMEMAX) + 6 - 32)}px`;
             box.toggleClass("is-tiny", 11 * k < TINY);
         };
         lay(TW);
