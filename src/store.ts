@@ -42,7 +42,7 @@ export class FolderStore {
         this.files.clear();
         const id = this.dir.split("/").pop() || uid();
         if (!(folder instanceof TFolder)) return { doc: { id, device: "iphone-16-pro", pages: [] } };
-        let meta: { id?: string; device?: string; order?: string[]; safe?: unknown; safeLand?: unknown; radius?: unknown; bar?: unknown; colors?: unknown; themes?: unknown; theme?: unknown } = {};
+        let meta: { id?: string; device?: string; order?: string[]; safe?: unknown; safeLand?: unknown; radius?: unknown; bar?: unknown; colors?: unknown; themes?: unknown; theme?: unknown; build?: unknown } = {};
         const pages: Page[] = [], bad: string[] = [];
         for (const f of folder.children) {
             if (!(f instanceof TFile) || f.extension !== "json") continue;
@@ -80,6 +80,7 @@ export class FolderStore {
         const sf = insetsOf(meta.safe), sl = insetsOf(meta.safeLand);
         if (sf) doc.safe = sf; if (sl) doc.safeLand = sl;
         frameOfDoc(meta, doc); coloursOfDoc(meta, doc);
+        if (meta.build === true) doc.build = true;
         return { doc, error: bad.length ? `Not read (fix the JSON): ${bad.join(", ")}` : undefined };
     }
     // the change to a screen kept: its copy goes
@@ -134,6 +135,22 @@ export class FolderStore {
         if ((await v.read(m)) !== text) await v.modify(m, text);
         this.ownUntil = Date.now() + 1500;
     }
+    // "Built into code" switched: only that field in _doc.json (the rest as it is). Off: the copies waiting in _edited/ go
+    // (to the trash): they are only a record of what to build. On: the record starts from the screens as they are now
+    async setBuild(doc: Doc, on: boolean): Promise<void> {
+        const v = this.app.vault, m = v.getAbstractFileByPath(`${this.dir}/${DOC}`);
+        if (!(m instanceof TFile)) return this.save(doc);
+        this.ownUntil = Date.now() + 2000;
+        let meta: Record<string, unknown> = {};
+        try { meta = JSON.parse(await v.read(m)) as Record<string, unknown>; } catch { meta = { id: doc.id, device: doc.device, order: doc.pages.map((p) => p.id) }; }
+        if (on) meta.build = true; else delete meta.build;
+        const text = JSON.stringify(meta, null, 2) + "\n";
+        if ((await v.read(m)) !== text) await v.modify(m, text);
+        await this.built([...this.edits.keys()]);   // either way the record starts again: old copies would count changes made before it was on
+        this.ownUntil = Date.now() + 1500;
+    }
+    // when a copy was made: the agent's change (_before/) or your first edit since the last build (_edited/)
+    since(path: string) { const f = this.app.vault.getAbstractFileByPath(path); return f instanceof TFile ? f.stat.ctime : 0; }
     async save(doc: Doc): Promise<void> {
         const v = this.app.vault;
         this.ownUntil = Date.now() + 2000;
@@ -150,10 +167,10 @@ export class FolderStore {
         // the screens as they are on disk before this save: the first change to one keeps its copy in _edited/
         const was = new Map<string, string>();
         for (const [id, path] of this.files) { const f = v.getAbstractFileByPath(path); if (f instanceof TFile) was.set(id, await v.read(f)); }
-        const gone = (id: string) => this.edits.get(id) && this.built([id]);
+        const gone = (id: string) => this.edits.get(id) && this.built([id]), track = !!doc.build;   // copies only for an app built into code
         for (const p of doc.pages) {
             const path = target.get(p.id)!, f = v.getAbstractFileByPath(path), text = pageText(p), old = was.get(p.id), e = this.edits.get(p.id);
-            if (old !== text && (old === undefined || tidy(old) !== text)) {
+            if (track && old !== text && (old === undefined || tidy(old) !== text)) {
                 if (!e) await this.editCopy(p.id, path, p.name, old ?? JSON.stringify({ id: p.id, name: p.name, new: true }) + "\n", old === undefined ? "new" : "edited");
                 else if (e.kind !== "new" && tidy(e.text) === text) await gone(p.id);   // back as it was built
                 else { e.name = p.name; if (e.kind === "removed") e.kind = "edited"; }   // (a deleted screen back, changed)
@@ -165,7 +182,7 @@ export class FolderStore {
             if (taken.has(path)) continue;
             const f = v.getAbstractFileByPath(path);
             const id = [...this.files].find(([, q]) => q === path)?.[0];
-            if (id && !doc.pages.some((p) => p.id === id)) {
+            if (track && id && !doc.pages.some((p) => p.id === id)) {
                 const e = this.edits.get(id), old = was.get(id);
                 if (e?.kind === "new") await gone(id);   // made and deleted again, never built
                 else if (!e && old !== undefined) await this.editCopy(id, path, parseDoc(`{"pages": [${old}]}`).doc.pages[0]?.name ?? id, old, "removed");
@@ -174,7 +191,7 @@ export class FolderStore {
             if (f instanceof TFile) await this.app.fileManager.trashFile(f);
         }
         this.files = target;
-        const meta = JSON.stringify({ id: doc.id, device: doc.device, safe: doc.safe, safeLand: doc.safeLand, radius: doc.radius, bar: doc.bar, colors: doc.colors, themes: doc.themes, theme: doc.theme, order: doc.pages.map((p) => p.id) }, null, 2) + "\n";
+        const meta = JSON.stringify({ id: doc.id, device: doc.device, safe: doc.safe, safeLand: doc.safeLand, radius: doc.radius, bar: doc.bar, colors: doc.colors, themes: doc.themes, theme: doc.theme, build: doc.build || undefined, order: doc.pages.map((p) => p.id) }, null, 2) + "\n";
         const m = v.getAbstractFileByPath(`${this.dir}/${DOC}`);
         if (m instanceof TFile) { if ((await v.read(m)) !== meta) await v.modify(m, meta); }
         else { await v.create(`${this.dir}/${DOC}`, meta); await storeHooks.newApp?.(this.dir).catch(() => { /* no guide: the app is saved all the same */ }); }

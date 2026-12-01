@@ -586,6 +586,59 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-devwinb { overflow-y: auto; padding: 4px 14px 14px; min-height: 0; }
 /* the app's Colours window: themes as chips, then each colour name with its value */
 .vl-lookwin { width: 320px; }
+/* History: a window of its own, dragged by its title bar. Rounds one under the other: who and when in a sentence, what
+   changed as rows (block, what, where), the main button wide and the one that throws work away quiet. Who: an icon (or a
+   picture) in their colour, the editor theme's Agent and You. Text large enough to read at a glance */
+.vl-histwin { width: 380px; min-width: 300px; min-height: 180px; resize: both; overflow: hidden; }   /* resized at its corner */
+.vl-histwin .vl-histb { flex: 1; }
+.vl-histwin.is-moving { opacity: 0.92; }
+.vl-histh { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 16px; font-size: 16px; font-weight: 600; cursor: grab; user-select: none; }
+.vl-histwin.is-moving .vl-histh { cursor: grabbing; }
+.vl-histh .vl-close { margin-left: auto; }
+.vl-histb { padding: 0 16px 8px; }
+.vl .vl-review.vl-histbtn.is-quiet { border-color: transparent; padding: 0 7px; }   /* nothing waiting: a plain button */
+.vl .vl-review.vl-histbtn.is-quiet svg { color: var(--text-muted); }
+.vl .vl-review.vl-histbtn.is-on { background: var(--background-modifier-hover); }
+.vl-hround { padding: 6px 0 16px; }
+.vl-hround + .vl-hround { border-top: 1px solid var(--background-modifier-border); padding-top: 16px; }
+.vl-hlead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.vl-hav { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; color: var(--background-primary); background: var(--vlu-changed, var(--color-yellow, #e0ac00)); }
+.vl-hav.is-you { background: var(--vlu-edited, var(--color-green, #08b94e)); }
+.vl-hav.is-mock { background: var(--vlu-mock, var(--color-orange, #ec7500)); }
+.vl-hav svg { width: 20px; height: 20px; }
+.vl-hav.is-pic { background: var(--background-modifier-hover); } .vl-hav img { width: 100%; height: 100%; object-fit: contain; }
+.vl-hlt { font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text-normal); }
+.vl-hls { font-size: 14px; color: var(--text-muted); margin-top: 2px; }
+.vl-hcap { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 4px; }
+.vl-hch { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--background-modifier-border); font-size: 18px; line-height: 1.3; }
+.vl-hci { flex: none; display: inline-flex; color: var(--vl-changed-ink); } .vl-hci svg { width: 18px; height: 18px; }
+.vl-hch.is-you .vl-hci { color: var(--vl-edited-ink); }
+.vl-hct { color: var(--text-normal); } .vl-hck { color: var(--text-muted); }
+.vl-hcw { margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--text-faint); text-align: right; }
+.vl-hmore { font-size: 14px; color: var(--text-faint); padding: 6px 0 0 28px; }
+.vl-hacts { display: flex; gap: 8px; margin-top: 14px; }
+.vl .vl-hacts > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; font-size: 16px; }
+.vl .vl-hacts > button.mod-cta { flex: 1; }
+.vl .vl-hacts > button.vl-hquiet { background: none; box-shadow: none; color: var(--text-muted); }
+.vl .vl-hacts > button.vl-hquiet:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.vl-hacts button svg { width: 18px; height: 18px; }
+.vl .vl-hlink { display: inline-flex; align-items: center; gap: 6px; height: auto; margin-top: 10px; padding: 0; background: none; border: 0; box-shadow: none; font-size: 15px; color: var(--text-accent); cursor: pointer; }
+.vl .vl-hlink svg { width: 16px; height: 16px; }
+.vl .vl-hlink.is-screen { display: flex; margin-top: 6px; color: var(--text-normal); }
+.vl .vl-hlink.is-inline { display: inline; margin: 0 0 0 6px; font-size: inherit; }
+.vl-hstep { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.vl-hbig { flex: 1; font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-hcount { font-size: 14px; color: var(--text-faint); white-space: nowrap; }
+.vl-htip { margin-top: 12px; font-size: 14px; color: var(--text-muted); } .vl-htip kbd { font-size: 12px; }
+.vl-hprog { height: 4px; margin-top: 14px; border-radius: 2px; background: var(--background-modifier-border); } .vl-hprog > div { height: 100%; border-radius: 2px; background: var(--interactive-accent); }
+.vl-hfoot { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--background-modifier-border); font-size: 15px; color: var(--text-muted); }
+.vl-hfoot .checkbox-container { margin-left: auto; flex: none; }
+.vl-hold { padding: 0 16px 12px; font-size: 14px; color: var(--text-faint); }
+.vl-histnone { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; font-size: 16px; color: var(--text-muted); } .vl-histnone svg { width: 22px; height: 22px; color: var(--text-faint); flex: none; }
+/* One by one: the blocks its change touched, ringed in the stage in the Agent's (or your) colour */
+.vl-screen .vl-block.is-chg { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-changed, var(--color-yellow, #e0ac00)), var(--vl-own, 0 0 transparent); }
+.vl-screen .vl-block.is-chg.is-you { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-edited, var(--color-green, #08b94e)), var(--vl-own, 0 0 transparent); }
+.vl .vl-linkbtn { display: inline; margin-left: 6px; padding: 0; height: auto; background: none; box-shadow: none; border: 0; color: var(--text-accent); font-size: inherit; cursor: pointer; }
 .vl-lookhint { font-size: var(--font-ui-smaller); line-height: 1.45; color: var(--text-muted); margin-bottom: 8px; }
 .vl-lookhint.is-under { margin: 4px 0 0; color: var(--text-faint); }
 .vl-lookwin .vl-frow + .vl-frow { margin-top: 6px; }
@@ -1319,3 +1372,4 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl.is-light .vl-chtag { border-color: var(--vl-changed-ink); }
 .vl.is-light .vl-chtag.is-edited { border-color: var(--vl-edited-ink); }
 .vl.is-light .vl-mocktag { border-color: var(--vl-mock-ink); }
+.vls-iconpv { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; color: var(--text-muted); } .vls-iconpv svg { width: 16px; height: 16px; } .vls-iconpv img { width: 18px; height: 18px; object-fit: contain; }
