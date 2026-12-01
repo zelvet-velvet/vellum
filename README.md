@@ -36,7 +36,7 @@ Lay out an app's screens on a real device frame, in your vault: no design app, n
 | <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **What the agent reads back** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> Its own code, not your hand edits | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **The file as you left it: every block, position and size** |
 | <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **A whole app** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> One page at a time | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **Every screen, joined in the Map, on a real device frame** |
 | <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Options** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> New versions down the chat | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **Mocks beside the real screen; keep one** |
-| <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **The agent's next change** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> Replaces the page | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **Waits for your review: hold <kbd>B</kbd>, then Keep or Undo** |
+| <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **The agent's next change** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> Replaces the page | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **Waits for your review: hold <kbd>B</kbd>, then Accept or Revert** |
 | <img src="assets/icons/h/star.svg" width="12" height="13" alt=""> **Which agent** | <img src="assets/icons/h/cross.svg" width="9" height="13" alt=""> The one in that chat | <img src="assets/icons/h/check.svg" width="12" height="13" alt=""> **Any that reads files: Claude Code, Codex, Cursor** |
 
 ## <img src="assets/icons/h/star.svg" width="18" height="19" alt=""> How it works
@@ -69,7 +69,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**: one key copies the chosen screen, block or item as `[file › block (id)]`, ready to paste with what to change.
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks**: pinned notes, named areas and guide lines on the screen, for you and the agent. The agent can answer with marks of its own.
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **Changed**; hold <kbd>B</kbd> to see it as it was, then **Keep** or **Undo**.
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **History** (<kbd>Tab</kbd>) lists every change waiting, with when and what changed.
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options as sub screens, keep the one you like.
 
 ### See the whole app, and what changed
@@ -105,13 +105,13 @@ Changes go both ways, and each way waits for the other side:
 flowchart LR
     D["Agent drafts the screens"] --> V["You, in Vellum"]
     V -- "Copy reference or a mark:<br>what to change" --> C["Agent changes a screen"]
-    C -- "Changed: hold B,<br>then Keep or Undo" --> V
-    V -- "you edit and save:<br>Edited" --> B["Agent builds the app"]
+    C -- "From the agent: hold B,<br>then Accept or Revert" --> V
+    V -- "you edit and save:<br>Not built" --> B["Agent builds the app"]
     B -- "deletes the _edited copy" --> V
 ```
 
-- **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **Changed**: hold <kbd>B</kbd> to see it as it was, then **Keep** or **Undo**.
-- **You edit, the agent builds.** Move and restyle screens by hand and save: they show **Edited**. Click **N edits to build** to copy what changed, paste it to the agent and say "build it".
+- **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **From the agent**: hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**, there or in **History** (<kbd>Tab</kbd>).
+- **You edit, the agent builds.** Once the agent builds the app from the screens, set **Built into code** to Yes in **History**. Then the screens you move and restyle by hand show **Not built**: **Copy the changes** there, paste it to the agent and say "build it".
 
 <p align="center"><img src="assets/agent.png" alt="1: Copy reference on the Dock block, its hint showing. 2: the reference pasted into Claude Code with what to change, a one-line reply, the next request typed. 3: the Dock on the phone, its search button now solid ink"><br><sub><b>1</b> Copy reference on a block, <b>2</b> paste it to the agent with what to change, <b>3</b> the block on the phone changes with its file.</sub></p>
 
@@ -153,8 +153,8 @@ When I ask for options, make them as Vellum mocks, not as a web page.
 - **One item per part**: each label, value, icon and button its own item, every block named, so you can choose and drag any of it.
 - **Read before writing**: the file again before each change, and change only what a reference or a mark points at.
 - **Options are mocks**, sub screens you compare in Vellum, not a web page.
-- **A change to a real screen waits for you**: its old copy goes in `_before/` until you keep or undo it.
-- **Your edits wait for the agent**: a screen you change keeps its last built copy in `_edited/`, so "build my Vellum edits" is enough.
+- **A change to a real screen waits for you**: its old copy goes in `_before/` until you accept or revert it.
+- **Your edits wait for the agent**: in an app built into code, a screen you change keeps its last built copy in `_edited/`, so "build my Vellum edits" is enough.
 - **Build from the screens**: anchors are alignment, `dx dy` padding, `hug` / `fill` wrap and fill; colours and fonts are tokens.
 - **Keep them in step**: when the built app changes, its screens change too.
 
@@ -167,7 +167,7 @@ It ships with Vellum as `VELLUM.md` in the folder that holds your apps (`Vellum/
 1. Ask for two or three options of a screen. The agent writes them as sub screens marked `"mock": true`.
 2. They show as **Mock** everywhere: a dashed outline and its own colour in the Map, a tag in the list, and **N mocks to choose** in the top bar opens each in turn.
 3. Step through them in **Show** (<kbd>←</kbd> <kbd>→</kbd>), or side by side in the Map.
-4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Keep**) and deletes the others.
+4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Accept**) and deletes the others.
 </details>
 
 <sub>The screens of [Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) and Ledgerline were designed this way, with Claude Code.</sub>
@@ -183,8 +183,8 @@ Vellum/
    ├─ _doc.json       the device: size, safe areas, corner, status bar; the app's colours; the screen order
    ├─ Home.json       a screen
    ├─ Settings.json   another screen
-   ├─ _before/        screens as they were before the agent changed them, until you keep or undo the change
-   └─ _edited/        screens as they were last built, before you edited them, until the agent builds your edits
+   ├─ _before/        screens as they were before the agent changed them, until you accept or revert the change
+   └─ _edited/        built into code only: screens as they were last built, before you edited them, until the agent builds your edits
 ```
 
 A screen is a few **blocks**, boxes on the phone. Each block holds **items**, placed by an anchor:
@@ -206,7 +206,7 @@ Show the screens in a note with a code block `vellum` holding `src: Vellum/Remot
 
 | Level | Fields |
 | :--- | :--- |
-| **Doc** | `device` (a phone's id, or a custom size `custom-<w>x<h>`, ending `-tablet`, `-window` or `-web` for those: a window and a web page are square, with no bar and no safe areas); `safe`, `safeLand` (`top bottom left right`, each optional); `radius` (the screen's corner, `0` for a square screen; else the device's); `bar` (the status bar: `style` `ios`, `android` or `none`, `fill`, `ink`, `time`; as high as `safe.top` when that is set); `colors` (this app's colours by name, over the settings); `themes` (named palettes over those, `light`, `dark`…) and `theme` (the one it opens in, or `auto`: as Obsidian is light or dark; none: your Obsidian colours) |
+| **Doc** | `device` (a phone's id, or a custom size `custom-<w>x<h>`, ending `-tablet`, `-window` or `-web` for those: a window and a web page are square, with no bar and no safe areas); `safe`, `safeLand` (`top bottom left right`, each optional); `radius` (the screen's corner, `0` for a square screen; else the device's); `bar` (the status bar: `style` `ios`, `android` or `none`, `fill`, `ink`, `time`; as high as `safe.top` when that is set); `colors` (this app's colours by name, over the settings); `themes` (named palettes over those, `light`, `dark`…) and `theme` (the one it opens in, or `auto`: as Obsidian is light or dark; none: your Obsidian colours); `build` (`true`: the app is built into code, so your edits are kept in `_edited/` for the agent; set in History) |
 | **Page** | `id` (unique in the app, never changed; `order` in `_doc.json` lists these), `name`, `note`, `parent`, `link` (how you get there), `inherit` (`true`: the parent is its frame), `device`, `bg`, `mock`, `blocks`, `land` (the landscape layout), `marks` |
 | **Block** | `id` (unique in the screen, never changed), `name`, `kind` (`hero nav card list tiles action float`), `note`, `x y w h` (screen points), `bleed` (`true`: may go into the safe areas; a block wholly outside the screen is a **draft**, kept beside it in the editor and not built), its own look: `fill stroke sw r` and `sides` (the outline on some sides only: `"b"`, `"tb"`…), `lock` (`true`: drawn, but a click on the screen goes through it; chosen from the Blocks list), `items` |
 | **Any item** | `id` (unique in the screen, never changed), `type` (`text rect ellipse line img icon row col group`), `g` (anchor: `tl t tr l c r bl b br`), `dx dy`, `w h` (a number, `"hug"` or `"fill"`; with `"fill"`, `dx` / `dy` is the margin at both ends and the anchor does not count on that side), `op`, `note`, `lock` (as on a block) |
@@ -238,7 +238,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 
 | Edit | |
 | :--- | :--- |
-| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Nudge 1 pt, with <kbd>Shift</kbd> one grid step |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Nudge 1 pt, with <kbd>Shift</kbd> one grid step (<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> work as the arrows everywhere) |
 | <kbd>Alt</kbd> · <kbd>Shift</kbd> while dragging | No snapping · keep the shape |
 | <kbd>Ctrl</kbd> <kbd>D</kbd> · <kbd>Delete</kbd> | Duplicate · delete |
 | <kbd>Ctrl</kbd> <kbd>G</kbd> · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd> | Group the chosen items · ungroup (a group, row or column: its items stay where they are) |
@@ -249,10 +249,11 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | View | |
 | :--- | :--- |
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> | Edit · Show · Map |
-| <kbd>[</kbd> · <kbd>]</kbd> | The screens list · the settings panel |
+| <kbd>Q</kbd> or <kbd>[</kbd> · <kbd>E</kbd> or <kbd>]</kbd> | The screens list · the settings panel |
+| <kbd>T</kbd> · <kbd>G</kbd> | The previous · the next screen (up and down the screens list), in Edit and Show |
 | <kbd>F</kbd> | Fit to the window (in the Map: Fit or Full) |
 | Middle button, drag · <kbd>Ctrl</kbd> + wheel | Move the view · zoom at the pointer (up to 1600 %) |
-| <kbd>Ctrl</kbd> <kbd>.</kbd> | Hide the bars (in full screen: leave it) |
+| <kbd>`</kbd> or <kbd>Ctrl</kbd> <kbd>.</kbd> · <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>F</kbd> | Hide the bars (in full screen: leave it) · full screen (on a Mac, <kbd>Ctrl</kbd> <kbd>Cmd</kbd> <kbd>F</kbd> too) |
 | <kbd>←</kbd> <kbd>→</kbd> in Show | The previous · the next screen |
 | Arrows · <kbd>Enter</kbd> in the Map | The screen beside, above (the one it opens from) or below (the first it opens) · open it |
 
@@ -262,6 +263,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | <kbd>N</kbd> · <kbd>Shift</kbd> <kbd>N</kbd> | A mark (a click: a note, a drag: an area) · show / hide the marks |
 | <kbd>Ctrl</kbd> <kbd>'</kbd> | Show / hide the overlay |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> | Copy a reference to what is chosen, for the agent |
+| <kbd>Tab</kbd> | History: what the agent changed, your edits not built yet, the mocks |
 | <kbd>B</kbd> held | A screen the agent changed: see it as it was |
 
 ## <img src="assets/icons/h/question.svg" width="13" height="19" alt=""> FAQ
