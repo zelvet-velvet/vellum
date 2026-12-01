@@ -2345,7 +2345,7 @@ class Editor {
             if (!par || !pos.has(par.id)) continue;
             const path = m.doc.createElementNS(NS, "path");
             svg.appendChild(path);
-            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink", text: p.link, attr: { "data-page": p.id } }) : undefined });
+            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink" + (this.changed(p) || this.edited(p) || p.mock ? " is-tagged" : ""), text: p.link, attr: { "data-page": p.id } }) : undefined });
         }
         const thumbs: Thumb[] = [];
         for (const p of pages) {
@@ -2389,12 +2389,9 @@ class Editor {
         box.style.width = `${W}px`; box.style.height = `${H}px`;
         svg.setAttribute("width", String(W)); svg.setAttribute("height", String(H));
         const at = (p: Page) => { const q = pos.get(p.id)!; return { cx: q.x * slotW + slotW / 2, top: q.y * rowH, h: dims(p, REF).h }; };
-        for (const { par, p, path, label } of links) {
-            // from under the parent's name (room for two lines), down, across, down to the sub page (its link label sits
-            // just above it)
-            const a = at(par), b = at(p);
-            const y0 = a.top + a.h + LABEL - 4, midY = y0 + 8;
-            path.setAttribute("d", `M${a.cx} ${y0} V${midY} H${b.cx} V${b.top - 2}`);
+        for (const { p, label } of links) {
+            // the line itself: drawn by lay (below), as it starts under the parent's name, which stops growing
+            const b = at(p);
             if (label) { label.style.left = `${b.cx}px`; label.style.maxWidth = `${slotW}px`; label.style.top = `${b.top}px`; }   // its foot just over the sub page (the gap: CSS, so it stops growing with the names)
         }
         thumbs.forEach(({ t, ph, scr }, i) => {
@@ -2409,6 +2406,7 @@ class Editor {
         });
         box.style.setProperty("--vl-ls", String(editCfg.labelSize));   // the tags: Label size (Settings → General → Editing)
         let zoomT = 0;
+        const names = new Map(thumbs.map((th) => [th.id, th.t.querySelector<HTMLElement>(".vl-tname")]));
         const lay = (TW0: number) => {
             const k = TW0 / REF;
             // no ring fade while zooming: the map scales at once, a ring easing to its new width would flare for a moment
@@ -2420,6 +2418,15 @@ class Editor {
             // room over the top row for its tags: they sit past the state's rings (up to 4 px, growing with the names), at Label size
             sizer.style.marginTop = `${Math.max(0, editCfg.labelSize * 1.5 + 4 * Math.min(k, NAMEMAX) + 6 - 32)}px`;
             box.toggleClass("is-tiny", 11 * k < TINY);
+            // each line from just under its parent's name (as tall as it is, its gap scaled as the CSS does), down, across,
+            // down to the sub page (its link label sits just above it): zoomed in, a line from where a full-size name
+            // ended left a long gap under the name
+            const nk = Math.min(1, NAMEMAX / k);
+            for (const { par, p, path } of links) {
+                const a = at(par), b = at(p), nm = names.get(par.id);
+                const y0 = a.top + a.h + (9 + (nm?.offsetHeight || 30) + 6) * nk, midY = y0 + 8 * nk;
+                path.setAttribute("d", `M${a.cx} ${y0} V${midY} H${b.cx} V${b.top - 2}`);
+            }
         };
         lay(TW);
         return { slots: x, rows: depthMax + 1, lay, size, thumbs };
