@@ -194,7 +194,7 @@ Items sit in their block by an anchor `g` (`tl t tr l c r bl b br`) and an inwar
 adds) so the screen follows the app's or the user's theme; fonts are `ui display mono`.
 
 **The anchor is what the item stays attached to** when the block or the item changes size (the editor's Place panel
-shows it as the point the item holds on to). Choose it by intent, not by where the item happens to be: a value, a
+shows it as the dot the item is anchored to). Choose it by intent, not by where the item happens to be: a value, a
 chevron or a switch at the right edge takes `r` (or `tr` / `br`), a centred title `t` or `c`, a button at the bottom
 `b`. Then a longer text or a wider card keeps it in place. When you build from a screen, the anchor is the alignment
 (SwiftUI `alignment`, Compose `Alignment`, CSS `justify-self` / `align-self`), and `dx dy` are the padding inward from

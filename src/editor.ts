@@ -5559,7 +5559,7 @@ class Editor {
             const [cx, cy] = axes(it.g);
             for (const g of GRAVITIES) {
                 const [ax, ay] = axes(g);
-                const d = pv.createEl("button", { cls: "vl-adot" + (g === (it.g ?? "tl") ? " is-on" : ""), attr: { "aria-label": `Hold on to the ${({ tl: "top left", t: "top", tr: "top right", l: "left", c: "middle", r: "right", bl: "bottom left", b: "bottom", br: "bottom right" } as Record<string, string>)[g]}${grp ? " of the group" : ""}` } });
+                const d = pv.createEl("button", { cls: "vl-adot" + (g === (it.g ?? "tl") ? " is-on" : ""), attr: { "aria-label": `Anchor to the ${({ tl: "top left", t: "top", tr: "top right", l: "left", c: "middle", r: "right", bl: "bottom left", b: "bottom", br: "bottom right" } as Record<string, string>)[g]}${grp ? " of the group" : ""}` } });
                 Object.assign(d.style, { left: `${(ax + 1) * 50}%`, top: `${(ay + 1) * 50}%` });
                 d.addEventListener("click", () => this.edit(() => {
                     // the item stays where it is: its offset is worked out from the new point
@@ -5567,7 +5567,7 @@ class Editor {
                     it.g = g;
                 }));
             }
-            // the line from the point it holds on to, to the same point of the item
+            // the line from its anchor to the same point of the item
             if (ib) {
                 const px = (cx + 1) / 2, py = (cy + 1) / 2;
                 const svg = pv.createSvg("svg", { cls: "vl-aline", attr: { width: fw * k, height: fh * k } });
