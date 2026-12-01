@@ -51,7 +51,9 @@ export interface Bar { style?: "ios" | "android" | "none"; fill?: string; ink?: 
 // colors: this app's own screen colours over Settings → Vellum (names left out follow the settings); themes: named palettes
 // over those (light, dark…), theme: the one the app opens in ("auto": light or dark as Obsidian is); none: the Obsidian colours
 export type Palette = Record<string, string>;
-export interface Doc { id: string; device: string; safe?: Partial<Insets>; safeLand?: Partial<Insets>; radius?: number; bar?: Bar; colors?: Palette; themes?: Record<string, Palette>; theme?: string; pages: Page[] }
+// build: the app is built into code from these screens: Vellum keeps a copy of each screen you change in _edited/ (as it
+// was when last built), so the agent builds only the difference. Off (the default): no copies, nothing waits to be built
+export interface Doc { id: string; device: string; safe?: Partial<Insets>; safeLand?: Partial<Insets>; radius?: number; bar?: Bar; colors?: Palette; themes?: Record<string, Palette>; theme?: string; build?: boolean; pages: Page[] }
 // the doc's frame fields as read from a file (only what can be drawn)
 export const frameOfDoc = (v: { radius?: unknown; bar?: unknown }, doc: Doc) => {
     if (typeof v.radius === "number" && v.radius >= 0) doc.radius = v.radius;
@@ -93,13 +95,14 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
         const sf = insetsOf(v.safe), sl = insetsOf(v.safeLand);
         if (sf) doc.safe = sf; if (sl) doc.safeLand = sl;
         frameOfDoc(v, doc); coloursOfDoc(v, doc);
+        if (v.build === true) doc.build = true;
         return { doc };
     } catch (e) {
         return { doc: empty, error: `The vellum JSON could not be read: ${(e as Error).message}` };
     }
 };
 // one page per line: a change to a page is one line in git
-export const serialiseDoc = (d: Doc) => `{"id": ${JSON.stringify(d.id)}, "device": ${JSON.stringify(d.device)}, ` + (d.safe ? `"safe": ${JSON.stringify(d.safe)}, ` : "") + (d.safeLand ? `"safeLand": ${JSON.stringify(d.safeLand)}, ` : "") + (d.radius !== undefined ? `"radius": ${d.radius}, ` : "") + (d.bar ? `"bar": ${JSON.stringify(d.bar)}, ` : "") + (d.colors ? `"colors": ${JSON.stringify(d.colors)}, ` : "") + (d.themes ? `"themes": ${JSON.stringify(d.themes)}, ` : "") + (d.theme ? `"theme": ${JSON.stringify(d.theme)}, ` : "") + `"pages": [\n` + d.pages.map((p) => "  " + JSON.stringify(p)).join(",\n") + "\n]}";
+export const serialiseDoc = (d: Doc) => `{"id": ${JSON.stringify(d.id)}, "device": ${JSON.stringify(d.device)}, ` + (d.safe ? `"safe": ${JSON.stringify(d.safe)}, ` : "") + (d.safeLand ? `"safeLand": ${JSON.stringify(d.safeLand)}, ` : "") + (d.radius !== undefined ? `"radius": ${d.radius}, ` : "") + (d.bar ? `"bar": ${JSON.stringify(d.bar)}, ` : "") + (d.colors ? `"colors": ${JSON.stringify(d.colors)}, ` : "") + (d.themes ? `"themes": ${JSON.stringify(d.themes)}, ` : "") + (d.theme ? `"theme": ${JSON.stringify(d.theme)}, ` : "") + (d.build ? `"build": true, ` : "") + `"pages": [\n` + d.pages.map((p) => "  " + JSON.stringify(p)).join(",\n") + "\n]}";
 
 // the doc's own colours as read from a file: names to strings only; a palette with none is left out
 const paletteOf = (v: unknown): Palette | undefined => {

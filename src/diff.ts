@@ -57,3 +57,40 @@ export function describeEdit(was: Page, now: Page): string[] {
     marks(was.marks, now.marks, out);
     return out;
 }
+
+// the same change in plain words, for people: block by block, what kind of change ("Sidebar: colour, moved"), items
+// rolled up into their block. The screen's own fields first
+const KIND: Record<string, string> = { x: "moved", y: "moved", dx: "moved", dy: "moved", g: "moved", w: "resized", h: "resized", fill: "colour", stroke: "colour", color: "colour", bg: "colour", sw: "outline", r: "corners", sides: "outline", v: "text", size: "font", wt: "font", font: "font", ls: "font", lh: "font", upper: "font", name: "renamed", name2: "renamed", src: "picture", fit: "picture", pos: "picture", op: "opacity", lock: "locked", bleed: "bleed" };
+const kinds = (a: Record<string, unknown>, b: Record<string, unknown>, skip: string[], into: Set<string>) => {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!skip.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k])) into.add(KIND[k] ?? "settings");
+};
+function itemKinds(was: Item[] = [], now: Item[] = [], into: Set<string>) {
+    const old = new Map(was.map((x, i) => [keyOf(x, i), x])), cur = new Map(now.map((x, i) => [keyOf(x, i), x]));
+    let add = 0, rem = 0;
+    for (const [k, it] of cur) { const o = old.get(k); if (!o) { add++; continue; } kinds(o as unknown as Record<string, unknown>, it as unknown as Record<string, unknown>, ["items", "id"], into); if (o.items || it.items) itemKinds(o.items, it.items, into); }
+    for (const k of old.keys()) if (!cur.has(k)) rem++;
+    if (add) into.add(add === 1 ? "an item added" : `${add} items added`);
+    if (rem) into.add(rem === 1 ? "an item removed" : `${rem} items removed`);
+}
+export function summarise(was: Page, now: Page): string[] {
+    const out: string[] = [], sc = new Set<string>();
+    kinds(was as unknown as Record<string, unknown>, now as unknown as Record<string, unknown>, ["blocks", "land", "marks", "id"], sc);
+    if (sc.size) out.push(`Screen: ${[...sc].join(", ")}`);
+    for (const [layout, a, b] of [["", was.blocks, now.blocks], ["Landscape, ", was.land, now.land]] as const) {
+        const old = new Map((a ?? []).map((x) => [x.id, x]));
+        for (const bl of b ?? []) {
+            const o = old.get(bl.id);
+            if (!o) { out.push(`${layout}${bl.name}: added`); continue; }
+            const s = new Set<string>();
+            kinds(o as unknown as Record<string, unknown>, bl as unknown as Record<string, unknown>, ["items", "id"], s);
+            itemKinds(o.items, bl.items, s);
+            if (s.size) out.push(`${layout}${bl.name}: ${[...s].join(", ")}`);
+        }
+        for (const o of a ?? []) if (!(b ?? []).some((x) => x.id === o.id)) out.push(`${layout}${o.name}: removed`);
+    }
+    const mw = (was.marks ?? []).length, mn = (now.marks ?? []).length;
+    if (mn > mw) out.push(mn - mw === 1 ? "A note added" : `${mn - mw} notes added`);
+    else if (mn < mw) out.push(mw - mn === 1 ? "A note removed" : `${mw - mn} notes removed`);
+    else if (JSON.stringify(was.marks ?? []) !== JSON.stringify(now.marks ?? [])) out.push("Notes changed");
+    return out;
+}
