@@ -5573,6 +5573,8 @@ class Editor {
                 const svg = pv.createSvg("svg", { cls: "vl-aline", attr: { width: fw * k, height: fh * k } });
                 svg.createSvg("line", { attr: { x1: px * fw * k, y1: py * fh * k, x2: (ib.L + px * ib.W) * k, y2: (ib.T + py * ib.H) * k } });
             }
+            // what the frame is: the diagram is the block (or group), not the item, which is the box in it
+            if (!grp) s.createDiv({ cls: "vl-apvcap", text: `In ${b.name || "the block"}, ${fw} × ${fh}` });
             const nums = s.createDiv({ cls: "vl-nums is-four" });
             if (it.w !== "fill") this.num(nums, cx < 0 ? "← X" : cx > 0 ? "X →" : "X ↔", () => it.dx ?? 0, (v) => { it.dx = v; });
             if (it.h !== "fill") this.num(nums, cy < 0 ? "↑ Y" : cy > 0 ? "Y ↓" : "Y ↕", () => it.dy ?? 0, (v) => { it.dy = v; });
