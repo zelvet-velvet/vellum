@@ -547,7 +547,7 @@ class Editor {
             const out = putCols({ ...this.doc }, this.colSaved), text = serialiseDoc(out), st = this.store, ek = this.beforeKey();
             st.save(out).then(() => {
                 this.saved = text;
-                if (this.beforeKey() !== ek) { this.mapCache = null; this.draw(); }   // an edit to build marked, or one put back
+                if (this.beforeKey() !== ek) { this.dropMap(); this.draw(); }   // an edit to build marked, or one put back
                 this.draftPut();   // gone, unless the Colours window has unsaved colours
                 this.drawBar(); this.drawCard(); this.hint(`Saved to ${st.dir}`);
             }, (e: Error) => new Notice(`Vellum: not saved (${e.message}). Your work is kept.`));
@@ -574,7 +574,7 @@ class Editor {
     async outside() {
         if (!this.store) return;
         const was = this.beforeKey(), { doc } = await this.store.load(), text = serialiseDoc(doc);
-        if (text === this.saved) { if (this.beforeKey() !== was) { this.mapCache = null; this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
+        if (text === this.saved) { if (this.beforeKey() !== was) { this.dropMap(); this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
         const mine = this.dirty || this.colDirty ? this.doc : null, base = mine ? parseDoc(this.saved).doc : null;
         this.doc = doc; this.saved = text; this.colSaved = colsOf(doc); this.colRenames = [];
         if (mine && base) this.takeOutside(base, mine, doc);
@@ -609,7 +609,7 @@ class Editor {
     async markBuilt(ids: string[]) {
         if (!this.store) return;
         await this.store.built(ids);
-        this.mapCache = null; this.draw();
+        this.dropMap(); this.draw();
         this.hint(ids.length > 1 ? `${ids.length} screens marked as built` : "Marked as built");
     }
     holdBefore = false;   // the Before key is held: the changed screen drawn as it was
@@ -618,7 +618,7 @@ class Editor {
     async keepChange(ids: string[]) {
         if (!this.store) return;
         for (const id of ids) await this.store.keep(id);
-        this.mapCache = null; this.draw();
+        this.dropMap(); this.draw();
         this.hint(ids.length > 1 ? `Kept ${ids.length} changes` : "Change kept");
     }
     // undone: the copy goes back as the screen's file and the folder is read again. Not over unsaved work here: that
@@ -627,7 +627,7 @@ class Editor {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
         await this.store.restore(p.id);
-        this.mapCache = null;
+        this.dropMap();
         await this.outside(); this.draw();
         this.hint(`${p.name}: back as it was`);
     }
@@ -2440,6 +2440,9 @@ class Editor {
     // ahead in Edit and Show, so pressing Map only shows it. A thumbnail whose screen changed is drawn again (fillMap)
     mapCache: { el: HTMLElement; skey: string; theme: Theme; slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number }; thumbs: Thumb[] } | null = null;
     mapRun = 0; mapAhead = 0;
+    // the Map built again on next show; its drawn screens are kept for the new one (getMap)
+    mapPrev: Editor["mapCache"] = null;
+    dropMap() { if (this.mapCache) this.mapPrev = this.mapCache; this.mapCache = null; }
     mapPick = (p: Page) => { this.setView({ page: p.id }); this.setMode("edit"); };
     // an arrow in the Map: ← / → the screen beside it in its row (across branches), ↑ the one it opens from, ↓ the first
     // it opens. Chosen, not opened; the view follows it: in the middle, as the Fit button puts it (Full: fitted to its
@@ -2466,7 +2469,20 @@ class Editor {
         const c = this.mapCache;
         if (c && c.skey === skey && c.theme === this.theme) return c;
         const el = this.wall.createDiv({ cls: "vl-stagemap" }); el.detach();   // made in this window's document, kept apart until shown
-        return (this.mapCache = { el, skey, theme: this.theme, ...this.drawMap(el, this.mapW(), this.mapPick, true) });
+        const made = { el, skey, theme: this.theme, ...this.drawMap(el, this.mapW(), this.mapPick, true) };
+        // a screen already drawn in the Map before (same colours) keeps its picture, moved into the new Map: a new Map's
+        // thumbnails start empty, and a Map built again (a tag, a name, a new screen) blinked every screen while it was
+        // drawn again. fillThumb redraws only one whose screen changed
+        const prev = c ?? this.mapPrev; this.mapPrev = null;
+        if (prev && prev.theme === this.theme) {
+            const old = new Map(prev.thumbs.map((th) => [th.id, th]));
+            for (const th of made.thumbs) {
+                const o = old.get(th.id); if (!o?.key) continue;
+                th.scr.append(...Array.from(o.scr.childNodes)); th.key = o.key;
+                th.scr.style.background = o.scr.style.background; th.ph.style.background = o.ph.style.background;
+            }
+        }
+        return (this.mapCache = made);
     }
     // brings the Map's thumbnails up to date, nearest to the current screen first: on show, ~8 ms a frame; ahead (idle),
     // only while the editor has nothing else to do. A newer call, or a new Map, stops it
