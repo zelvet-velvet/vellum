@@ -669,7 +669,7 @@ class Editor {
             const out = putCols({ ...this.doc }, this.colSaved), text = serialiseDoc(out), st = this.store, ek = this.beforeKey();
             st.save(out).then(() => {
                 this.saved = text;
-                if (this.beforeKey() !== ek) { this.mapCache = null; this.draw(); }   // an edit to build marked, or one put back
+                if (this.beforeKey() !== ek) { this.dropMap(); this.draw(); }   // an edit to build marked, or one put back
                 this.draftPut();   // gone, unless the Colours window has unsaved colours
                 this.drawBar(); this.drawCard(); this.hint(`Saved to ${st.dir}`);
             }, (e: Error) => new Notice(`Vellum: not saved (${e.message}). Your work is kept.`));
@@ -696,7 +696,7 @@ class Editor {
     async outside() {
         if (!this.store) return;
         const was = this.beforeKey(), { doc } = await this.store.load(), text = serialiseDoc(doc);
-        if (text === this.saved) { if (this.beforeKey() !== was) { this.mapCache = null; this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
+        if (text === this.saved) { if (this.beforeKey() !== was) { this.dropMap(); this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
         const mine = this.dirty || this.colDirty ? this.doc : null, base = mine ? parseDoc(this.saved).doc : null;
         this.doc = doc; this.saved = text; this.colSaved = colsOf(doc); this.colRenames = [];
         if (mine && base) this.takeOutside(base, mine, doc);
@@ -731,7 +731,7 @@ class Editor {
     async markBuilt(ids: string[]) {
         if (!this.store) return;
         await this.store.built(ids);
-        this.mapCache = null; this.draw();
+        this.dropMap(); this.draw();
         this.hint(ids.length > 1 ? `${ids.length} screens marked as built` : "Marked as built");
     }
     holdBefore = false;   // the Before key is held: the changed screen drawn as it was
@@ -740,7 +740,9 @@ class Editor {
     async keepChange(ids: string[]) {
         if (!this.store) return;
         for (const id of ids) await this.store.keep(id);
-        this.mapCache = null; this.draw();
+        this.dropMap(); this.draw();
+        this.hint(ids.length > 1 ? `Kept ${ids.length} changes` : "Change kept");
+        this.dropMap(); this.draw();
         this.hint(ids.length > 1 ? `Accepted ${ids.length} changes` : "Accepted");
     }
     // undone: the copy goes back as the screen's file and the folder is read again. Not over unsaved work here: that
@@ -749,7 +751,7 @@ class Editor {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
         await this.store.restore(p.id);
-        this.mapCache = null;
+        this.dropMap();
         await this.outside(); this.draw();
         this.hint(`${p.name}: reverted`);
     }
@@ -2080,7 +2082,7 @@ class Editor {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
         for (const id of ids) await this.store.restore(id);
-        this.mapCache = null;
+        this.dropMap();
         await this.outside(); this.draw();
         this.hint(ids.length > 1 ? `${ids.length} screens reverted` : "Reverted");
     }
@@ -2091,7 +2093,7 @@ class Editor {
         const sv = JSON.parse(this.saved) as Doc;
         for (const d of [this.doc, sv]) { if (on) d.build = true; else delete d.build; }
         this.saved = serialiseDoc(sv);
-        this.draftPut(); this.mapCache = null; this.draw(); this.drawHistory();
+        this.draftPut(); this.dropMap(); this.draw(); this.drawHistory();
         this.hint(on ? "Built into code: your edits are tracked from now" : "Not built into code: edits are no longer tracked");
     }
     lookOpen = false; lookWin: HTMLElement | null = null; lookOff: (() => void) | null = null;
@@ -2846,6 +2848,9 @@ class Editor {
     // ahead in Edit and Show, so pressing Map only shows it. A thumbnail whose screen changed is drawn again (fillMap)
     mapCache: { el: HTMLElement; skey: string; theme: Theme; slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number }; thumbs: Thumb[] } | null = null;
     mapRun = 0; mapAhead = 0;
+    // the Map built again on next show; its drawn screens are kept for the new one (getMap)
+    mapPrev: Editor["mapCache"] = null;
+    dropMap() { if (this.mapCache) this.mapPrev = this.mapCache; this.mapCache = null; }
     mapPick = (p: Page) => { this.setView({ page: p.id }); this.setMode("edit"); };
     // an arrow in the Map: ← / → the screen beside it in its row (across branches), ↑ the one it opens from, ↓ the first
     // it opens. Chosen, not opened; the view follows it: in the middle, as the Fit button puts it (Full: fitted to its
@@ -2872,7 +2877,20 @@ class Editor {
         const c = this.mapCache;
         if (c && c.skey === skey && c.theme === this.theme) return c;
         const el = this.wall.createDiv({ cls: "vl-stagemap" }); el.detach();   // made in this window's document, kept apart until shown
-        return (this.mapCache = { el, skey, theme: this.theme, ...this.drawMap(el, this.mapW(), this.mapPick, true) });
+        const made = { el, skey, theme: this.theme, ...this.drawMap(el, this.mapW(), this.mapPick, true) };
+        // a screen already drawn in the Map before (same colours) keeps its picture, moved into the new Map: a new Map's
+        // thumbnails start empty, and a Map built again (a tag, a name, a new screen) blinked every screen while it was
+        // drawn again. fillThumb redraws only one whose screen changed
+        const prev = c ?? this.mapPrev; this.mapPrev = null;
+        if (prev && prev.theme === this.theme) {
+            const old = new Map(prev.thumbs.map((th) => [th.id, th]));
+            for (const th of made.thumbs) {
+                const o = old.get(th.id); if (!o?.key) continue;
+                th.scr.append(...Array.from(o.scr.childNodes)); th.key = o.key;
+                th.scr.style.background = o.scr.style.background; th.ph.style.background = o.ph.style.background;
+            }
+        }
+        return (this.mapCache = made);
     }
     // brings the Map's thumbnails up to date, nearest to the current screen first: on show, ~8 ms a frame; ahead (idle),
     // only while the editor has nothing else to do. A newer call, or a new Map, stops it
@@ -2882,14 +2900,16 @@ class Editor {
         const o = c.thumbs.find((th) => th.id === cur?.id), p0 = o ? at(o) : { x: 0, y: 0 };
         const list = [...c.thumbs].sort((a, b) => { const pa = at(a), pb = at(b); return Math.hypot(pa.x - p0.x, pa.y - p0.y) - Math.hypot(pb.x - p0.x, pb.y - p0.y); });
         let i = 0;
-        const step = (dl?: IdleDeadline) => {
+        const step = (dl?: IdleDeadline, ms = 8) => {
             if (run !== this.mapRun || this.mapCache !== c || !this.wall?.isConnected) return;   // replaced, or the editor closed
             const t0 = win.performance.now();
-            while (i < list.length && (dl ? dl.timeRemaining() > 2 : win.performance.now() - t0 < 8)) this.fillThumb(list[i++]);
+            while (i < list.length && (dl ? dl.timeRemaining() > 2 : win.performance.now() - t0 < ms)) this.fillThumb(list[i++]);
             if (i < list.length) next();
         };
         const next = () => { if (idle) win.requestIdleCallback(step, { timeout: 3000 }); else win.requestAnimationFrame(() => step()); };
-        next();
+        // on show, the first ones drawn before the Map is first painted (up to 60 ms: a usual tree, all of it), so it
+        // doesn't show with empty screens for a frame and then fill in; a big one goes on a few per frame
+        if (idle) next(); else step(undefined, 60);
     }
     // after a redraw in Edit or Show, once things are quiet: the Map built (or brought up to date) out of sight
     mapLater() {
