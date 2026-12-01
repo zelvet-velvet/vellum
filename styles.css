@@ -616,12 +616,12 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-hct { color: var(--text-normal); } .vl-hck { color: var(--text-muted); }
 .vl-hcw { margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--text-faint); text-align: right; }
 .vl-hmore { font-size: 14px; color: var(--text-faint); padding: 6px 0 0 28px; }
-.vl-hacts { display: flex; gap: 8px; margin-top: 14px; }
-.vl .vl-hacts > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; font-size: 16px; }
-.vl .vl-hacts > button.mod-cta { flex: 1; }
-.vl .vl-hacts > button.vl-hquiet { background: none; box-shadow: none; color: var(--text-muted); }
-.vl .vl-hacts > button.vl-hquiet:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.vl-hacts button svg { width: 18px; height: 18px; }
+.vl-histacts { display: flex; gap: 8px; margin-top: 14px; }
+.vl .vl-histacts > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; font-size: 16px; }
+.vl .vl-histacts > button.mod-cta { flex: 1; }
+.vl .vl-histacts > button.vl-hquiet { background: none; box-shadow: none; color: var(--text-muted); }
+.vl .vl-histacts > button.vl-hquiet:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.vl-histacts button svg { width: 18px; height: 18px; }
 .vl .vl-hlink { display: inline-flex; align-items: center; gap: 6px; height: auto; margin-top: 10px; padding: 0; background: none; border: 0; box-shadow: none; font-size: 15px; color: var(--text-accent); cursor: pointer; }
 .vl .vl-hlink svg { width: 16px; height: 16px; }
 .vl .vl-hlink.is-screen { display: flex; margin-top: 6px; color: var(--text-normal); }
