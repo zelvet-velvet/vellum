@@ -58,8 +58,10 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "edit", name: "Edit", desc: "Frames and safe areas", icon: "pencil", key: "1" },
     { id: "show", name: "Show", desc: "The screen alone", icon: "play", key: "2" },
     { id: "map", name: "Map", desc: "Every screen as a tree", icon: "network", key: "3" },
-    { id: "screens", name: "Screens list", desc: "Open or close the list on the left", icon: "sidebar-left", key: "[" },
-    { id: "panel", name: "Settings panel", desc: "Open or close the panel on the right, in Edit", icon: "sidebar-right", key: "]" },
+    { id: "prev", name: "Previous screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-up", key: "T" },
+    { id: "next", name: "Next screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-down", key: "G" },
+    { id: "screens", name: "Screens list", desc: "Open or close the list on the left; [ too", icon: "sidebar-left", key: "Q" },
+    { id: "panel", name: "Settings panel", desc: "Open or close the panel on the right, in Edit; ] too", icon: "sidebar-right", key: "E" },
     { id: "save", name: "Save", desc: "Write the screens to their files", icon: "save", key: "Mod+S" },
     { id: "undo", name: "Undo", desc: "", icon: "undo-2", key: "Mod+Z" },
     { id: "redo", name: "Redo", desc: "Mod+Y too", icon: "redo-2", key: "Mod+Shift+Z" },
@@ -75,13 +77,15 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "note", name: "Note or area", desc: "Click: a note; drag: an area", icon: "message-square-plus", key: "N" },
     { id: "notes", name: "Show the notes", desc: "Or hide them", icon: "message-square", key: "Shift+N" },
     { id: "overlay", name: "Show the overlay", desc: "Or hide it", icon: "grid-3x3", key: "Mod+'" },
-    { id: "bars", name: "Hide the bars", desc: "Or show them; in full screen, leaves it", icon: "panel-top", key: "Mod+." },
+    { id: "bars", name: "Hide the bars", desc: "Or show them; in full screen, leaves it. Mod+. too", icon: "panel-top", key: "`" },
+    { id: "full", name: "Full screen", desc: "The editor alone on the monitor; again to leave (on a Mac, Ctrl+Cmd+F too)", icon: "maximize", key: "Mod+Alt+F" },
 ];
 // the keys that can't be changed, listed so every key is in one place
 export const FIXED_KEYS: [string, string][] = [
     ["Esc", "Let go, one level at a time; never closes the editor"],
     ["Delete", "Delete what is chosen"],
     ["Arrows", "Move what is chosen by 1; Shift: by the grid"],
+    ["W A S D", "As the arrows, everywhere they work (unless one is set as a key above)"],
     ["Alt+drag", "Measure, as the Measure key; Alt during a drag: no snapping"],
     ["← →", "In Show: the previous or next screen"],
     ["Arrows, Enter", "In the Map: the screen beside, above or below (its row, the one it opens from, the first it opens); Enter opens it"],
@@ -1451,7 +1455,7 @@ class Editor {
         this.btn(pill, "maximize-2", `Hide the bars (${keyText(keyOf("bars"))})`, () => this.setBars(false));
         if (!Platform.isMobile && this.root?.requestFullscreen) {
             if (this.full()) this.btn(pill, "minimize", `Leave full screen (${keyText(keyOf("bars"))} or Esc)`, () => { void this.root?.doc.exitFullscreen(); }).addClass("is-on");
-            else this.btn(pill, "maximize", `Full screen: the editor alone on the monitor (${keyText(keyOf("bars"))} leaves)`, () => this.fullOn());
+            else this.btn(pill, "maximize", `Full screen: the editor alone on the monitor (${keyText(keyOf("full"))}; ${keyText(keyOf("full"))} or ${keyText(keyOf("bars"))} leaves)`, () => this.fullOn());
         }
         // the pill is at the foot: its tooltips open above it, never over its own buttons
         z.querySelectorAll<HTMLElement>("[aria-label]").forEach((e) => e.setAttr("data-tooltip-position", "top"));
@@ -3904,6 +3908,9 @@ class Editor {
         const typing = (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]");
         const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), c = comboOf(e), is = (id: string) => c !== "" && c === keyOf(id);
         const editing = !this.v.show && !this.v.map;
+        // W A S D: the arrows, for the left hand (a letter set as some action's key stays that action's)
+        const wasd = ({ w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" } as Record<string, string>)[k];
+        const key = wasd && !mod && !e.altKey && !KEY_ACTIONS.some((a) => keyOf(a.id) === c) ? wasd : e.key;
         if (is("save")) { this.save(); return true; }
         if (is("reference") && !typing && this.measured) { this.copyMeasure(); return true; }
         if (is("reference") && !typing) { this.copyReference(); return true; }
@@ -3912,8 +3919,10 @@ class Editor {
         if (is("redo") || (mod && !e.shiftKey && !e.altKey && k === "y")) { this.redo(); return true; }
         if (is("duplicate")) { this.duplicate(); return true; }
         for (const m of ["edit", "show", "map"] as const) if (is(m)) { if ((m === "map") !== !!this.v.map || (m === "show") !== (!!this.v.show && !this.v.map)) this.setMode(m); return true; }
-        if (is("screens")) { this.flipRail(); return true; }
-        if (is("panel") && editing && !Platform.isMobile) { this.flipPanel(); return true; }
+        if ((is("prev") || is("next")) && !this.v.map) { this.showGo(is("prev") ? -1 : 1); return true; }
+        const free = (k: string) => c === k && !KEY_ACTIONS.some((a) => keyOf(a.id) === c);   // [ and ] too, unless set as another key
+        if (is("screens") || free("[")) { this.flipRail(); return true; }
+        if ((is("panel") || free("]")) && editing && !Platform.isMobile) { this.flipPanel(); return true; }
         if (is("notes") && editing) { this.toggleMarks(); return true; }
         if (is("note") && editing) { this.markTool(); return true; }
         // Measure: its key or Alt, held before the press, then a drag (the same: a crosshair, a measure wherever it starts);
@@ -3945,15 +3954,17 @@ class Editor {
         if (is("group") && editing) { this.groupSel(); return true; }
         // the Map: arrows move the chosen screen through the tree, Enter opens it; nothing else hears them there (a block
         // chosen in Edit is out of sight in the Map: an arrow must not nudge it)
-        if (this.v.map && !mod && (e.key.startsWith("Arrow") || e.key === "Enter")) {
+        if (this.v.map && !mod && (key.startsWith("Arrow") || key === "Enter")) {
             const cur = this.current();
-            if (e.key === "Enter") { if (cur) this.mapPick(cur); }
-            else if (!e.shiftKey && cur) this.mapStep(cur, e.key);
+            if (key === "Enter") { if (cur) this.mapPick(cur); }
+            else if (!e.shiftKey && cur) this.mapStep(cur, key);
             return true;
         }
-        if (this.v.show && !this.v.map && !mod && (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "PageUp" || e.key === "PageDown")) { this.showGo(e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 1); return true; }
-        if (is("bars") && this.full()) { void this.root?.doc.exitFullscreen(); return true; }   // Esc may not reach a pop-out window
-        if (is("bars")) { this.setBars(this.v.bars === false); return true; }
+        if (this.v.show && !this.v.map && !mod && (key === "ArrowLeft" || key === "ArrowRight" || key === "PageUp" || key === "PageDown")) { this.showGo(key === "ArrowLeft" || key === "PageUp" ? -1 : 1); return true; }
+        if (is("full") || (Platform.isMacOS && e.ctrlKey && e.metaKey && !e.altKey && !e.shiftKey && k === "f")) { if (this.full()) void this.root?.doc.exitFullscreen(); else this.fullOn(); return true; }
+        const bars = is("bars") || (c === "Mod+." && !KEY_ACTIONS.some((a) => keyOf(a.id) === c));   // Mod+. too
+        if (bars && this.full()) { void this.root?.doc.exitFullscreen(); return true; }   // Esc may not reach a pop-out window
+        if (bars) { this.setBars(this.v.bars === false); return true; }
         if (e.key === "Escape" && !this.sel && this.full()) { void this.root?.doc.exitFullscreen(); return true; }
         if (e.key === "Escape" && !this.sel && this.v.bars === false) { this.setBars(true); return true; }
         if (is("overlay")) { this.ov.show = !this.ov.show; this.keepOv(); this.drawPages(); return true; }
@@ -3962,7 +3973,7 @@ class Editor {
         if (e.key === "Escape" && (this.many.length || this.manyItems.length)) { this.choose({ page: this.sel!.page }); return true; }
         if (e.key === "Escape") { this.up(); return true; }
         if (e.key === "Delete" || e.key === "Backspace") { this.remove(); return true; }
-        const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key];
+        const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[key];
         if (d && this.mark()) { const m = this.mark()!, st = e.shiftKey ? grid() : 1; this.edit(() => { m.x += d[0] * st; m.y += d[1] * st; }, false); return true; }
         if (d && (this.many.length || this.manyItems.length)) { this.nudge(d[0] * (e.shiftKey ? grid() : 1), d[1] * (e.shiftKey ? grid() : 1)); return true; }
         if (d && this.sel?.block) { this.nudge(d[0] * (e.shiftKey ? grid() : 1), d[1] * (e.shiftKey ? grid() : 1)); return true; }
