@@ -160,6 +160,7 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 .vl-maplines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 .vl-maplines path { fill: none; stroke: var(--text-faint); stroke-width: calc(1.5px * var(--vl-nk, 1)); stroke-linejoin: round; }
 .vl-maplink { position: absolute; margin-top: calc(-10px * var(--vl-nk, 1)); transform: translate(-50%, -100%) scale(var(--vl-nk, 1)); transform-origin: 50% 100%; font-size: 10px; line-height: 1.3; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; background: var(--background-primary); border-radius: 3px; pointer-events: none; }
+.vl-maplink.is-tagged { margin-top: calc(-10px * var(--vl-nk, 1) - var(--vl-ls, 11) * 1.5px * var(--vl-mk, 1)); }   /* over the screen's tags, not behind them */
 .vl-thumb { position: absolute; cursor: pointer; }
 .vl-tphone { position: relative; overflow: hidden; contain: strict; content-visibility: auto; background: var(--vl-paper); box-shadow: 0 0 0 1px var(--background-modifier-border); transition: box-shadow 0.15s; }
 .vl-thumb .vl-tphone { --vl-st: 0 0 0 0 transparent; --vl-so: 0px; box-shadow: var(--vl-st); }   /* --vl-st: its state's rings (changed, edited), --vl-so how far out they reach; hover and the chosen one draw theirs just outside, past a 1 px gap, so a state's ring (and a mock's dashes) still shows */
@@ -169,7 +170,9 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 .vl-ttag { padding: 0 0.45em; border-radius: 4px 4px 0 0; font: 600 calc(var(--vl-ls, 11) * 1px)/1.5 var(--font-interface); white-space: nowrap; color: #111; background: var(--vlu-mock, var(--color-orange, #ec7500)); pointer-events: none; }   /* Label size */
 .vl-ttag.is-changed { background: var(--vlu-changed, var(--color-yellow, #e0ac00)); color: #111; }
 .vl-ttag.is-edited { background: var(--vlu-edited, var(--color-green, #08b94e)); color: #111; }
-.vl-ttags { position: absolute; top: 0; right: 0; z-index: 1; display: flex; gap: 2px; transform: translateY(calc(-100% - 2px)) scale(var(--vl-mk, 1)); transform-origin: 100% 100%; pointer-events: none; }   /* Changed, Edited, Mock: tabs on the screen's frame, top right, past the rounded corner (right: set by the Map) */
+.vl-ttags { position: absolute; top: 0; right: 0; z-index: 1; display: flex; gap: 2px; transform: scale(var(--vl-mk, 1)) translateY(calc(-100% - (var(--vl-ro, 0px) + 3px) * var(--vl-nk, 1) / var(--vl-mk, 1))); transform-origin: 100% 0; pointer-events: none; }   /* Changed, Edited, Mock: tabs on the screen's frame, top right, past the rounded corner (right: set by the Map) */
+.vl-thumb.is-mock, .vl-thumb.is-changed, .vl-thumb.is-edited { --vl-ro: 2px; }
+.vl-thumb.is-changed.is-edited { --vl-ro: 4px; }   /* --vl-ro: how far its rings or dashes reach; the tags sit on the outer one, past the chosen ring's room, as tabs at any zoom */
 .vl-ttags > .vl-ttag { position: static; transform: none; }
 .vl-thumb.is-changed .vl-tphone { --vl-st: 0 0 0 calc(2px * var(--vl-nk, 1)) var(--vlu-changed, var(--color-yellow, #e0ac00)); --vl-so: calc(2px * var(--vl-nk, 1)); }
 .vl-thumb.is-edited .vl-tphone { --vl-st: 0 0 0 calc(2px * var(--vl-nk, 1)) var(--vlu-edited, var(--color-green, #08b94e)); --vl-so: calc(2px * var(--vl-nk, 1)); }   /* edited by the user, waiting for the agent */
