@@ -214,10 +214,28 @@ ask you to change that one thing. They can only do that to a part that is **its 
   list is a block with one item (or one `row`) per entry, not one text with a line per entry.
 - **Name every block** as the user would say it (`Balance card`, `Tab bar`, `Sort chips`): references and the editor
   show the name, and `Block 3` tells nobody anything. Use stable, readable `id`s (`balance-card`).
-- Place a card's contents as items right in the block (`g` with `dx dy`): the user drags only a block's own items, so
-  anything inside a `row` or `col` can't be moved by hand. Keep `row` / `col` for real flows, and never put one inside
-  another. Items that belong together go in a `group`: each stays its own item.
-- Frames are a block's own look or a text's own box, not a `rect` drawn underneath.
+- **Each part is the item of its kind**, so the user edits it with the right controls: a dot or a ring is an
+  `ellipse` (`w h`, `fill`), not a `●` in a text; a symbol is an `icon`, not an emoji or a letter; a divider is a `line`.
+  A character standing in for a shape sits where its font puts it (low in its line), is hard to click and has no size
+  or colour of a shape.
+- **Group a card by its sections** as the user sees them: a header, a hand-off, a list of facts, each a `group` placed
+  in the block (`st-head`, `st-hand`, `st-facts`), and a button the block's own item. The user moves a section as one,
+  or clicks into it and moves one part; ungrouped, twenty loose items in a card are hard to choose and to keep in line.
+  Do it from the start: don't wait to be asked.
+- **Centre and line up with a layout, never by eye.** Whatever must stay centred or in line goes in a `row` / `col`
+  with `main` and `cross`, so it stays so when a size, a word or a font changes, and the user adjusts it with the same
+  two fields instead of nudging offsets:
+  - an icon in a tile or badge: a `row` with the tile's look (`fill stroke r`), a fixed `w h`, `main` and `cross`
+    `center`, the `icon` in it;
+  - a button with an icon and a word: a `row` with the button's look, `main: center`, `cross: center`, `gap`;
+  - a status chip (a dot and a word), an arrow between two words, a label with its value: a `row` with
+    `cross: center` (`w: "fill"` on the part that takes the room, so the values line up at the right);
+  - a column of such lines: one `row` each, the same `h`, inside their section's `group`.
+  A row's parts are chosen by clicking into it; the row moves as one. Never put a row inside a row: a nested flow is
+  hard to choose into and to adjust.
+- **Same parts, same build**: the three cards of a step, every row of a list, every chip: the same items, sizes, `gap`
+  and offsets, so they line up across the screen, and a change the user makes to one can be made to all.
+- Frames are a block's own look, a text's own box or a row's own look, not a `rect` drawn underneath.
 
 ## 6. Talking to the user
 - **References**: the user may paste `[Vellum/Remote/Home.json › Card (card-1)]`: the file, the block (and item) they
@@ -290,4 +308,7 @@ Check each screen you wrote:
 - Every block has a name the user would say.
 - No text holds two things (a label and its value, a list of entries); no `img` or `rect` stands in for a component.
 - No `row` or `col` inside another.
+- No shape drawn as a character (`●`, `•`, `→`): an `ellipse`, `line` or `icon` instead.
+- A card's parts in `group`s by section; whatever must stay centred or in line (an icon in a tile, a button, a chip,
+  a label and its value) in a `row` with `main` / `cross`, not placed by offsets.
 - Your marks have a `color` that says what they are, and `"by": "agent"`.
