@@ -551,11 +551,45 @@ class Editor {
         window.setTimeout(() => h.addClass("is-out"), 1800);
         window.setTimeout(() => h.remove(), 2200);
     }
-    undo() { this.step(this.past, this.future, true); }
-    redo() { this.step(this.future, this.past, false); }
+    undo(n = 1) { for (let i = 0; i < n; i++) this.step(this.past, this.future, true, i === n - 1); }
+    redo(n = 1) { for (let i = 0; i < n; i++) this.step(this.future, this.past, false, i === n - 1); }
+    // Undo or Redo: a click takes one step; held (or a right-click), the list of its steps, newest first, each named for
+    // what it changed: a pick goes back (or forward) to it
+    histBtn(parent: HTMLElement, redo: boolean) {
+        const list = redo ? this.future : this.past, name = redo ? "Redo" : "Undo";
+        let held = false, t = 0;
+        const x = this.btn(parent, redo ? "redo-2" : "undo-2", `${name} (${keyText(keyOf(redo ? "redo" : "undo"))}); hold for the list`, () => { if (held) held = false; else if (redo) this.redo(); else this.undo(); }, !list.length);
+        const open = () => {
+            window.clearTimeout(t); if (!list.length) return;
+            held = true;
+            const m = new Menu().setNoIcon(), MAX = 30;
+            const at = (i: number) => (i === list.length ? this.snap() : list[i]);
+            for (let k = 0; k < Math.min(MAX, list.length); k++) {
+                // the step and the state next to it: after it (Undo's list), before it (Redo's)
+                const i = list.length - 1 - k, s = list[i], other = at(i + 1), [a, b] = redo ? [other, s] : [s, other];
+                const label = stepName(parseSnap(a), parseSnap(b), s.startsWith(BACK), redo);
+                m.addItem((it) => it.setTitle(label).onClick(() => { if (redo) this.redo(k + 1); else this.undo(k + 1); }));
+            }
+            if (list.length > MAX) m.addItem((it) => it.setTitle(`${list.length - MAX} older`).setDisabled(true));
+            // the editor keeps its clicks to itself: a press anywhere but the list closes it
+            const out = (ev: PointerEvent) => { if (!(ev.target as HTMLElement | null)?.closest(".menu")) m.hide(); };
+            x.doc.addEventListener("pointerdown", out, true);
+            m.onHide(() => x.doc.removeEventListener("pointerdown", out, true));
+            const r = x.getBoundingClientRect();
+            m.showAtPosition({ x: r.left, y: r.bottom + 4 }, x.doc);
+            // a row is lit only while the pointer is on it (Obsidian keeps the last one lit)
+            const dom = (m as unknown as { dom?: HTMLElement }).dom;
+            const unlit = () => dom?.querySelectorAll(".menu-item.selected").forEach((e) => e.removeClass("selected"));
+            unlit(); dom?.addEventListener("mouseleave", unlit);
+        };
+        x.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; held = false; window.clearTimeout(t); t = window.setTimeout(open, 450); });
+        for (const ev of ["pointerup", "pointerleave", "pointercancel"] as const) x.addEventListener(ev, () => window.clearTimeout(t));
+        x.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!held) open(); });
+        return x;
+    }
     // one step from `from` (pushed onto `to`): the design as it was; the marks and colours as they are now, except a
     // delete's step: undone, what it deleted comes back; redone, it is deleted again
-    step(from: string[], to: string[], undo: boolean) {
+    step(from: string[], to: string[], undo: boolean, show = true) {
         const s = from.pop(); if (!s) return;
         const back = s.startsWith(BACK), d = JSON.parse(back ? s.slice(BACK.length) : s) as Doc, cur = this.doc;
         to.push((back ? BACK : "") + this.snap());
@@ -575,7 +609,8 @@ class Editor {
             const theme = cur.theme ?? (back ? d.theme : undefined);
             if (theme) d.theme = theme; else delete d.theme;
         }
-        this.doc = d; this.fixSel(); this.draftPut(); this.draw();
+        this.doc = d;
+        if (show) { this.fixSel(); this.draftPut(); this.draw(); }
     }
     save() {
         if (this.store) {
@@ -1377,8 +1412,7 @@ class Editor {
         });
         const cb = this.btn(r, "palette", this.themeName() ? `This app's colours and themes (${this.pickedTheme() === "auto" ? "Auto · " : ""}${this.themeName()})` : "This app's colours and themes", () => this.openLooks(!this.lookOpen));
         cb.addClass("vl-themebtn"); cb.toggleClass("is-on", this.lookOpen);
-        this.btn(r, "undo-2", `Undo (${keyText(keyOf("undo"))})`, () => this.undo(), !this.past.length);
-        this.btn(r, "redo-2", `Redo (${keyText(keyOf("redo"))})`, () => this.redo(), !this.future.length);
+        this.histBtn(r, false); this.histBtn(r, true);
         const sv = r.createEl("button", { cls: "vl-save is-savebtn" + (this.dirty ? " is-dirty" : ""), attr: { "aria-label": `Save into the note (${keyText(keyOf("save"))})` } });
         setIcon(sv.createSpan(), this.dirty ? "save" : "check"); sv.appendText(this.dirty ? "Save" : "Saved");
         sv.addEventListener("click", () => { if (this.dirty) this.save(); });
@@ -5577,6 +5611,38 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     plugin.registerEvent(v.on("rename", (f, old) => { touched(f.path); touched(old); }));
 }
 
+// an undo step's name in the history list: what changed between the design before it (a) and after it (b)
+const parseSnap = (s: string) => JSON.parse(s.startsWith(BACK) ? s.slice(BACK.length) : s) as Doc;
+function stepName(a: Doc, b: Doc, back: boolean, redo: boolean): string {
+    if (back) {   // a delete of a note, a colour or a theme: undone, it comes back
+        const n = (d: Doc) => d.pages.reduce((t, p) => t + (p.marks?.length ?? 0), 0);
+        const what = n(b) < n(a) ? "a note" : Object.keys(b.themes ?? {}).length < Object.keys(a.themes ?? {}).length ? "a theme" : "a colour";
+        return `${redo ? "Delete" : "Bring back"} ${what}`;
+    }
+    const pa = new Map(a.pages.map((p) => [p.id, p])), pb = new Map(b.pages.map((p) => [p.id, p]));
+    const added = b.pages.filter((p) => !pa.has(p.id)), gone = a.pages.filter((p) => !pb.has(p.id));
+    if (added.length) return added.length === 1 ? `New screen ${added[0].name}` : `${added.length} new screens`;
+    if (gone.length) return gone.length === 1 ? `Delete screen ${gone[0].name}` : `Delete ${gone.length} screens`;
+    const changed = b.pages.filter((p) => JSON.stringify(p) !== JSON.stringify(pa.get(p.id)));
+    if (!changed.length) return a.pages.map((p) => p.id).join() !== b.pages.map((p) => p.id).join() ? "Screens reordered" : "App settings";
+    if (changed.length > 1) return `${changed.length} screens changed`;
+    const q = changed[0], p = pa.get(q.id)!;
+    if (p.name !== q.name) return `Rename ${p.name} to ${q.name}`;
+    const all = (pg: Page) => new Map([...pg.blocks, ...(pg.land ?? [])].map((x) => [x.id, x]));
+    const ba = all(p), bb = all(q), on = (t: string) => `${q.name}: ${t}`;
+    const bAdd = [...bb.values()].filter((x) => !ba.has(x.id)), bGone = [...ba.values()].filter((x) => !bb.has(x.id));
+    const bCh = [...bb.values()].filter((x) => ba.has(x.id) && JSON.stringify(x) !== JSON.stringify(ba.get(x.id)));
+    if (bAdd.length) return on(bAdd.length === 1 ? `new ${bAdd[0].name}` : `${bAdd.length} new blocks`);
+    if (bGone.length) return on(bGone.length === 1 ? `delete ${bGone[0].name}` : `delete ${bGone.length} blocks`);
+    if (bCh.length > 1) return on(`${bCh.length} blocks changed`);
+    if (bCh.length === 1) {
+        const y = bCh[0], x = ba.get(y.id)!, rest = (k: Block) => JSON.stringify({ ...k, x: 0, y: 0, w: 0, h: 0 });
+        if (rest(x) === rest(y)) return on(`${x.w !== y.w || x.h !== y.h ? "resize" : "move"} ${y.name}`);
+        if (x.name !== y.name) return on(`rename ${x.name} to ${y.name}`);
+        return on(`edit ${y.name}`);
+    }
+    return on("screen settings");
+}
 // thin lines and outlines on whole device pixels, where the screen is scaled with a transform (no standard CSS zoom: see
 // scaleTo; with it the browser snaps every edge itself, and a translate here would stop that). The screen is drawn at its own size and scaled (zoom × the monitor's
 // pixel ratio), so a 1 pt line can start part way into a device pixel and be smudged over two: equal lines then look
