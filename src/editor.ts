@@ -1178,18 +1178,27 @@ class Editor {
     // up to 1600 % of the chosen screen; down to a 2 px screen, as small as Full needs for a big tree
     mapClamp(tw: number) { return Math.min(MAPMAX * this.mapRef(), Math.max(2, tw)); }
     mapToCurrent() {
-        const w = this.wall, t0 = w?.querySelector<HTMLElement>(".vl-thumb.is-on .vl-tphone");
-        if (!w || !t0) return;
-        const PILL = 64, LINK = 20, NAME = 46, ROOM = 24;
-        const want = w.clientHeight - PILL - LINK - NAME - 2 * ROOM, h0 = t0.getBoundingClientRect().height;
+        const w = this.wall; if (!w || !this.mapSpan()) return;
+        const PILL = 64, ROOM = 24, want = w.clientHeight - PILL - 2 * ROOM;
         this.setView({ mapFit: false });
-        if (h0 > 0 && want > 40 && Math.abs(want - h0) > 1) {
-            this.setView({ mapTW: this.mapClamp(Math.floor(this.mapW() * (want / h0) * 10) / 10) });
+        // the row as it shows (its link label, the screen, its name), fitted: names stop growing past a size, so the
+        // row doesn't grow in step with the screen; a few rounds come to it
+        for (let i = 0; i < 3; i++) {
+            const sp = this.mapSpan(); if (!sp || sp.h <= 0 || want <= 40 || Math.abs(want - sp.h) <= 1) break;
+            this.setView({ mapTW: this.mapClamp(Math.floor(this.mapW() * (want / sp.h) * 10) / 10) });
             // the thumbnails just drawn, laid out at the new zoom (not built again)
             if (this.mapLay) this.mapLay(this.mapW()); else this.drawPages();
         }
         this.drawZoom();
         this.mapCentre();
+    }
+    // the chosen screen's row on the monitor: from its link label (the way to it, over it) to its name under it
+    mapSpan(): { top: number; bottom: number; h: number } | null {
+        const w = this.wall, t = w?.querySelector<HTMLElement>(".vl-thumb.is-on"), ph = t?.querySelector<HTMLElement>(".vl-tphone"); if (!w || !t || !ph) return null;
+        const r = ph.getBoundingClientRect(), nm = t.querySelector<HTMLElement>(".vl-tname")?.getBoundingClientRect();
+        const id = this.current()?.id, lk = id ? w.querySelector<HTMLElement>(`.vl-maplink[data-page="${id}"]`)?.getBoundingClientRect() : undefined;
+        const top = Math.min(r.top, lk && lk.height ? lk.top : r.top), bottom = Math.max(r.bottom, nm && nm.height ? nm.bottom : r.bottom);
+        return { top, bottom, h: bottom - top };
     }
     // the chosen screen in the middle of the window, clear of the pill; the map gets half a window of room on every side,
     // so a screen in the top row or at an edge comes to the middle too (Full takes it away)
@@ -1197,9 +1206,9 @@ class Editor {
         const w = this.wall, t = w?.querySelector<HTMLElement>(".vl-thumb.is-on .vl-tphone"); if (!t) return;
         const m = w.querySelector<HTMLElement>(".vl-map");
         if (m) m.style.padding = `${Math.round(w.clientHeight / 2)}px ${Math.round(w.clientWidth / 2)}px`;
-        const PILL = 64, r = t.getBoundingClientRect(), s = w.getBoundingClientRect();
+        const PILL = 64, r = t.getBoundingClientRect(), s = w.getBoundingClientRect(), sp = this.mapSpan() ?? { top: r.top, h: r.height };
         w.scrollLeft += r.left + r.width / 2 - (s.left + s.width / 2);
-        w.scrollTop += r.top + r.height / 2 - (s.top + (s.height - PILL) / 2);
+        w.scrollTop += sp.top + sp.h / 2 - (s.top + (s.height - PILL) / 2);   // the whole row in the middle, not the screen alone
     }
     // full screen: the editor alone on the monitor; Esc (with nothing chosen) or the button leaves, and the sides come back
     // as they were
@@ -2336,7 +2345,7 @@ class Editor {
             if (!par || !pos.has(par.id)) continue;
             const path = m.doc.createElementNS(NS, "path");
             svg.appendChild(path);
-            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink", text: p.link }) : undefined });
+            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink", text: p.link, attr: { "data-page": p.id } }) : undefined });
         }
         const thumbs: Thumb[] = [];
         for (const p of pages) {
@@ -2361,10 +2370,11 @@ class Editor {
             thumbs.push(th);
         }
         // REF: the screen width the map is laid out at; any zoom is that scaled, names and link labels with their screens
-        // (a name is 12 px at 100 %). The Mock, Changed and Edited tags shrink with them too but never grow past their
+        // (a name is 12 px at 100 %), but never past 1.6 times that on the monitor (--vl-nk): zoomed in, a name 96 px
+        // tall ran out of the window. The Mock, Changed and Edited tags shrink with them too but never grow past their
         // size: zoomed in, they keep it on the monitor (scaled by --vl-mk, not drawn in a smaller font: text under a pixel
         // is laid out wrong), so a top row's tags stay in the window. Too small to read, all of them hide
-        const REF = 144, TINY = 6.5;
+        const REF = 144, TINY = 6.5, NAMEMAX = 1.6;
         const natural = (TW: number) => {
             const slotW = TW + GAP, rowH = Math.max(...pages.map((p) => dims(p, TW).h)) + LABEL + GAP;
             return { slotW, rowH, W: x * slotW, H: (depthMax + 1) * rowH - GAP + 4 };
@@ -2385,7 +2395,7 @@ class Editor {
             const a = at(par), b = at(p);
             const y0 = a.top + a.h + LABEL - 4, midY = y0 + 8;
             path.setAttribute("d", `M${a.cx} ${y0} V${midY} H${b.cx} V${b.top - 2}`);
-            if (label) { label.style.left = `${b.cx}px`; label.style.maxWidth = `${slotW}px`; label.style.top = `${b.top - 6}px`; }   // its foot just over the sub page
+            if (label) { label.style.left = `${b.cx}px`; label.style.maxWidth = `${slotW}px`; label.style.top = `${b.top}px`; }   // its foot just over the sub page (the gap: CSS, so it stops growing with the names)
         }
         thumbs.forEach(({ t, ph, scr }, i) => {
             const p = pages[i], q = pos.get(p.id)!, d = dims(p, REF);
@@ -2398,13 +2408,17 @@ class Editor {
             scr.style.transform = `scale(${d.k})`; scr.style.setProperty("--vl-iz", String(1 / d.k));   // outlines keep their size
         });
         box.style.setProperty("--vl-ls", String(editCfg.labelSize));   // the tags: Label size (Settings → General → Editing)
+        let zoomT = 0;
         const lay = (TW0: number) => {
             const k = TW0 / REF;
+            // no ring fade while zooming: the map scales at once, a ring easing to its new width would flare for a moment
+            box.addClass("is-zooming"); box.win.clearTimeout(zoomT); zoomT = box.win.setTimeout(() => box.removeClass("is-zooming"), 200);
             box.style.transform = `scale(${k})`;
             box.style.setProperty("--vl-mk", String(1 / Math.max(1, k)));
+            box.style.setProperty("--vl-nk", String(Math.min(1, NAMEMAX / k)));
             sizer.style.width = `${W * k}px`; sizer.style.height = `${H * k}px`;
-            // room over the top row for its tags: they sit past the state's rings (up to 4 px, zooming), at Label size
-            sizer.style.marginTop = `${Math.max(0, editCfg.labelSize * 1.5 + 4 * k + 6 - 32)}px`;
+            // room over the top row for its tags: they sit past the state's rings (up to 4 px, growing with the names), at Label size
+            sizer.style.marginTop = `${Math.max(0, editCfg.labelSize * 1.5 + 4 * Math.min(k, NAMEMAX) + 6 - 32)}px`;
             box.toggleClass("is-tiny", 11 * k < TINY);
         };
         lay(TW);
