@@ -75,7 +75,11 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
     try {
         const v = JSON.parse(source) as Partial<Doc>;
         if (!v || typeof v !== "object" || !Array.isArray(v.pages)) return { doc: empty, error: "A vellum block is a JSON object with a pages list." };
-        const ok = (list: Block[]) => list.filter((b) => b && typeof b.x === "number").map((b) => ({ ...b, items: Array.isArray(b.items) ? b.items : [] }));
+        // op is 0 – 100; one under 1 was written as a fraction (as CSS does): 0.4 is 40 %, never 0.4 % (#177)
+        const fixOp = (items: Item[]) => { for (const it of items) { if (!it || typeof it !== "object") continue;
+            if (typeof it.op === "number" && it.op > 0 && it.op < 1) it.op = Math.round(it.op * 100);
+            if (Array.isArray(it.items)) fixOp(it.items); } };
+        const ok = (list: Block[]) => list.filter((b) => b && typeof b.x === "number").map((b) => { const items = Array.isArray(b.items) ? b.items : []; fixOp(items); return { ...b, items }; });
         const pages = v.pages.filter((p) => p && typeof p.id === "string" && Array.isArray(p.blocks)).map((p) => {
             const q: Page = { ...p, name: String(p.name ?? "Page"), blocks: ok(p.blocks) };
             if (Array.isArray(p.land)) q.land = ok(p.land); else delete q.land;
