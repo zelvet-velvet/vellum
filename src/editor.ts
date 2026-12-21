@@ -5044,7 +5044,10 @@ class Editor {
     itemsPanel(body: HTMLElement, mi: { b: Block; it: Item; flow?: boolean }[]) {
         const s = this.section(body, "Items");
         const nb = new Set(mi.map((x) => x.b)).size;
-        s.createDiv({ cls: "vl-frameinfo", text: `${mi.length} items chosen${nb > 1 ? ` in ${nb} blocks` : ""}. Drag one to move them all; Shift+click adds or takes one out.` });
+        // items in a row or a column are placed by it: no moving, lining up or grouping them here
+        const free = mi.filter((x) => !x.flow).length, all = free === mi.length;
+        const how = free === 0 ? "A row places them, so they stay put; Shift+click adds or takes one out." : all ? "Drag one to move them all; Shift+click adds or takes one out." : "Drag one to move them all (those in a row stay put); Shift+click adds or takes one out.";
+        s.createDiv({ cls: "vl-frameinfo", text: `${mi.length} items chosen${nb > 1 ? ` in ${nb} blocks` : ""}. ${how}` });
         // each item's box on the screen (its block's place added), and a move by (mx, my) screen points
         const scr = () => this.wall.querySelector<HTMLElement>(".vl-screen");
         const boxes = () => mi.filter((x) => !x.flow).map((x) => { const bEl = scr()?.querySelector<HTMLElement>(`[data-block="${x.b.id}"]`), r = bEl ? this.itemBox(bEl, x.b, x.it) : null; return r ? { ...x, L: r.L + x.b.x, T: r.T + x.b.y, W: r.W, H: r.H } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
@@ -5059,24 +5062,26 @@ class Editor {
         };
         const L = (a: Bx[]) => Math.min(...a.map((x) => x.L)), T = (a: Bx[]) => Math.min(...a.map((x) => x.T));
         const Rr = (a: Bx[]) => Math.max(...a.map((x) => x.L + x.W)), B = (a: Bx[]) => Math.max(...a.map((x) => x.T + x.H));
-        const al = s.createDiv({ cls: "vl-align" });
-        const A: [string, string, () => void][] = [
-            ["align-start-vertical", "Line up the left edges", line((a) => { const v = L(a); return (x) => [v - x.L, 0]; })],
-            ["align-center-vertical", "Line up the middles across", line((a) => { const v = (L(a) + Rr(a)) / 2; return (x) => [v - x.L - x.W / 2, 0]; })],
-            ["align-end-vertical", "Line up the right edges", line((a) => { const v = Rr(a); return (x) => [v - x.L - x.W, 0]; })],
-            ["|", "", () => {}],
-            ["align-start-horizontal", "Line up the tops", line((a) => { const v = T(a); return (x) => [0, v - x.T]; })],
-            ["align-center-horizontal", "Line up the middles down", line((a) => { const v = (T(a) + B(a)) / 2; return (x) => [0, v - x.T - x.H / 2]; })],
-            ["align-end-horizontal", "Line up the bottoms", line((a) => { const v = B(a); return (x) => [0, v - x.T - x.H]; })],
-            ["|", "", () => {}],
-            ["align-horizontal-distribute-center", "Space out evenly across", spread("x")],
-            ["align-vertical-distribute-center", "Space out evenly down", spread("y")],
-        ];
-        for (const [icon, label, act] of A) {
-            if (icon === "|") { al.createSpan({ cls: "vl-alsep" }); continue; }
-            this.icon(this.btn(al, icon, label, () => this.edit(act)), icon, label);
+        if (free >= 2) {
+            const al = s.createDiv({ cls: "vl-align" });
+            const A: [string, string, () => void][] = [
+                ["align-start-vertical", "Line up the left edges", line((a) => { const v = L(a); return (x) => [v - x.L, 0]; })],
+                ["align-center-vertical", "Line up the middles across", line((a) => { const v = (L(a) + Rr(a)) / 2; return (x) => [v - x.L - x.W / 2, 0]; })],
+                ["align-end-vertical", "Line up the right edges", line((a) => { const v = Rr(a); return (x) => [v - x.L - x.W, 0]; })],
+                ["|", "", () => {}],
+                ["align-start-horizontal", "Line up the tops", line((a) => { const v = T(a); return (x) => [0, v - x.T]; })],
+                ["align-center-horizontal", "Line up the middles down", line((a) => { const v = (T(a) + B(a)) / 2; return (x) => [0, v - x.T - x.H / 2]; })],
+                ["align-end-horizontal", "Line up the bottoms", line((a) => { const v = B(a); return (x) => [0, v - x.T - x.H]; })],
+                ["|", "", () => {}],
+                ["align-horizontal-distribute-center", "Space out evenly across", spread("x")],
+                ["align-vertical-distribute-center", "Space out evenly down", spread("y")],
+            ];
+            for (const [icon, label, act] of A) {
+                if (icon === "|") { al.createSpan({ cls: "vl-alsep" }); continue; }
+                this.icon(this.btn(al, icon, label, () => this.edit(act)), icon, label);
+            }
         }
-        this.actions(body, [["group", `Group (${keyText(keyOf("group"))})`, () => this.groupSel()], ["copy", "Duplicate", () => this.duplicate()], ["trash-2", "Delete", () => this.remove()]]);
+        this.actions(body, [...(all ? [["group", `Group (${keyText(keyOf("group"))})`, () => this.groupSel()] as [string, string, () => void]] : []), ["copy", "Duplicate", () => this.duplicate()], ["trash-2", "Delete", () => this.remove()]]);
     }
     // a frame's block on a page that inherits it: locked here; copy it in to change it here, or edit it where it belongs
     framePanel(body: HTMLElement, p: Page, l: Layer) {
