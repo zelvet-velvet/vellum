@@ -1074,12 +1074,17 @@ class Editor {
         const own = this.blocks(p);
         return g.ids.map((id) => own.find((b) => b.id === id)).filter((b): b is Block => !!b);
     }
-    // several items (each placed in its block, not in a row), in one block or more
-    get manyItems(): { b: Block; it: Item }[] {
+    // several items, in one block or more, at any depth: list is the one that holds it; flow: it sits in a row or a
+    // column, which places it (a move leaves it where it is)
+    get manyItems(): { b: Block; it: Item; list: Item[]; flow: boolean }[] {
         const g = this.group, p = this.page();
         if (!g?.items || g.sel !== this.sel || !p) return [];
-        const own = this.blocks(p), out: { b: Block; it: Item }[] = [];
-        for (const x of g.items) { const b = own.find((o) => o.id === x.block), it = b?.items.find((i) => i.id === x.item); if (b && it) out.push({ b, it }); }
+        const own = this.blocks(p), out: { b: Block; it: Item; list: Item[]; flow: boolean }[] = [];
+        for (const x of g.items) {
+            const b = own.find((o) => o.id === x.block), f = b ? findItem(b.items, x.item) : null; if (!b || !f) continue;
+            const up = parentOf(b.items, x.item);
+            out.push({ b, it: f.item, list: f.list, flow: up?.type === "row" || up?.type === "col" });
+        }
         return out;
     }
     chooseItems(p: Page, list: { block: string; item: string }[]) {
@@ -3382,12 +3387,20 @@ class Editor {
         // an item of the item group: they move together; Shift+click on an item: in or out of the items chosen, in any
         // block (with an item chosen, it starts them with that one)
         const mi = this.manyItems;
-        if (b && dragId && mi.some((x) => x.it.id === dragId) && !e.shiftKey && !wholeBlock) { this.dragItems(e, p, scr, b, dragId); return; }
-        if (b && dragId && e.shiftKey && !wholeBlock && !b.lock && b.items.some((i) => i.id === dragId)) {
+        // (an item in a row or a column is chosen as itself, as a click chooses it, not its row: #173)
+        const hitId = pickId ?? dragId;
+        if (b && dragId && hitId && mi.some((x) => x.it.id === dragId || x.it.id === hitId) && !e.shiftKey && !wholeBlock) { this.dragItems(e, p, scr, b, hitId); return; }
+        if (b && hitId && e.shiftKey && !wholeBlock && !b.lock && findItem(b.items, hitId)) {
             const list = mi.map((x) => ({ block: x.b.id, item: x.it.id }));
-            if (!list.length && this.sel?.item) { const cb = this.block(), top = cb?.items.find((i) => i.id === this.sel!.item || !!findItem([i], this.sel!.item!)); if (cb && top) list.push({ block: cb.id, item: top.id }); }
-            const i = list.findIndex((x) => x.item === dragId);
-            if (i >= 0) list.splice(i, 1); else list.push({ block: b.id, item: dragId });
+            if (!list.length && this.sel?.item && this.block()) list.push({ block: this.block()!.id, item: this.sel.item });
+            const i = list.findIndex((x) => x.item === hitId);
+            if (i >= 0) list.splice(i, 1);
+            else {
+                // an item and what holds it are never both chosen: the one clicked takes the place of the other
+                const hit = findItem(b.items, hitId)!.item;
+                for (let k = list.length - 1; k >= 0; k--) { const x = list[k]; if (x.block !== b.id) continue; const o = findItem(b.items, x.item)?.item; if (o && (findItem(o.items ?? [], hitId) || findItem(hit.items ?? [], o.id))) list.splice(k, 1); }
+                list.push({ block: b.id, item: hitId });
+            }
             this.chooseItems(p, list);
             this.holdWatch(e, p, b, true);
             return;
@@ -3914,7 +3927,7 @@ class Editor {
     // the chosen items move together, each from its own gravity point (snapped to the grid; Alt 1 px); a tap chooses
     // the one under the pointer alone
     dragItems(e: PointerEvent, p: Page, scr: HTMLElement, hitB: Block, hitId: string) {
-        const list = this.manyItems, z = this.v.zoom, x0 = e.clientX, y0 = e.clientY;
+        const list = this.manyItems.filter((x) => !x.flow), z = this.v.zoom, x0 = e.clientX, y0 = e.clientY;   // a row places its own
         const start = list.map((x) => ({ ...x, dx: x.it.dx ?? 0, dy: x.it.dy ?? 0 }));
         // all in one block: the outline around them snaps as one box, to that block's lines and its other items
         const one = list.every((x) => x.b === hitB) ? hitB : null, bEl = one ? scr.querySelector<HTMLElement>(`[data-block="${one.id}"]`) : null;
@@ -4017,10 +4030,11 @@ class Editor {
     groupSel() {
         const p = this.page(); if (!p) return;
         let list = this.manyItems;
-        if (!list.length) { const f = this.item(), b = this.block(); if (f && b && b.items.includes(f.item)) list = [{ b, it: f.item }]; }
+        if (!list.length) { const f = this.item(), b = this.block(); if (f && b && b.items.includes(f.item)) list = [{ b, it: f.item, list: b.items, flow: false }]; }
         if (!list.length) return;
         const b = list[0].b;
         if (list.some((x) => x.b !== b)) { new Notice("Vellum: a group holds items of one block; choose items in one block"); return; }
+        if (list.some((x) => !b.items.includes(x.it))) { new Notice("Vellum: a group holds items placed in the block; choose items that are not in a row, a column or a group"); return; }
         const bEl = this.wall.querySelector<HTMLElement>(`.vl-screen [data-block="${b.id}"]`); if (!bEl) return;
         const boxes = list.map((x) => ({ it: x.it, r: this.itemBox(bEl, b, x.it) })).filter((x): x is { it: Item; r: NonNullable<typeof x.r> } => !!x.r).sort((a, c) => b.items.indexOf(a.it) - b.items.indexOf(c.it));
         if (!boxes.length) return;
@@ -4176,7 +4190,7 @@ class Editor {
         const join = !!run && run.key === key && now - run.at < 1000 && this.past.length === run.past;
         const step: Step = join ? "none" : "design", before = this.past.length;
         const after = () => { this.nudgeRun = join && run ? { ...run, at: now } : this.past.length > before ? { key, at: now, past: this.past.length } : null; };
-        if (mi.length) { this.edit(() => { for (const { it } of mi) { const [ax, ay] = axes(it.g); if (it.w !== "fill") it.dx = (it.dx ?? 0) + (ax > 0 ? -dx : dx); if (it.h !== "fill") it.dy = (it.dy ?? 0) + (ay > 0 ? -dy : dy); } }, false, step); after(); return; }
+        if (mi.length) { this.edit(() => { for (const { it } of mi.filter((x) => !x.flow)) { const [ax, ay] = axes(it.g); if (it.w !== "fill") it.dx = (it.dx ?? 0) + (ax > 0 ? -dx : dx); if (it.h !== "fill") it.dy = (it.dy ?? 0) + (ay > 0 ? -dy : dy); } }, false, step); after(); return; }
         if (many.length) { const p = this.page()!; this.edit(() => { for (const g of many) { const R = this.room(p, g), keep = !g.bleed && inRoom(g, R); g.x += dx; g.y += dy; if (keep) clampTo(g, R, false); } }, false, step); after(); return; }
         this.edit(() => {
             if (f) { const [ax, ay] = axes(f.item.g); if (f.item.w !== "fill") f.item.dx = (f.item.dx ?? 0) + (ax > 0 ? -dx : dx); if (f.item.h !== "fill") f.item.dy = (f.item.dy ?? 0) + (ay > 0 ? -dy : dy); }
@@ -4190,7 +4204,7 @@ class Editor {
         if (mi.length && p) {
             // each item again, next to itself in its block; the copies are chosen
             const out: { block: string; item: string }[] = [];
-            this.edit(() => { for (const { b: ib, it } of mi) { const c = cloneItem(it); ib.items.splice(ib.items.indexOf(it) + 1, 0, c); out.push({ block: ib.id, item: c.id }); } }, false);
+            this.edit(() => { for (const { b: ib, it, list } of mi) { const c = cloneItem(it); list.splice(list.indexOf(it) + 1, 0, c); out.push({ block: ib.id, item: c.id }); } }, false);
             this.chooseItems(p, out); return;
         }
         if (many.length && p) {
@@ -4207,7 +4221,7 @@ class Editor {
     remove() {
         const f = this.item(), b = this.block(), p = this.page(), many = this.many, mi = this.manyItems, mk = this.mark();
         if (mk && p) { this.edit(() => { p.marks = p.marks!.filter((m) => m !== mk); if (!p.marks.length) delete p.marks; this.sel = { page: p.id }; }, true, "back"); return; }
-        if (mi.length && p) { this.edit(() => { for (const { b: ib, it } of mi) ib.items.splice(ib.items.indexOf(it), 1); this.sel = { page: p.id }; }); return; }
+        if (mi.length && p) { this.edit(() => { for (const { it, list } of mi) { const i = list.indexOf(it); if (i >= 0) list.splice(i, 1); } this.sel = { page: p.id }; }); return; }
         if (many.length && p) { this.edit(() => { const l = this.blocks(p); for (const g of many) l.splice(l.indexOf(g), 1); this.sel = { page: p.id }; }); return; }
         if (f) this.edit(() => { f.list.splice(f.list.indexOf(f.item), 1); this.sel = { page: p!.id, block: b!.id }; });
         else if (b && p) this.edit(() => { const l = this.blocks(p); l.splice(l.indexOf(b), 1); this.sel = { page: p.id }; });
@@ -5027,13 +5041,13 @@ class Editor {
         this.actions(body, [["copy", "Duplicate", () => this.duplicate()], ["trash-2", "Delete", () => this.remove()]]);
     }
     // several items: lined up (to the outline around them all, as drawn), spaced out, copied, deleted
-    itemsPanel(body: HTMLElement, mi: { b: Block; it: Item }[]) {
+    itemsPanel(body: HTMLElement, mi: { b: Block; it: Item; flow?: boolean }[]) {
         const s = this.section(body, "Items");
         const nb = new Set(mi.map((x) => x.b)).size;
         s.createDiv({ cls: "vl-frameinfo", text: `${mi.length} items chosen${nb > 1 ? ` in ${nb} blocks` : ""}. Drag one to move them all; Shift+click adds or takes one out.` });
         // each item's box on the screen (its block's place added), and a move by (mx, my) screen points
         const scr = () => this.wall.querySelector<HTMLElement>(".vl-screen");
-        const boxes = () => mi.map((x) => { const bEl = scr()?.querySelector<HTMLElement>(`[data-block="${x.b.id}"]`), r = bEl ? this.itemBox(bEl, x.b, x.it) : null; return r ? { ...x, L: r.L + x.b.x, T: r.T + x.b.y, W: r.W, H: r.H } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
+        const boxes = () => mi.filter((x) => !x.flow).map((x) => { const bEl = scr()?.querySelector<HTMLElement>(`[data-block="${x.b.id}"]`), r = bEl ? this.itemBox(bEl, x.b, x.it) : null; return r ? { ...x, L: r.L + x.b.x, T: r.T + x.b.y, W: r.W, H: r.H } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
         const shift = (it: Item, mx: number, my: number) => { const [ax, ay] = axes(it.g); if (it.w !== "fill") it.dx = Math.round((it.dx ?? 0) + (ax > 0 ? -mx : mx)); if (it.h !== "fill") it.dy = Math.round((it.dy ?? 0) + (ay > 0 ? -my : my)); };
         type Bx = ReturnType<typeof boxes>[number];
         const line = (f: (all: Bx[]) => (x: Bx) => [number, number]) => () => { const all = boxes(); if (!all.length) return; const g = f(all); for (const x of all) { const [mx, my] = g(x); shift(x.it, mx, my); } };
