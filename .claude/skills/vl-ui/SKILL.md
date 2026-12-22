@@ -45,6 +45,13 @@ For anything new, and for any part you change. Parts older than these rules are 
 - An icon before every setting and action, the same one everywhere it appears.
 - A bar of options has no outline: a quiet track (7% of the text colour over the panel), the chosen option clearly lighter in a dark theme, darker in a light one (26%), its words bold. 4 px between the track's edge and the options, 2 px between options.
 
+**Nothing moves**
+- A hint, an error, a count, a unit, an Undo or a ↺ that comes and goes has its room kept from the start (a line with a `min-height`, `visibility` instead of `display`). When it shows, no button, box or row changes its place or size.
+- A part that only some choices need (a width and a height for Other Size) stays in view, dimmed, or shows the value in use. It does not push what is under it.
+- Words that change on a button or in a line (Copy to Copied) fit in the width it already has. A chosen, bold word has the width of its bold form from the start.
+- What appears without room of its own goes over the page (a toast, a menu), not into it. Only a list the user grows, or a page or part the user opens, may move what is below.
+- Mocks show it: draw the hint or the error in at least one state, or keep its room and say so in the note.
+
 **Words**
 - `--font-ui-smaller` for controls and labels, `--font-ui-small` for lists, `--font-ui-medium` for a window's title. No sizes of your own, except labels drawn on the stage.
 - Titles have a capital on every word (Snap Distance, Hide The Bars): windows, groups, tabs, settings, actions, buttons and choices. Short enough to be a name, not a sentence. Descriptions, tooltips and notes are plain sentences; names the user or a maker gave stay as written (iOS, Weekly plan).
