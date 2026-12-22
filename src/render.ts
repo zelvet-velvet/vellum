@@ -159,11 +159,12 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             if (it.fill || it.sw || it.pad) {
                 applyLook(t, s, it);
                 if (it.pad) s.padding = px(it.pad);
-                if (typeof it.h === "number" || it.h === "fill") { s.display = "flex"; s.alignItems = "center"; s.justifyContent = s.textAlign === "center" ? "center" : s.textAlign === "right" ? "flex-end" : "flex-start"; }
+                if (typeof it.h === "number" || it.h === "fill") { el.addClass("is-capbox"); s.justifyContent = s.textAlign === "center" ? "center" : s.textAlign === "right" ? "flex-end" : "flex-start"; }
             }
-            // in the middle of a row: centred by its capitals, as an icon beside it is by its drawing (a font's line box has
-            // more room over the letters than under them, or the other way round). Its box keeps its size
-            if (mid && typeof it.h !== "number" && it.h !== "fill") {
+            // in the middle of a row, or anchored to the middle (a number on a circle): centred by its capitals, as an icon is
+            // by its drawing (a font's line box has more room over the letters than under them, or the other way round).
+            // Its box keeps its size
+            if ((mid || (!inFlow && axes(it.g)[1] === 0)) && typeof it.h !== "number" && it.h !== "fill") {
                 el.addClass("is-capmid");
                 s.setProperty("--vl-tl", String(it.lh ?? 1.2));
                 if (it.pad) { s.padding = ""; s.paddingInline = px(it.pad); s.setProperty("--vl-tp", px(it.pad)); }   // above and below: the stylesheet's

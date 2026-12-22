@@ -397,10 +397,12 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-i-img.is-loaded > img { opacity: 1; }
 .vl-imgph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0.6; --icon-size: 22px; --icon-stroke: 1.75px; }
 .vl-i-img.is-loaded > .vl-imgph { display: none; }
-/* a text centred in a row: its box trimmed to its capitals, then given back the height it had, the same above and below */
+/* a text centred in a row or by its anchor: its box trimmed to its capitals, then given back the height it had, the same above and below */
 .vl-it.is-capmid { padding-block: var(--vl-tp, 0); }
+.vl-it.is-capbox { display: flex; align-items: center; }   /* a text in its own box of a set height: in the middle of it */
 @supports (text-box: trim-both cap alphabetic) {
     .vl-it.is-capmid { text-box: trim-both cap alphabetic; padding-block: calc(var(--vl-tp, 0px) + (var(--vl-tl, 1.2) * 1em - 1cap) / 2); }
+    .vl-it.is-capbox { display: block; align-content: center; text-box: trim-both cap alphabetic; }
 }
 /* icons (Lucide, by name): the svg fills the item; an unknown name is a small ? box */
 .vl-i-icon { display: flex; align-items: center; justify-content: center; line-height: 0; }
