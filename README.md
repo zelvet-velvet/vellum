@@ -174,7 +174,7 @@ It ships with Vellum as `VELLUM.md` in the folder that holds your designs (`Vell
 
 ## <img src="assets/icons/h/braces.svg" width="16" height="19" alt=""> File format
 
-One folder per design, one small file per screen, the designs side by side with the agent guide. The folder that holds them is set in **Settings → Vellum → Designs folder** (`Vellum` at first), with what the ribbon button opens:
+One folder per design, one small file per screen, the designs side by side with the agent guide. The folder that holds them is set in **Settings → Vellum → Designs Folder** (`Vellum` at first), with what the ribbon button opens:
 
 ```text
 Vellum/
@@ -220,7 +220,7 @@ Show the screens in a note with a code block `vellum` holding `design: Remote`, 
 
 **Frames.** A page with `"inherit": true` draws its parent's blocks under its own. An own block with the same `id` replaces the parent's one; the page stores only its own blocks.
 
-**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. A design can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen colours with the design chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor theme: Light and Dark to start (Ledgerline's colours, as in the pictures here), and any you add or copy. The editor theme never changes a screen.
+**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. A design can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen Colours with the design chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor theme: Light and Dark to start (Ledgerline's colours, as in the pictures here), and any you add or copy. The editor theme never changes a screen.
 
 </details>
 

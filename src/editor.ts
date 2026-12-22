@@ -25,7 +25,7 @@ export interface SnapCfg { on: boolean; dist: number; grid: number; margins: num
 export const SNAP_DEFAULT: SnapCfg = { on: true, dist: 6, grid: 4, margins: [16], frame: true, others: true, guides: true };
 let snap: SnapCfg = { ...SNAP_DEFAULT }, keepSnap = () => {};
 export const setSnap = (c: SnapCfg, save: () => void) => { snap = c; keepSnap = save; };
-// measure (Settings → Measure): the content under the area (as is, dimmed, hidden), the lines' width (monitor px; their
+// measure (Settings → Snapping & Measure): the content under the area (as is, dimmed, hidden), the lines' width (monitor px; their
 // colour: Editor theme → Measure), the stripes in the blocks' empty space, a grid on the snapping grid, the far distances
 // Advanced: dim (how much of the content shows, %), frames, strength (the lines, %), the stripes' gap and width (monitor
 // px) and strength (%) (Light and Strong set them; a change of one: custom), step (the grid's, 0: the snapping grid's),
@@ -59,38 +59,38 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "edit", name: "Edit", desc: "Frames and safe areas", icon: "pencil", key: "1" },
     { id: "show", name: "Show", desc: "The screen alone", icon: "play", key: "2" },
     { id: "map", name: "Map", desc: "Every screen as a tree", icon: "network", key: "3" },
-    { id: "prev", name: "Previous screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-up", key: "T" },
-    { id: "next", name: "Next screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-down", key: "G" },
-    { id: "screens", name: "Screens list", desc: "Open or close the list on the left; [ too", icon: "sidebar-left", key: "Q" },
-    { id: "panel", name: "Settings panel", desc: "Open or close the panel on the right, in Edit; ] too", icon: "sidebar-right", key: "E" },
+    { id: "prev", name: "Previous Screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-up", key: "T" },
+    { id: "next", name: "Next Screen", desc: "In Edit and Show, as the screens list goes", icon: "chevron-down", key: "G" },
+    { id: "screens", name: "Screens List", desc: "Open or close the list on the left; [ too", icon: "sidebar-left", key: "Q" },
+    { id: "panel", name: "Settings Panel", desc: "Open or close the panel on the right, in Edit; ] too", icon: "sidebar-right", key: "E" },
     { id: "save", name: "Save", desc: "Write the screens to their files", icon: "save", key: "Mod+S" },
     { id: "undo", name: "Undo", desc: "", icon: "undo-2", key: "Mod+Z" },
     { id: "redo", name: "Redo", desc: "Mod+Y too", icon: "redo-2", key: "Mod+Shift+Z" },
     { id: "duplicate", name: "Duplicate", desc: "What is chosen", icon: "copy", key: "Mod+D" },
-    { id: "reference", name: "Copy reference", desc: "A line that points at what is chosen", icon: "link", key: "Mod+Shift+C" },
-    { id: "all", name: "Choose every block", desc: "On the screen", icon: "box-select", key: "Mod+A" },
+    { id: "reference", name: "Copy Reference", desc: "A line that points at what is chosen", icon: "link", key: "Mod+Shift+C" },
+    { id: "all", name: "Choose Every Block", desc: "On the screen", icon: "box-select", key: "Mod+A" },
     { id: "group", name: "Group", desc: "The chosen items, in one block", icon: "group", key: "Mod+G" },
     { id: "ungroup", name: "Ungroup", desc: "A group's items back in the block", icon: "ungroup", key: "Mod+Shift+G" },
     { id: "measure", name: "Measure", desc: "Hold and drag an area: sizes and gaps; press again to clear", icon: "ruler", key: "M" },
     { id: "history", name: "History", desc: "What the agent changed, and your edits not built yet", icon: "history", key: "Tab" },
-    { id: "before", name: "Before the change", desc: "Hold: a screen the agent changed, as it was", icon: "history", key: "B" },
+    { id: "before", name: "Before The Change", desc: "Hold: a screen the agent changed, as it was", icon: "rewind", key: "B" },
     { id: "fit", name: "Fit", desc: "Fit to the window, then its width; in the Map: Fit, Width, Full", icon: "scan", key: "F" },
-    { id: "note", name: "Note or area", desc: "Click: a note; drag: an area", icon: "message-square-plus", key: "N" },
-    { id: "notes", name: "Show the notes", desc: "Or hide them", icon: "message-square", key: "Shift+N" },
-    { id: "overlay", name: "Show the overlay", desc: "Or hide it", icon: "layout-grid", key: "Mod+'" },
-    { id: "bars", name: "Hide the bars", desc: "Or show them; in full screen, leaves it. Mod+. too", icon: "panel-top", key: "`" },
-    { id: "full", name: "Full screen", desc: "The editor alone on the monitor; again to leave (on a Mac, Ctrl+Cmd+F too)", icon: "maximize", key: "Mod+Alt+F" },
+    { id: "note", name: "Note Or Area", desc: "Click: a note; drag: an area", icon: "message-square-plus", key: "N" },
+    { id: "notes", name: "Notes", desc: "Show or hide them", icon: "message-square", key: "Shift+N" },
+    { id: "overlay", name: "Overlays", desc: "Show or hide them", icon: "layout-grid", key: "Mod+'" },
+    { id: "bars", name: "Hide The Bars", desc: "Or show them; in full screen, leaves it. Mod+. too", icon: "panel-top", key: "`" },
+    { id: "full", name: "Full Screen", desc: "The editor alone on the monitor; again to leave (on a Mac, Ctrl+Cmd+F too)", icon: "maximize", key: "Mod+Alt+F" },
 ];
 // the keys that can't be changed, listed so every key is in one place
-export const FIXED_KEYS: [string, string][] = [
-    ["Esc", "Let go, one level at a time; never closes the editor"],
-    ["Delete", "Delete what is chosen"],
-    ["Arrows", "Move what is chosen by 1; Shift: by the grid"],
-    ["W A S D", "As the arrows, everywhere they work (unless one is set as a key above)"],
-    ["Alt+drag", "Measure, as the Measure key; Alt during a drag: no snapping"],
-    ["← →", "In Show: the previous or next screen"],
-    ["Arrows, Enter", "In the Map: the screen beside, above or below (its row, the one it opens from, the first it opens); Enter opens it"],
-    ["Mod+Y", "Redo"],
+export const FIXED_KEYS: [string, string, string, string][] = [   // [key, name, icon, words]
+    ["Esc", "Let Go", "corner-up-left", "One level at a time; never closes the editor"],
+    ["Delete", "Delete", "trash-2", "What is chosen"],
+    ["Arrows", "Move", "move", "What is chosen by 1; Shift: by the grid"],
+    ["W A S D", "Move, Left Hand", "gamepad-2", "As the arrows, everywhere they work (unless one is set as a key above)"],
+    ["Alt+Drag", "Measure, Drag Freely", "ruler", "Measure, as the Measure key; Alt during a drag: no snapping"],
+    ["← →", "Next Screen, In Show", "arrow-left-right", "In Show: the previous or next screen"],
+    ["Arrows, Enter", "Walk The Map", "network", "The screen beside, above or below (its row, the one it opens from, the first it opens); Enter opens it"],
+    ["Mod+Y", "Redo", "redo-2", "As the Redo key"],
 ];
 let keyMap: Record<string, string> = {};
 export const setKeys = (m: Record<string, string>) => { keyMap = m; };
@@ -2703,7 +2703,7 @@ class Editor {
                 }));
             });
         }
-        if (!part) { cs.createDiv({ cls: "vl-lookhint is-under", text: "Set in Settings → Vellum → Screen colours. Add a theme (+) for colours of this design's own." }); return; }
+        if (!part) { cs.createDiv({ cls: "vl-lookhint is-under", text: "Set in Settings → Vellum → Screen Colours. Add a theme (+) for colours of this design's own." }); return; }
         // a colour name of the app's own (a brand colour…), in every theme
         const add = cs.createDiv({ cls: "vl-lookadd" });
         const ai = add.createEl("input", { cls: "vl-lookname", attr: { type: "text", spellcheck: "false", placeholder: "A new colour name" } });
@@ -3204,7 +3204,7 @@ class Editor {
             for (const g of Array.from(t.children) as HTMLElement[]) if (g.hasClass("vl-ttags")) g.style.right = rc; else if (g.hasClass("vl-tdash")) g.setCssProps({ "--vl-dh": `${d.h}px`, "--vl-dr": rc });
             scr.style.transform = `scale(${d.k})`; scr.style.setProperty("--vl-iz", String(1 / d.k));   // outlines keep their size
         });
-        box.style.setProperty("--vl-ls", String(editCfg.labelSize));   // the tags: Label size (Settings → General → Editing)
+        box.style.setProperty("--vl-ls", String(editCfg.labelSize));   // the tags: Label Size (Settings → General)
         let zoomT = 0;
         const names = new Map(thumbs.map((th) => [th.id, th.t.querySelector<HTMLElement>(".vl-tname")]));
         const lay = (TW0: number) => {

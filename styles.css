@@ -546,64 +546,164 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl button.vl-btn.is-off:is(.vl-side-toggle, .vl-bareside) { pointer-events: auto; cursor: default; background: transparent; }   /* the settings toggle in Show and the Map: the same */
 
 /* ---- the plugin's settings: folding cards of compact rows, everything centred on its line */
-.vl-settings { --vls-pad: 16px; --vls-line: color-mix(in srgb, var(--background-modifier-border) 70%, transparent); }
-.vls-intro { margin: 0 2px 16px; font-size: var(--font-ui-small); line-height: 1.5; color: var(--text-muted); }
+/* the settings: five tabs, each its name in the middle over the line under the one shown */
+.vl-settings { --vls-pad: 14px; --vls-line: var(--background-modifier-border); --vls-ctl: 220px; container-type: inline-size; }
+.vls-tabs { flex: none; position: relative; z-index: 5; display: flex; width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box; border-bottom: 1px solid var(--vls-line); }
+.vls-tabs.is-stuck { box-shadow: 0 8px 12px -10px rgba(0, 0, 0, 0.5); }
+.vl-settings button.vls-tab { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; margin-bottom: -1px; padding: 0 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; font-size: var(--font-ui-small); color: var(--text-muted); cursor: pointer; }
+.vl-settings button.vls-tab:hover { color: var(--text-normal); }
+.vl-settings button.vls-tab.is-on { color: var(--text-normal); font-weight: 600; border-bottom-color: var(--interactive-accent); }
+.vl-settings button.vls-tab.is-on .vls-tabi { color: var(--interactive-accent); }
+.vl-settings button.vls-tab:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.vls-tabt { display: inline-flex; flex-direction: column; }   /* as wide as in bold, so nothing moves */
+.vls-tabt::after { content: attr(data-t); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; user-select: none; }
+/* a card of rows under its heading. A row: icon, name, a few words, its control; every control starts and ends level */
+.vls-scroll > * { width: 100%; box-sizing: border-box; max-width: 760px; margin-left: auto; margin-right: auto; }
+.vls-sec { margin-bottom: 14px; }
+.vls-sech { margin: 0 2px 6px; font-size: var(--font-ui-smaller); font-weight: 600; line-height: 16px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); }
+.vls-box { border: 1px solid var(--vls-line); border-radius: 8px; background: var(--background-secondary); overflow: clip; }
+.vls-row { display: grid; grid-template-columns: 16px minmax(0, 164px) minmax(0, 1fr) var(--vls-ctl); align-items: center; gap: 0 10px; min-height: 38px; margin: 0 12px; padding: 4px 2px; box-sizing: border-box; }
+.vls-row + .vls-row, .vls-rest > .vls-row { border-top: 1px solid var(--vls-line); }
+.vls-rest.is-off { opacity: 0.45; pointer-events: none; }
+.vls-ricon { display: flex; align-items: center; justify-content: center; color: var(--text-muted); --icon-size: 16px; }
+.vls-label { display: contents; }
+.vls-name { font-size: var(--font-ui-small); font-weight: 500; line-height: 1.3; color: var(--text-normal); }
+.vls-desc { font-size: var(--font-ui-smaller); line-height: 1.3; color: var(--text-muted); }
+.vls-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.vl-settings input.vls-input, .vls-ctl > select.dropdown, .vls-num, .vl-settings button.vls-go { box-sizing: border-box; width: 100%; height: 28px; margin: 0; border: 1px solid var(--vls-line); border-radius: 6px; background-color: var(--background-modifier-form-field); box-shadow: none; font-size: var(--font-ui-small); color: var(--text-normal); text-align: center; text-align-last: center; }
+.vl-settings input.vls-input.is-mono { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); }
+.vl-settings input.vls-input.is-bad, .vls-num.is-bad { border-color: var(--text-error); }
+.vls-num { display: flex; align-items: baseline; justify-content: center; gap: 4px; line-height: 26px; cursor: text; }
+.vls-num:focus-within { border-color: var(--interactive-accent); }
+.vl-settings .vls-num > input { width: 3ch; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: 500 var(--font-ui-small) var(--font-monospace); text-align: center; appearance: textfield; }
+.vls-num > input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.vls-num > span { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.vl-settings button.vls-go { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 24px; color: var(--text-muted); cursor: pointer; }
+.vl-settings button.vls-go:hover { color: var(--text-normal); border-color: var(--background-modifier-border-hover); }
+.vls-goi { position: absolute; right: 8px; display: flex; color: var(--text-faint); --icon-size: 14px; }
+.vls-ctl > .vl-opts { width: 100%; box-sizing: border-box; height: 28px; }
+.vls-ctl > .vl-opts > button { height: 20px; }
+.vls-range { flex: 1; display: flex; align-items: center; gap: 10px; }
+.vls-range > input[type="range"] { flex: 1; min-width: 0; margin: 0; }
+.vls-range > span { flex: none; min-width: 38px; text-align: right; white-space: nowrap; font: 500 var(--font-ui-smaller) var(--font-monospace); color: var(--text-normal); }
+.vls-pair, .vls-icons { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.vl-settings .vls-pair > button, .vl-settings .vls-icons > button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; margin: 0; padding: 0; border: 1px solid var(--vls-line); border-radius: 6px; background: var(--background-modifier-form-field); box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); cursor: pointer; --icon-size: 14px; }
+.vl-settings .vls-pair > button:hover, .vl-settings .vls-icons > button:hover { color: var(--text-normal); }
+.vl-settings .vls-pair > button.is-on, .vl-settings .vls-icons > button.is-on { border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); color: var(--text-normal); font-weight: 600; }
+.vls-pair span { display: flex; }
+.vls-icons img { width: 16px; height: 16px; object-fit: contain; }
+.vls-iconpick .suggestion-item { display: flex; align-items: center; gap: 10px; }
+.vls-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0 2px; min-height: 32px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vls-foot > .is-end { margin-left: auto; }
+.vl-settings .vls-foot > button.mod-warning { border: 1px solid var(--vls-line); background: transparent; box-shadow: none; color: var(--text-error); }
+.vl-settings .vls-foot > button.mod-warning:hover { border-color: var(--text-error); }
+.vls-none { padding: 24px 0; text-align: center; font-size: var(--font-ui-small); color: var(--text-muted); }
+/* a page opened from a row (Fonts, Exact Numbers): the way back, then its name */
+.vls-subh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.vl-settings .vls-subh > button { display: flex; align-items: center; gap: 6px; height: 28px; font-size: var(--font-ui-small); --icon-size: 14px; }
+.vls-subh span { display: flex; }
+.vls-subt { font-size: var(--font-ui-medium); font-weight: 600; color: var(--text-normal); }
+.vls-token { display: grid; grid-template-columns: 28px 76px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; margin: 0 12px; }
+.vls-token + .vls-token { border-top: 1px solid var(--vls-line); }
+.vls-aa { font-size: 17px; line-height: 1; text-align: center; color: var(--text-normal); }
+.vls-tname { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); color: var(--text-normal); }
+/* what snapping and measure do, as they are set */
+.vls-pv { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 14px; border: 1px solid var(--vls-line); border-radius: 8px; background: var(--background-secondary); overflow: hidden; }
+.vls-pvh { height: 150px; display: flex; flex-direction: column; }
+.vls-pvh + .vls-pvh { border-left: 1px solid var(--vls-line); }
+.vls-pvt { display: flex; align-items: center; gap: 6px; padding: 8px 12px 0; font-size: var(--font-ui-smaller); color: var(--text-muted); --icon-size: 13px; }
+.vls-pvt span { display: flex; }
+.vls-pvs { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; font-size: 12px; }
+.vls-pd { position: relative; width: 220px; height: 92px; }
+.vls-pdb, .vls-pdd { position: absolute; left: 0; height: 34px; box-sizing: border-box; border-radius: 6px; }
+.vls-pdb { top: 2px; width: 220px; background: color-mix(in srgb, var(--text-normal) 12%, transparent); }
+.vls-pdd { top: 52px; width: 130px; border: 1px solid var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); transition: transform 0.15s; }
+.vls-pdd.is-loose { transform: translate(9px, 4px); }
+.vls-pdd > span { position: absolute; right: 2px; bottom: -4px; display: flex; color: var(--text-normal); --icon-size: 15px; }
+.vls-pdg { position: absolute; left: 0; top: -6px; bottom: -6px; border-left: 1px solid var(--vlu-guide, var(--color-pink, #e93147)); }
+.vls-pdg.is-r { left: auto; right: 0; }
+.vls-pdn, .vls-pmn, .vls-pmf > span { padding: 0 6px; border-radius: 4px; font-size: 10px; font-weight: 600; line-height: 15px; color: var(--text-on-accent); }
+.vls-pdn { position: absolute; left: 60px; top: 37px; color: #fff; background: var(--vlu-guide, var(--color-pink, #e93147)); }
+.vls-pm { position: relative; width: 244px; height: 100px; padding: 14px 15px; box-sizing: border-box; border-radius: 4px; display: flex; flex-direction: column; gap: 12px; }
+.vls-pmr { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 12px; box-sizing: border-box; border-radius: 4px; background: var(--background-secondary); color: var(--text-normal); }
+.vls-pmr + .vls-pmr { width: 130px; }
+.vls-pmn { position: absolute; background: var(--interactive-accent); }
+.vls-pmn.is-l { left: -2px; top: 22px; } .vls-pmn.is-g { left: 112px; top: 42px; }
+.vls-pmf { position: absolute; left: 146px; right: 0; top: 71px; border-top: 1px solid var(--interactive-accent); }
+.vls-pmf > span { position: absolute; left: 50%; top: -8px; transform: translateX(-50%); background: var(--interactive-accent); }
+/* Keys: cards two by two, every key one size in one column */
+.vls-keytop { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
+.vls-find { position: relative; }
+.vls-find > span { position: absolute; left: 10px; top: 0; height: 32px; display: flex; align-items: center; color: var(--text-muted); --icon-size: 16px; }
+.vl-settings .vls-find input.vls-input { height: 32px; padding-left: 34px; text-align: left; text-align-last: left; }
+.vls-keytip { display: flex; align-items: center; gap: 8px; font-size: var(--font-ui-smaller); color: var(--text-muted); --icon-size: 15px; }
+.vls-keytip span { display: flex; }
+.vls-keygrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+.vls-keygrid .vls-row { grid-template-columns: 16px minmax(0, 1fr) auto; height: 32px; min-height: 0; margin: 0 8px 0 12px; padding: 3px 0; }
+.vls-keygrid .vls-desc { display: none; }
+.vls-keygrid .vls-ctl { height: 24px; }
+.vl-settings .vls-key { flex: none; width: 106px; height: 24px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--vls-line); border-radius: 6px; background: var(--background-modifier-form-field); box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-normal); white-space: nowrap; box-sizing: border-box; }
+.vl-settings button.vls-key:hover { border-color: var(--background-modifier-border-hover); }
+.vl-settings .vls-key.is-rec { border-color: var(--interactive-accent); color: var(--interactive-accent); }
+.vl-settings .vls-key.is-fixed { cursor: default; background: transparent; color: var(--text-muted); }
+.vl-settings .vls-keyback { flex: none; width: 24px; height: 24px; padding: 0; border: 0; box-shadow: none; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; --icon-size: 14px; }
+/* Screen Colours: whose, then a phone beside the colours */
+.vls-for { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 10px; }
+.vls-forl { font-size: var(--font-ui-small); color: var(--text-muted); }
+.vl-settings .vls-for > select.dropdown { width: var(--vls-ctl); height: 28px; font-size: var(--font-ui-small); }
+.vl-settings .vls-for > .vls-follow, .vls-for > .is-end { margin-left: auto; }
+.vl-settings .vls-for .vls-sgrp select.dropdown { height: 28px; font-size: var(--font-ui-smaller); }
+.vls-look { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 10px; }
+.vls-lookp > .vlsd-solo { position: sticky; top: 0; border-radius: 8px; border-color: var(--vls-line); }
+.vls-crow { display: flex; align-items: center; margin: 0 12px; }
+.vls-crow + .vls-crow, .vls-cadd { border-top: 1px solid var(--vls-line); }
+.vl-settings .vls-cmain { flex: 1; min-width: 0; height: 41px; padding: 0 2px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: var(--font-ui-small); color: var(--text-normal); }
+.vl-settings button.vls-cmain { cursor: pointer; }
+.vls-cmain > .vls-chip { flex: none; display: block; width: 22px; height: 22px; border-radius: 6px; overflow: hidden; background: repeating-conic-gradient(#9a9a9a 0 25%, #e2e2e2 0 50%) 0 0 / 8px 8px; }
+.vls-cword { flex: 0 0 92px; text-align: left; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.vls-cid { font: var(--font-ui-smaller) var(--font-monospace); color: var(--text-faint); }
+.vls-cval { margin-left: auto; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vls-cval.is-own { font-family: var(--font-monospace); color: var(--text-normal); }
+.vl-settings button.vls-cmain:hover .vls-cval { color: var(--text-normal); }
+.vls-cchev { flex: none; width: 24px; display: flex; justify-content: center; color: var(--text-faint); --icon-size: 14px; }
+.vls-crow.is-fixed .vls-cmain { padding-right: 8px; }
+.vl-settings .vls-cadd { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); height: 41px; margin: 0 12px; padding: 0 5px; border-width: 1px 0 0; border-radius: 0; background: transparent; box-shadow: none; justify-content: flex-start; font-size: var(--font-ui-small); color: var(--text-muted); --icon-size: 16px; box-sizing: border-box; }
+.vl-settings button.vls-cadd:hover { color: var(--text-normal); }
+.vls-cadd > span { display: flex; }
+.vl-settings .vls-cadd input.vls-input { flex: 1; text-align: left; text-align-last: left; }
+.vl-settings .vls-cadd > button { height: 28px; }
+@container (max-width: 640px) {
+    .vls-row { grid-template-columns: 16px minmax(0, 1fr) var(--vls-ctl); }
+    .vls-row > .vls-ricon { grid-row: 1 / span 2; }
+    .vls-row > .vls-label > .vls-name { grid-column: 2; }
+    .vls-row > .vls-label > .vls-desc { grid-column: 2; }
+    .vls-row > .vls-ctl { grid-column: 3; grid-row: 1 / span 2; }
+    .vls-desc:empty { display: none; }
+    .vls-row:has(.vls-desc:empty) > .vls-ricon, .vls-row:has(.vls-desc:empty) > .vls-ctl { grid-row: 1; }
+}
+@container (max-width: 560px) {
+    .vls-keygrid, .vls-keytop { grid-template-columns: minmax(0, 1fr); }
+    .vls-tab:not(.is-on) .vls-tabt { display: none; }
+    .vls-look { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 440px) {
+    .vl-settings .vls-row { --vls-ctl: 150px; }
+    .vls-pv { grid-template-columns: minmax(0, 1fr); }
+    .vls-pvh + .vls-pvh { border-left: 0; border-top: 1px solid var(--vls-line); }
+}
 .vls-card { margin-bottom: 12px; border: 1px solid var(--background-modifier-border); border-radius: 10px; background: var(--background-primary); overflow: clip; }
-.vls-head { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 var(--vls-pad); }
 /* the tabs: words with a line under the one open, on the settings' own background; pinned to the top while they scroll */
 /* the tabs as tiles, three to a row: every tab in view at any width, nothing to scroll */
 /* the pane: the tiles on top, the tab's own part under them scrolls (its scrollbar starts below the tiles) */
 .vertical-tab-content.vls-split { display: flex; flex-direction: column; overflow: hidden; }
-.vls-split > .vls-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-top: 10px; margin-right: calc(-1 * var(--vls-pr, 0px)); padding-right: var(--vls-pr, 0px); margin-bottom: calc(-1 * var(--vls-pb, 0px)); padding-bottom: 12px; }
-.vls-tabs { flex: none; position: relative; z-index: 5; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--background-modifier-border); }
-.vls-tabs.is-stuck { box-shadow: 0 8px 12px -10px rgba(0, 0, 0, 0.5); }
+.vls-split > .vls-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-top: 10px; margin-right: calc(-1 * var(--vls-pr, 0px)); padding-right: max(0px, calc(var(--vls-pr, 0px) - var(--vls-sb, 0px))); margin-bottom: calc(-1 * var(--vls-pb, 0px)); padding-bottom: 12px; }
 /* a second row of tabs inside one (General: Screens, Editing, Updates) */
-.vls-subtabs { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 0 0 12px; padding: 3px; border-radius: 9px; background: var(--background-secondary); }
-.vl-settings button.vls-subtab { justify-content: center; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); cursor: pointer; }
-.vl-settings button.vls-subtab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.vl-settings button.vls-subtab.is-on { color: var(--text-normal); font-weight: 600; background: var(--background-primary); box-shadow: 0 0 0 1px var(--background-modifier-border); }
-.vls-body.is-bare { border-top: 0; }
-.vl-settings button.vls-tab { width: 100%; min-width: 0; height: 36px; padding: 0 10px; justify-content: flex-start; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-secondary); box-shadow: none; font-size: var(--font-ui-small); color: var(--text-muted); cursor: pointer; }
-.vl-settings button.vls-tab > .vls-tabt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* every tab keeps its width: each row's tabs are equal, and a name holds room for its bold self (a hidden bold copy) */
-.vls-tabt { display: inline-flex; flex-direction: column; }
-.vls-tabt::after { content: attr(data-t); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; user-select: none; }
-.vl-settings button.vls-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.vl-settings button.vls-tab.is-on { color: var(--text-normal); font-weight: 600; border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary)); }
-.vl-settings button.vls-tab:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
-.vls-title { font-size: var(--font-ui-medium); font-weight: 600; color: var(--text-normal); }
 .vls-sum { margin-left: auto; font-size: var(--font-ui-smaller); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
-.vls-body { border-top: 1px solid var(--background-modifier-border); padding: 4px 0; }
-.vls-row { display: flex; align-items: center; gap: 24px; min-height: 52px; padding: 8px var(--vls-pad); box-sizing: border-box; }
-.vls-row + .vls-row, .vls-group > .vls-row:not(:first-child) { border-top: 1px solid var(--vls-line); }
-.vls-group > .vls-row:first-child { border-top: 1px solid var(--vls-line); }
-.vls-group.is-off { opacity: 0.45; pointer-events: none; }
-.vls-label { flex: 1; min-width: 0; }
-.vls-name { font-size: var(--font-ui-small); font-weight: 500; line-height: 1.3; color: var(--text-normal); }
-.vls-desc { margin-top: 2px; font-size: var(--font-ui-smaller); line-height: 1.4; color: var(--text-muted); }
-.vls-ctl { display: flex; align-items: center; gap: 8px; flex: none; }
-.vl-settings input.vls-input { height: 30px; width: 200px; margin: 0; padding: 0 10px; font-size: var(--font-ui-small); box-sizing: border-box; }
-.vl-settings input.vls-input.is-mono { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); }
-.vl-settings input.vls-input.is-num { width: 72px; text-align: right; }
-.vl-settings input.vls-input.is-short { width: 120px; }
 /* colours and fonts: one token per line (swatch or sample, name, value) */
-.vls-tokens { display: flex; flex-direction: column; }
-.vls-token { display: grid; grid-template-columns: 28px 76px minmax(0, 1fr) 28px; align-items: center; gap: 12px; min-height: 44px; padding: 6px var(--vls-pad); box-sizing: border-box; }
-.vls-token + .vls-token { border-top: 1px solid var(--vls-line); }
 .vl-settings .vls-token input.vls-input { width: 100%; }
-.vls-tname { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); color: var(--text-normal); overflow: hidden; text-overflow: ellipsis; }
-.vls-aa { font-size: 17px; line-height: 1; text-align: center; color: var(--text-normal); }
-.vls-x { width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; --icon-size: 14px; }
-.vls-add { display: flex; align-items: center; gap: 8px; padding: 10px var(--vls-pad) 8px; border-top: 1px solid var(--vls-line); }
-.vl-settings .vls-add input.vls-input { flex: 1; width: auto; }
 .vls-pill { height: 28px; padding: 0 12px; border-radius: 14px; font-size: var(--font-ui-smaller); box-shadow: none; border: 1px solid var(--background-modifier-border); background: transparent; color: var(--text-muted); }
 .vls-pill.is-on { border-color: var(--interactive-accent); color: var(--text-normal); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); }
-.vls-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 4px; padding: 8px 2px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
-@media (max-width: 560px) {
-    .vls-row { flex-wrap: wrap; gap: 8px; }
-    .vls-row .vls-ctl { width: 100%; justify-content: flex-end; }
-    .vls-token { grid-template-columns: 24px 64px minmax(0, 1fr) 28px; gap: 8px; }
-}
 /* a section whose title folds it */
 .vl-sech.is-fold { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
 .vl-sech.is-fold:hover { color: var(--text-muted); }
@@ -965,8 +1065,6 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-settings button.vls-dot { width: 6px; height: 6px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--text-faint); opacity: 0.5; box-shadow: none; cursor: pointer; }
 .vl-settings button.vls-dot.is-on { background: var(--interactive-accent); opacity: 1; }
 .vls-pages.is-paged { min-height: 236px; }
-.vls-beside .vls-pages.is-paged { min-height: 120px; }
-.vls-prevcap { margin-top: 8px; text-align: center; font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .vls-colbar { display: flex; align-items: center; gap: 8px; padding: 10px var(--vls-pad) 6px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .vls-colbar > span { flex: 1; min-width: 0; }
 .vls-colbar > .vls-sgrp { flex: none; margin-right: 8px; }
@@ -1036,27 +1134,17 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vlsd-phone { position: relative; flex: none; width: 150px; aspect-ratio: 9 / 19.5; border-radius: 22px; overflow: hidden; padding: 30px 11px 11px; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; font-size: 11px; line-height: 1.3; background: var(--vls-paper); color: var(--vls-text); box-shadow: 0 0 0 4px #1b1b1d, 0 0 0 5px #3a3a3e, 0 10px 24px rgba(0, 0, 0, 0.25); }
 .vlsd-title { font-size: 18px; font-weight: 700; }
 .vlsd-d { color: var(--vls-dim); }
-.vlsd-t { background: var(--vls-tile); border-radius: 8px; padding: 7px 8px; }
+.vlsd-t { display: flex; justify-content: space-between; background: var(--vls-tile); border-radius: 8px; padding: 7px 8px; }
 .vlsd-line { border-top: 1px solid var(--vls-line); }
 .vlsd-loud { color: var(--vls-loud); font-weight: 600; }
-.vlsd-a { margin-top: auto; padding: 8px; border-radius: 8px; text-align: center; font-weight: 600; background: var(--vls-accent); color: #fff; }
-.vlsd-pair { position: relative; display: flex; gap: 6px; }
-.vlsd-pair .vlsd-t { flex: 1 1 0; min-width: 0; }
+.vlsd-a { margin-top: auto; padding: 8px; border-radius: 8px; text-align: center; font-weight: 600; background: var(--vls-accent); color: var(--vls-paper); }
 .vlsd-t.is-drag { position: relative; box-shadow: 0 0 0 1.5px var(--interactive-accent); }
 .vlsd-grip { position: absolute; right: -4px; bottom: -4px; width: 7px; height: 7px; border-radius: 2px; background: var(--interactive-accent); }
-.vlsd-g { position: absolute; top: -0.5px; left: -11px; right: -11px; z-index: 1; border-top: 1px solid var(--vlu-guide, var(--color-pink, #e93147)); }
-.vlsd-g.is-v { top: 0; bottom: 0; left: auto; right: 10.5px; border-top: 0; border-left: 1px solid var(--vlu-guide, var(--color-pink, #e93147)); }
 .vlsd-solo { display: flex; justify-content: center; padding: 14px 8px; border-radius: 12px; background: var(--background-secondary); border: 1px solid var(--background-modifier-border); }
 .vlsd-stage .vlsd-phone { zoom: 0.8; }
-.vls-beside { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: start; }
-.vls-beside > .vls-prev { padding-right: 0; }
-.vls-beside .vls-groups { padding-top: 6px; }
 .vls-demo .is-lit, .vlsd-solo .is-lit { outline: 2px solid var(--color-blue); outline-offset: 1px; }
 .vls-demo .is-lit.is-area, .vlsd-solo .is-lit.is-area { outline-offset: -2px; }
-.vls-body { container-type: inline-size; }
 @container (max-width: 560px) {
-    .vls-beside { grid-template-columns: minmax(0, 1fr); }
-    .vls-beside > .vls-prev { padding-right: var(--vls-pad); }
     .vlsd-body { grid-template-columns: minmax(0, 1fr) 170px; }
     .vlsd-rail { display: none; }
 }
@@ -1312,7 +1400,6 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vls-sgrp { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .vls-sgrp.is-end { margin-left: auto; }
 .vls-slabel { font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); }
-.vls-snote { flex: 1; min-width: 200px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .vl-settings .vls-sbar select.dropdown { height: 28px; font-size: var(--font-ui-small); }
 .vls-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .vl-settings .vls-pill { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -1322,26 +1409,22 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vls-pill.is-open .vls-pillx, .vl-chip.is-open .vl-chipx { color: var(--text-normal); }
 .vl-settings input.vls-chipin { width: 120px; height: 28px; padding: 0 10px; border-radius: 14px; font-size: var(--font-ui-smaller); }
 /* the phone beside a single column of colours */
-.vls-studio .vls-beside { grid-template-columns: 190px minmax(0, 1fr); }
 .vls-studio .vls-prev { padding: 12px 0 8px var(--vls-pad); }
 .vls-studio .vlsd-solo { padding: 10px 6px; }
-.vls-studio .vls-prevcap { margin-top: 6px; }
-.vls-studio .vls-colbar { padding: 10px var(--vls-pad) 4px; }
+.vls-studio .vls-colbar { box-sizing: border-box; min-height: 48px; padding: 8px var(--vls-pad) 4px; }   /* room for Reset and Save: the list does not move when they show */
 .vls-studio .vls-groups { display: block; padding: 0 8px 2px; }
 .vls-studio:not(.is-editor) .vls-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 12px; }
 .vls-studio:not(.is-editor) .vls-cf { width: 132px; }
 .vls-studio .vls-group { padding-bottom: 0; }
-.vls-studio .vls-colour { min-height: 38px; padding: 3px 8px; gap: 10px; }
-.vls-studio .vls-cname { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.vls-studio .vls-cwarn { flex-basis: 100%; }
+.vls-studio .vls-colour { min-height: 40px; padding: 3px 8px; gap: 10px; }
+.vls-studio .vls-cname { display: flex; align-items: baseline; gap: 0 8px; line-height: 17px; flex-wrap: wrap; }
+.vls-studio .vls-cwarn { flex-basis: 100%; line-height: 14px; }
 .vls-studio .vls-cf { width: 148px; height: 30px; }
-.vls-studio .vls-add { padding: 6px var(--vls-pad) 10px; border-top: 0; }
 /* the editor's colours: the preview on top, then the colours in as many columns as fit */
 .vls-studio.is-editor .vls-prev { padding: 12px var(--vls-pad) 4px; }
 .vls-studio.is-editor .vls-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 8px; }
 .vls-studio.is-editor .vls-cf { width: 128px; }
 @media (max-width: 640px) {
-    .vls-studio .vls-beside { grid-template-columns: minmax(0, 1fr); }
     .vls-studio .vls-prev { padding-right: var(--vls-pad); }
     .vls-sgrp.is-end { margin-left: 0; }
 }
@@ -1360,15 +1443,10 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 
 /* icons: on the tabs, the sub-tabs and pills, and a tile at the start of each row */
 .vls-tabi { display: inline-flex; --icon-size: 15px; }
-.vl-settings button.vls-tab, .vl-settings button.vls-subtab, .vl-settings button.vls-follow { display: inline-flex; align-items: center; gap: 7px; }
-.vl-settings button.vls-subtab .vls-tabi, .vls-pill .vls-tabi { --icon-size: 13px; }
+.vl-settings button.vls-follow { display: inline-flex; align-items: center; gap: 7px; }
+.vls-pill .vls-tabi { --icon-size: 13px; }
 .vls-pill .vls-tabi svg { display: block; }   /* no baseline gap under the icon: it sits level with the words */
 .vl-settings .vls-pill { line-height: 1; }
-.vls-tab:not(.is-on) .vls-tabi, .vls-subtab:not(.is-on) .vls-tabi { opacity: 0.75; }
-.vls-tab.is-on .vls-tabi { color: var(--interactive-accent); }
-.vls-ricon { flex: none; width: 32px; height: 32px; margin-right: -8px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--background-secondary); color: var(--text-muted); --icon-size: 16px; }
-.vls-label[aria-label] { cursor: help; }
-@media (max-width: 420px) { .vls-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* a block's or item's title: the name (a click renames a block), its kind as a chip */
 .vl-phead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 2px 2px 10px; min-width: 0; }
@@ -1387,17 +1465,8 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-num.is-tog:hover { border-color: var(--background-modifier-border-hover); }
 .vl .vl-num.is-tog.is-on .vl-numt { color: var(--interactive-accent); }
 /* Settings → Keys: a key as a key cap; a click records the next one */
-.vl-settings .vls-key { min-width: 64px; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--background-modifier-border); border-bottom-width: 2px; background: var(--background-primary); box-shadow: none; color: var(--text-normal); font: 500 var(--font-ui-smaller) var(--font-monospace); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.vl-settings .vls-key.is-rec { border-color: var(--interactive-accent); color: var(--interactive-accent); font-family: var(--font-interface); }
-.vl-settings .vls-key.is-fixed { cursor: default; color: var(--text-muted); }
 .vl-settings .vls-keyback { width: 28px; height: 28px; padding: 0; margin-left: 6px; box-shadow: none; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; }
 /* Settings → Measure → Advanced: a card that folds by its heading */
-.vl-settings button.vls-foldhead { width: 100%; height: 44px; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: pointer; justify-content: flex-start; --icon-size: 16px; }
-.vls-foldi { display: inline-flex; color: var(--text-muted); transition: transform 0.15s; }
-.vls-fold.is-open .vls-foldi { transform: rotate(90deg); }
-.vls-fold:not(.is-open) > .vls-body { display: none; }
-.vls-fold > .vls-body { border-top: 1px solid var(--vls-line); }
-.vls-advback { justify-content: flex-end; }
 
 /* the pointer on a colour in the Colours window: a text's colour, a border or a line using it outlined; a fill using it
    (a block's, the screen's, a shape's, a row's) striped where it shows: the stripes sit over its own background and under what it holds
