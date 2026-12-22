@@ -409,7 +409,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean }) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1226,7 +1226,7 @@ class Editor {
                 // a few rounds: names stop growing past a size, so the row doesn't grow in step with the screen
                 for (let i = 0; i < 4; i++) { const q = row(); put(look.tw * Math.min(fw / q.w, look.how === "fit" ? fh / q.h : Infinity)); }
                 const f = frame(), q = row(); st.scrollLeft += q.x - f.x;
-                st.scrollTop += q.h > fh ? q.top - f.top - EDGE : q.top + q.h / 2 - f.y;   // Width, taller than the frame: from its top
+                st.scrollTop += q.h > st.clientHeight ? q.top - f.top - EDGE : q.top + q.h / 2 - f.y;   // Width, taller than the frame: from its top
             }
             mark();
         };
@@ -2925,7 +2925,7 @@ class Editor {
         if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0, row: 0 }), thumbs: [] }; }
         const plain = !!this.fig, stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock };   // in a note: the screens alone, without their state
         const cur = this.root?.isConnected ? this.current() : undefined;
-        const GAP = 80, LABEL = 46;   // at REF (below): a gap as wide as half a screen
+        const named = !this.fig?.noNames, GAP = 80, LABEL = named ? 46 : 0;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
         const dims = (p: Page, TW: number) => { const { d, sc } = devs.get(p.id)!, k = TW / Math.max(sc.W, d.w); return { k, w: sc.W * k, h: sc.H * k, d, sc }; };
         // a tidy tree: each leaf a slot, a parent centred over its children
@@ -2974,7 +2974,7 @@ class Editor {
             const ph = t.createDiv({ cls: "vl-tphone" });
             const scr = ph.createDiv({ cls: "vl-screen is-show", attr: { "data-page": p.id } });
             Object.assign(scr.style, { width: `${sc.W}px`, height: `${sc.H}px` });
-            t.createDiv({ cls: "vl-tname", text: p.name });
+            if (named) t.createDiv({ cls: "vl-tname", text: p.name });
             // words on its top right corner, side by side (a state never relies on colour alone): the agent's change, the
             // user's edit, a mock
             if (s.ch || s.ed || s.mock) {
@@ -3045,7 +3045,7 @@ class Editor {
             const nk = Math.min(1, NAMEMAX / k);
             for (const { par, p, path } of links) {
                 const a = at(par), b = at(p), nm = names.get(par.id);
-                const y0 = a.top + a.h + (9 + (nm?.offsetHeight || 30) + 6) * nk, midY = y0 + 8 * nk;
+                const y0 = a.top + a.h + (named ? 9 + (nm?.offsetHeight || 30) + 6 : 6) * nk, midY = y0 + 8 * nk;
                 path.setAttribute("d", `M${a.cx} ${y0} V${midY} H${b.cx} V${b.top - 2}`);
             }
         };

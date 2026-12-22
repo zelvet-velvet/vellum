@@ -77,7 +77,7 @@ Vellum/
   ````
 - To show how screens lead to each other, `mode: map`: the Map as a figure, with `screen:` only the branch that screen is
   in, the screen itself ringed (prefer it over the whole app when the note is about one part). The reader can drag and zoom
-  it (Fit and Width: that screen, Full: the branch), and a click opens a screen. `toolbar: off` works here too.
+  it (Fit and Width: that screen, Full: the branch), and a click opens a screen. `names: off` leaves the screens' names out; `toolbar: off` works here too.
 
 ### Rules of the folders
 - Each app has its **own frame**: set up each `_doc.json` on its own (section 2). A phone app and a desktop window never
