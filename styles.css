@@ -215,6 +215,19 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 
 /* ---- the card in the note: title, Open, the map of screens */
 .vl-card { border: 1px solid var(--background-modifier-border); border-radius: 12px; background: var(--background-primary); overflow: hidden; }
+/* the block with mode: show: one screen in the note, nothing round it */
+.vl-card.vl-fig { position: relative; border: 0; border-radius: 0; background: none; overflow: visible; }
+.vl-fig > .vl-page { display: flex; justify-content: center; padding: 8px 0; }
+.vl-fig .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e; }
+.vl-fig.is-flat > .vl-page { padding: 1px 0; }
+.vl-fig.is-flat .vl-phone { box-shadow: 0 0 0 1px var(--background-modifier-border); }
+.vl-fig .vl-screen { touch-action: auto; }   /* a finger on it scrolls the note */
+.vl-figno { padding: 12px 14px; border: 1px solid var(--background-modifier-border); border-radius: 8px; color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
+.vl .vl-figopen, .vl-fig .vl-figopen { position: absolute; left: 16px; top: 16px; z-index: 6; display: inline-flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.12s ease; }   /* on the left: Obsidian's own "edit this block" is on the right */
+.vl-fig .vl-figopen > span { display: flex; }
+.vl-fig:hover .vl-figopen, .vl-fig .vl-figopen:focus-visible { opacity: 1; }
+@media (hover: none) { .vl-fig .vl-figopen { opacity: 0.8; } }
+@media print { .vl-fig .vl-figopen { display: none; } }
 .vl-chead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--background-modifier-border); }
 .vl-ctitle { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vl-cname { font-weight: 700; font-size: var(--font-ui-medium); }

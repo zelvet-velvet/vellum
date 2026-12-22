@@ -199,7 +199,7 @@ A screen is a few **blocks**, boxes on the phone. Each block holds **items**, pl
 ]}
 ```
 
-Show the screens in a note with a code block `vellum` holding `src: Vellum/Remote`. Every field is below; agents have [their own guide](docs/for-agents.md).
+Show the screens in a note with a code block `vellum` holding `src: Vellum/Remote`; add the line `screen: home` (an `id` or a name) to show just that screen, read-only and as wide as the note. Every field is below; agents have [their own guide](docs/for-agents.md).
 
 <details>
 <summary><b>Field reference</b></summary>
