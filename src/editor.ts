@@ -1181,31 +1181,53 @@ class Editor {
         o.addEventListener("click", () => { void openVellum(this.store!.dir, p?.id); });
         return bar;
     }
-    // ---- the block with mode: map: the Map to look around in, of the whole app, or of one screen and the screens under it.
-    // A drag moves it, Ctrl (Cmd) + wheel zooms at the pointer (the wheel alone scrolls the note), a click on a screen opens
-    // it. A finger scrolls the note, two move and zoom the Map. It opens at Fit width; where it was moved is not kept
-    private figLook: { how: "width" | "full" | "free"; tw: number; l: number; t: number } = { how: "width", tw: 0, l: 0, t: 0 };
+    // ---- the block with mode: map: the editor's Map to look around in, of the whole app, or of the branch `screen:` is in,
+    // that screen chosen. A drag moves it, Ctrl (Cmd) + wheel zooms at the pointer (the wheel alone scrolls the note), a click
+    // on a screen opens it. A finger scrolls the note, two move and zoom the Map. Full, Fit and Width as in the editor; it
+    // opens in Full, and where it was moved is not kept
+    private figLook: { how: "fit" | "width" | "full" | "free"; tw: number; l: number; t: number } = { how: "full", tw: 0, l: 0, t: 0 };
     private figFit: (() => void) | null = null;   // fitted again to the note's width, without drawing its screens again
-    drawFigMap(root?: Page) {
-        const c = this.card, look = this.figLook, all = this.doc.pages;
+    drawFigMap(own?: Page) {
+        const c = this.card, look = this.figLook, all = this.doc.pages, cur = own ?? all[0];
         let pages = all;
-        if (root) {   // root first: the tree is laid out from it, whatever it opens from
+        if (own) {   // its branch: from the main screen it is under, all the way down
+            let top = own; const up = new Set([own]);
+            for (;;) { const q = all.find((x) => x.id === top.parent); if (!q || up.has(q)) break; up.add(q); top = q; }
             const seen = new Set<Page>(), walk = (p: Page) => { if (seen.has(p)) return; seen.add(p); for (const k of childrenOf(all, p.id)) walk(k); };
-            walk(root); pages = [...seen];
+            walk(top); pages = [...seen];
         }
-        const bar = this.fig?.bare ? null : this.figBar(root), st = c.createDiv({ cls: "vl-figmap" });
-        const { lay, size } = this.drawMap(st, 76, (p) => { void openVellum(this.store!.dir, p.id); }, false, pages);
-        const sizer = st.querySelector<HTMLElement>(".vl-mapsizer")!, real = Math.max(...pages.map((p) => this.screen(p).W)), ROOM = 18;   // its padding and line, both sides
-        const least = (w: number, h: number) => { const z = size(100); return Math.min(w / z.w, h / z.h) * 100; };   // the whole Map in w × h
-        const put = (tw: number) => { look.tw = Math.min(2 * real, Math.max(2, tw)); lay(look.tw); };
-        const btns: Partial<Record<"width" | "full", HTMLElement>> = {}, mark = () => { for (const k of ["width", "full"] as const) btns[k]?.toggleClass("is-on", look.how === k); };
+        const bar = this.fig?.bare ? null : this.figBar(own), st = c.createDiv({ cls: "vl-figmap" }), room = st.createDiv({ cls: "vl-figroom" });
+        const { lay, size, thumbs } = this.drawMap(room, 76, (p) => { void openVellum(this.store!.dir, p.id); }, false, pages);
+        const sizer = room.querySelector<HTMLElement>(".vl-mapsizer")!, real = this.screen(cur).W, EDGE = 12, now = thumbs.find((t) => t.id === cur.id)!;
+        if (own) now.t.addClass("is-on");
+        let pct: HTMLElement | null = null;
+        const put = (tw: number) => { look.tw = Math.min(MAPMAX * real, Math.max(2, tw)); lay(look.tw); pct?.setText(`${Math.round(look.tw / real * 100)}%`); };
+        const btns: Partial<Record<typeof look.how, HTMLElement>> = {}, mark = () => { for (const k of ["fit", "width", "full"] as const) btns[k]?.toggleClass("is-on", look.how === k); };
+        // the chosen screen as it shows: its own box, and its row (the link label over it, its name under it)
+        const row = () => {
+            const b = now.ph.getBoundingClientRect(), nm = now.t.querySelector(".vl-tname")?.getBoundingClientRect(), lk = room.querySelector(`.vl-maplink[data-page="${cur.id}"]`)?.getBoundingClientRect();
+            const top = lk?.height ? Math.min(b.top, lk.top) : b.top, bottom = nm?.height ? Math.max(b.bottom, nm.bottom) : b.bottom;
+            return { x: b.left + b.width / 2, w: b.width, top, h: bottom - top };
+        };
+        // the frame, inside its line (the scroll's own box)
+        const frame = () => { const f = st.getBoundingClientRect(); return { x: f.left + st.clientLeft + st.clientWidth / 2, y: f.top + st.clientTop + st.clientHeight / 2, top: f.top + st.clientTop }; };
         const fit = () => {
             this.figW = c.clientWidth;
-            // as wide as the note, never past real size, nor so big that a row of screens is taller than the figure
-            const tall = Math.max(320, Math.round(c.win.innerHeight * 0.7)), w = this.figW - ROOM, z = size(100), wide = Math.min(w / z.w, (tall - ROOM) / z.row, real / 100) * 100;
-            const h = Math.min(tall, Math.ceil(z.h * wide / 100) + ROOM); st.style.height = `${h}px`;
-            if (look.how === "free") lay(look.tw);
-            else { put(look.how === "full" ? Math.min(wide, least(w, h - ROOM)) : wide); st.scrollLeft = (st.scrollWidth - st.clientWidth) / 2; st.scrollTop = 0; }
+            // the frame: as tall as Full needs at the note's width, up to 70 % of the window
+            const z = size(100), fw = this.figW - 2 - 2 * EDGE, k = Math.min(fw / z.w, real / 100);
+            st.style.height = `${Math.round(Math.min(Math.max(320, c.win.innerHeight * 0.7), Math.max(240, z.h * k + 2 + 2 * EDGE)))}px`;
+            const fh = st.clientHeight - 2 * EDGE;
+            room.style.padding = `${Math.round(st.clientHeight / 2)}px ${Math.round(st.clientWidth / 2)}px`;   // so any screen can come to the middle
+            if (look.how === "free") put(look.tw);
+            else if (look.how === "full") {
+                put(Math.min(fw / z.w, fh / z.h, real / 100) * 100);
+                const f = frame(), b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + b.width / 2 - f.x; st.scrollTop += b.top + b.height / 2 - f.y;
+            } else {
+                // a few rounds: names stop growing past a size, so the row doesn't grow in step with the screen
+                for (let i = 0; i < 4; i++) { const q = row(); put(look.tw * Math.min(fw / q.w, look.how === "fit" ? fh / q.h : Infinity)); }
+                const f = frame(), q = row(); st.scrollLeft += q.x - f.x;
+                st.scrollTop += q.h > fh ? q.top - f.top - EDGE : q.top + q.h / 2 - f.y;   // Width, taller than the frame: from its top
+            }
             mark();
         };
         const keep = () => { look.l = st.scrollLeft; look.t = st.scrollTop; };
@@ -1215,11 +1237,13 @@ class Editor {
             put(look.tw * f); look.how = "free"; mark();
             const b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + u * b.width - x; st.scrollTop += b.top + v * b.height - y; keep();
         };
-        const go = (how: "width" | "full") => { look.how = how; fit(); }, step = (f: number) => { const r = st.getBoundingClientRect(); zoom(f, r.left + r.width / 2, r.top + r.height / 2); };
+        const go = (how: "fit" | "width" | "full") => { look.how = how; fit(); }, step = (f: number) => { const r = st.getBoundingClientRect(); zoom(f, r.left + r.width / 2, r.top + r.height / 2); };
         if (bar) {
             const b = (text: string, label: string, act: () => void) => { const x = bar.createEl("button", { text, attr: { "aria-label": label } }); x.addEventListener("click", act); return x; };
-            btns.width = b("Fit width", "As wide as the note", () => go("width")); btns.full = b("Full", "All of it in the figure", () => go("full"));
-            for (const [icon, label, f] of [["minus", "Zoom out (Ctrl+wheel)", 1 / 1.25], ["plus", "Zoom in (Ctrl+wheel)", 1.25]] as const) setIcon(b("", label.replace("Ctrl", keyText("Mod")), () => step(f)), icon);
+            const z = (icon: string, label: string, f: number) => setIcon(b("", `${label} (${keyText("Mod")}+wheel)`, () => step(f)), icon);
+            z("minus", "Zoom out", 1 / 1.25); pct = bar.createSpan({ cls: "vl-zoom" }); z("plus", "Zoom in", 1.25);
+            btns.fit = b("Fit", `${cur.name}, all of it`, () => go("fit")); btns.width = b("Width", `${cur.name}, as wide as the frame`, () => go("width"));
+            btns.full = b("Full", own ? "The whole branch it is in" : "The whole app", () => go("full"));
         }
         let wf = 1, wx = 0, wy = 0, raf = 0;   // a frame's wheel steps as one zoom
         st.addEventListener("wheel", (e) => {

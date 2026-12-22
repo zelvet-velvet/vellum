@@ -9,7 +9,7 @@ export const srcOf = (source: string): string | null => {
     return m && !source.trim().startsWith("{") ? normalizePath(m[1].replace(/^["']|["']$/g, "")) : null;
 };
 // the block shows one screen, as Show does: `mode: show`, and which one with `screen: <id or name>` (alone, it means the same;
-// none: the first). `mode: map`: the Map to look around in, of the whole app, or of `screen:` and the screens under it.
+// none: the first). `mode: map`: the Map to look around in, of the whole app, or of the branch `screen:` is in, that one chosen.
 // `toolbar: off`: the picture alone, no buttons over it. null: the whole app, as a small map with its title
 export const figOf = (source: string): { screen?: string; bare?: boolean; map?: boolean } | null => {
     const line = (k: string) => new RegExp(`^[ \\t]*${k}:[ \\t]*(.+?)[ \\t]*$`, "m").exec(source)?.[1].replace(/^["']|["']$/g, "");
