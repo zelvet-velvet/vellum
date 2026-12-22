@@ -2232,7 +2232,7 @@ class Editor {
                 for (const a of others) m.addItem((i) => i.setTitle(`Open ${name(a)} in a new window`).setIcon("external-link").onClick(() => { void this.appWindow(a); }));
             }
             m.addSeparator();
-            m.addItem((i) => i.setTitle("New design").setIcon("plus").onClick(() => ref?.host().newDesign?.()));
+            m.addItem((i) => i.setTitle("New Design").setIcon("plus").onClick(() => ref?.host().newDesign?.()));
             const out = (ev: PointerEvent) => { const t = ev.target as HTMLElement | null; if (!t?.closest(".menu, .vl-appbtn")) m.hide(); };
             doc.addEventListener("pointerdown", out, true);
             m.onHide(() => { doc.removeEventListener("pointerdown", out, true); if (this.appMenu === m) this.appMenu = null; b.removeClass("is-on"); });

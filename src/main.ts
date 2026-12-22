@@ -5,7 +5,8 @@ import { coloursOfDoc, Doc, docColours, hasAuto } from "./model";
 import { NewsModal, newsSince } from "./news";
 import { BASE_THEME, EDITOR_THEMES, modeOf, pictureUrl, Theme, UI_COLORS } from "./render";
 import { ungroupBlock } from "./flatten";
-import { FolderStore, pageText, storeHooks } from "./store";
+import { FolderStore, pageText, startOn, storeHooks } from "./store";
+import { customDevice, deviceOf, DEVICES, SIZES } from "./devices";
 import { refreshGuides, writeGuide, writeSkill } from "./guide";
 
 // the mark (ribbon, the editor's tab): a sheet behind a phone with two blocks on its screen; 100 × 100, line icons
@@ -101,9 +102,9 @@ export default class VellumPlugin extends Plugin {
         const here = all.filter((p) => p.startsWith(`${home}/`)).map((p) => p.slice(home.length + 1));
         return { error: `No design "${name}" in ${home}. ${here.length ? `It has: ${here.sort((a, b) => a.localeCompare(b)).join(", ")}.` : "It has none yet."} For one in another folder: src: path/to/folder` };
     }
-    // a new design in the designs folder: its name asked, the editor opened on it empty (its folder is made on the first save)
+    // a new design in the designs folder: its name and device asked, the editor opened on it empty (its folder is made on the first save)
     newDesign() {
-        new NewDesign(this.app, this.settings.home, (name) => { const dir = normalizePath(`${this.settings.home}/${name}`); this.settings.folder = dir; void this.save().then(() => openVellum(dir)); }).open();
+        new NewDesign(this.app, this.settings.home, (name, device) => { const dir = normalizePath(`${this.settings.home}/${name}`); startOn(dir, device); this.settings.folder = dir; void this.save().then(() => openVellum(dir)); }).open();
     }
     // the designs in a list: those in the designs folder first
     pickDesign() {
@@ -902,18 +903,65 @@ class FolderPick extends FuzzySuggestModal<TFolder> {
     getItemText(f: TFolder) { return this.base && f.path.startsWith(this.base) ? f.path.slice(this.base.length) : f.path; }
     onChooseItem(f: TFolder) { this.pick(f); }
 }
-// the name of a new design
+// a new design: its name, and what it is made for (a kind, then a device or a size of that kind; the last one used is offered)
+type Made = "phone" | "tablet" | "window";
+const OTHER = "other", LAST_DEVICE = "newDevice";
 class NewDesign extends Modal {
-    constructor(app: App, readonly home: string, readonly make: (name: string) => void) { super(app); }
+    constructor(app: App, readonly home: string, readonly make: (name: string, device: string) => void) { super(app); }
     onOpen() {
-        this.titleEl.setText("New design");
-        const row = this.contentEl.createDiv({ cls: "vls-add" }), i = row.createEl("input", { type: "text", attr: { placeholder: "Name", "aria-label": "Name of the new design" } }), b = row.createEl("button", { cls: "mod-cta", text: "Create" });
-        const note = this.contentEl.createDiv({ cls: "vls-intro" }), name = () => i.value.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
+        const { contentEl: c, modalEl } = this;
+        modalEl.addClass("vl-newd"); this.setTitle("New Design");
+        const i = c.createEl("input", { type: "text", attr: { placeholder: "Name", "aria-label": "Name of the new design" } }), where = c.createDiv({ cls: "vl-newdwhere" });
+        const name = () => i.value.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
         const taken = () => !!this.app.vault.getAbstractFileByPath(normalizePath(`${this.home}/${name()}`));
-        const show = () => { const n = name(); b.disabled = !n || taken(); note.setText(!n ? `A folder in ${this.home}` : taken() ? `${this.home}/${n} is there already` : `${this.home}/${n}, made on the first save`); };
-        const go = () => { if (b.disabled) return; const n = name(); this.close(); this.make(n); };
-        i.addEventListener("input", show); i.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); go(); } }); b.addEventListener("click", go);
-        show(); i.focus();
+        c.createDiv({ cls: "vl-newdh", text: "Made For" });
+        const last = deviceOf(getLocal(LAST_DEVICE) ?? "iphone-16-pro");
+        let kind: Made = last.kind === "web" ? "window" : last.kind;
+        const bar = c.createDiv({ cls: "vl-opts", attr: { role: "group", "aria-label": "Made for" } });
+        const tabs = ([["phone", "Phone", "smartphone"], ["tablet", "Tablet", "tablet"], ["window", "Window", "app-window"]] as [Made, string, string][]).map(([v, word, icon]) => {
+            const b = bar.createEl("button", { attr: { type: "button" } });
+            setIcon(b.createSpan(), icon); b.createSpan({ text: word });
+            b.addEventListener("click", () => { if (v !== kind) { kind = v; list(); show(); } });
+            return [v, b] as const;
+        });
+        const pick = c.createEl("select", { cls: "dropdown", attr: { "aria-label": "Device or size" } });
+        const size = c.createDiv({ cls: "vl-newdsize" }), side = (word: string, v: number) => size.createEl("input", { attr: { type: "number", min: "240", max: "2560", "aria-label": word, placeholder: word, value: String(v) } });
+        const wi = side("Width", last.w); size.createSpan({ text: "×" }); const hi = side("Height", last.h); size.createSpan({ text: "pt" });
+        // the devices or sizes of the kind, in their groups, then any other size
+        const list = () => {
+            pick.empty();
+            const rows: [string, string, string][] = kind === "phone" ? DEVICES.map((d) => [d.brand, d.name, d.id])
+                : SIZES.filter(([, , , , k]) => (k === "web" ? "window" : k) === kind).map(([g, n, w, h, k]) => [g, `${n} · ${w} × ${h}`, customDevice(w, h, k).id]);
+            const groups = new Map<string, HTMLElement>();
+            for (const [g, text, value] of rows) {
+                if (!groups.has(g)) groups.set(g, pick.createEl("optgroup", { attr: { label: g } }));
+                groups.get(g)!.createEl("option", { value, text });
+            }
+            pick.createEl("option", { value: OTHER, text: "Other Size" });
+            const mine = (last.kind === "web" ? "window" : last.kind) === kind;
+            pick.value = mine ? (rows.some(([, , v]) => v === last.id) ? last.id : OTHER) : kind === "phone" ? "iphone-16-pro" : rows[0][2];
+            for (const [v, b] of tabs) { b.toggleClass("is-on", v === kind); b.setAttr("aria-pressed", String(v === kind)); }
+        };
+        const foot = c.createDiv({ cls: "vl-newdfoot" }), ok = foot.createEl("button", { cls: "mod-cta", text: "Create" }), no = foot.createEl("button", { text: "Cancel" });
+        const device = () => {
+            if (pick.value !== OTHER) return pick.value;
+            const w = Math.round(Number(wi.value)), h = Math.round(Number(hi.value)), fits = (n: number) => n >= 240 && n <= 2560;
+            return fits(w) && fits(h) ? customDevice(w, h, last.kind === "web" && kind === "window" ? "web" : kind).id : "";
+        };
+        const show = () => {
+            const n = name(), there = !!n && taken(), other = pick.value === OTHER, bad = !device();
+            size.toggle(other); ok.disabled = !n || there || bad;
+            where.setText(there ? `${this.home}/${n} is there already` : bad ? "A width and a height of 240 to 2560" : `Saved in ${this.home}${n ? `/${n}` : ""}`);
+            where.toggleClass("is-bad", there || bad);
+        };
+        const go = () => { if (ok.disabled) return; const n = name(), d = device(); setLocal(LAST_DEVICE, d); this.close(); this.make(n, d); };
+        for (const el of [i, wi, hi]) {
+            el.addEventListener("input", show);
+            el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); go(); } });
+        }
+        pick.addEventListener("change", () => { show(); if (pick.value === OTHER) wi.focus(); });
+        ok.addEventListener("click", go); no.addEventListener("click", () => this.close());
+        list(); show(); i.focus();
     }
     onClose() { this.contentEl.empty(); }
 }
