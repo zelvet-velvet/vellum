@@ -407,7 +407,7 @@ const merge3 = (base: Doc, mine: Doc, theirs: Doc): { doc: Doc; clash: string[];
 // it was last time (on this device, the last 200 blocks), and a screen or a Map is drawn at once from the app as last read
 // (figDocs; read again right after, and drawn again only if it changed)
 const figDocs = new Map<string, Doc>(), roomOf = new WeakMap<HTMLElement, () => void>(), ROOM = "vellum:room";
-let rooms: Map<string, number> | null = null, roomT = 0;
+let rooms: Map<string, number> | null = null, roomT = 0, figLast = 0;
 const roomFor = (el: HTMLElement, key: string, first: number) => {
     if (!rooms) try { rooms = new Map(JSON.parse(getLocal(ROOM) ?? "[]") as [string, number][]); } catch { rooms = new Map(); }
     const all = rooms, h = all.get(key) ?? first; if (h) el.style.minHeight = `${h}px`;
@@ -1165,13 +1165,14 @@ class Editor {
         this.lookCheck();
         const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty(); this.figFit = null;
         this.figW = c.clientWidth;
-        if (this.fig?.map && p) { if (this.figW > 0) this.drawFigMap(this.fig.screen ? this.figOwn() : undefined); return; }
+        if (this.fig?.map && p) { if (this.figW > 0) { this.figWide(); this.drawFigMap(this.fig.screen ? this.figOwn() : undefined); } return; }
         if (!p) {
             const dir = this.store?.dir ?? "", s = this.fig?.screen;
             c.createDiv({ cls: "vl-figno", text: !this.doc.pages.length ? `No screens in ${dir}` : `No screen "${s}" in ${dir}. It has: ${this.doc.pages.map((q) => q.id).join(", ")}` });
             return;
         }
-        if (this.figW <= 0) return;   // not on show yet (a tab not opened): drawn once it has a width
+        if (this.figW <= 0) { this.figGuess(); return; }   // not on show yet (a tab not opened): drawn once it has a width
+        this.figWide();
         const { kind } = deviceOf(p.device ?? this.doc.device), held = kind === "phone" || kind === "tablet", EDGE = held ? 8 : 1;   // the phone's body round the screen; a window or a web page: a thin line
         c.toggleClass("is-flat", !held);
         // its zoom: as wide as the note, never past real size; `zoom: fit`: all of it in 70 % of the window's height too;
@@ -1201,6 +1202,19 @@ class Editor {
                 e.preventDefault(); e.stopPropagation(); if (q) go(q, d < 0 ? "is-prev" : "is-next");
             });
         }
+    }
+    // a screen not on show yet and never drawn on this device: the room it will need, by the width of the last one drawn, so
+    // opening its tab doesn't make the note shorter for a moment. The ones waiting take a new width as it comes
+    private figRoom = false;
+    private figGuess() {
+        const p = this.figPage(), el = this.el; if (!p || !el || !figLast || this.fig?.map || (el.style.minHeight && !this.figRoom)) return;
+        const { W, H } = this.screen(p), k = deviceOf(p.device ?? this.doc.device).kind, edge = k === "phone" || k === "tablet" ? 8 : 1, z = this.fig?.zoom, w = (figLast - 2 * edge) / W;
+        const zoom = typeof z === "number" ? Math.min(z / 100, w) : Math.min(1, w, z === "fit" ? Math.max(320, this.card.win.innerHeight * 0.7) / H : 1);
+        this.figRoom = true; el.style.minHeight = `${Math.round(H * zoom + 2 * edge + (this.fig?.bare ? 0 : 36))}px`;
+    }
+    private figWide() {
+        if (figLast === this.figW) return; figLast = this.figW;
+        for (const e of live) if (e.fig && e.figW <= 0) e.figGuess();
     }
     private figBar(of: () => Page | undefined) {
         const bar = createDiv({ cls: "vl-figbar" }); this.card.prepend(bar);
