@@ -227,6 +227,7 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 .vl-figno { padding: 12px 14px; border: 1px solid var(--background-modifier-border); border-radius: 8px; color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
 .vl-figbar { display: flex; align-items: center; gap: 4px; height: 32px; max-width: calc(100% - 48px); margin-bottom: 4px; opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }   /* the room at its right: Obsidian's own "edit this block" */
 .vl-fig:hover .vl-figbar, .vl-figbar:focus-within { opacity: 1; pointer-events: auto; }
+.vl-figbar.is-held { opacity: 1; pointer-events: auto; transition: none; }   /* its menu open, or just drawn again */
 .vl-fig .vl-figbar button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; box-shadow: none; background: transparent; color: var(--text-normal); font-size: var(--font-ui-small); }
 .vl-fig .vl-figbar button:hover, .vl-fig .vl-figbar button:focus-visible { background: var(--background-modifier-hover); }
 .vl-fig .vl-figbar button:disabled { opacity: 0.3; }

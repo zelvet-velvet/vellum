@@ -78,8 +78,10 @@ Vellum/
   ````
 - To show how screens lead to each other, `mode: map`: the Map as a figure, with `screen:` only the branch that screen is
   in, the screen's name coloured (prefer it over the whole app when the note is about one part). The reader can drag and zoom
-  it (Fit and Width: that screen, Full: the branch), and a click on another screen shows that one. `zoom:` sets how it opens: `full` (the default), `fit`, `width`, or a percentage of
-  that screen's real size (`zoom: 60%`); `height: 400` sets the frame's height in px. `lock: on` locks
+  it (Fit and Width: that screen, Full: the branch), and a click on another screen shows that one. `zoom:` sets how it opens: `fit` (the default
+  with `screen:`), `full` (the default without), `width`, or a percentage of
+  that screen's real size (`zoom: 60%`); the frame is as tall as that view needs, so leave
+  `height:` (`height: 400`, in px) out unless the note needs a set height. `lock: on` locks
   the zoom (a drag and a click still move the Map; the reader can unlock it in the toolbar). `names: off` leaves the screens' names out, `lines: off` the lines between
   them and the words on the lines; `toolbar: off` works here too.
 
