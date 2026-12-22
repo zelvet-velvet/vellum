@@ -409,7 +409,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean }) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; noLines?: boolean; zoom?: "fit" | "width" | "full" | number; height?: number }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1140,8 +1140,9 @@ class Editor {
     }
     drawFig() {
         this.lookCheck();
-        const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty();
+        const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty(); this.figFit = null;
         this.figW = c.clientWidth;
+        if (this.fig?.map && p) { if (this.figW > 0) this.drawFigMap(this.fig.screen ? this.figOwn() : undefined); return; }
         if (!p) {
             const dir = this.store?.dir ?? "", s = this.fig?.screen;
             c.createDiv({ cls: "vl-figno", text: !this.doc.pages.length ? `No screens in ${dir}` : `No screen "${s}" in ${dir}. It has: ${this.doc.pages.map((q) => q.id).join(", ")}` });
@@ -1150,16 +1151,17 @@ class Editor {
         if (this.figW <= 0) return;   // not on show yet (a tab not opened): drawn once it has a width
         const { kind } = deviceOf(p.device ?? this.doc.device), held = kind === "phone" || kind === "tablet", EDGE = held ? 8 : 1;   // the phone's body round the screen; a window or a web page: a thin line
         c.toggleClass("is-flat", !held);
-        view.set(this.draftKey(), { zoom: Math.min(1, (this.figW - 2 * EDGE) / this.screen(p).W), fit: false, show: true, rail: false, map: false, page: p.id });
+        // its zoom: as wide as the note, never past real size; `zoom: fit`: all of it in 70 % of the window's height too;
+        // `zoom: 60%`: that, but never wider than the note
+        const { W, H } = this.screen(p), wide = (this.figW - 2 * EDGE) / W, z = this.fig?.zoom;
+        const zoom = typeof z === "number" ? Math.min(z / 100, wide) : Math.min(1, wide, z === "fit" ? Math.max(320, c.win.innerHeight * 0.7) / H : 1);
+        view.set(this.draftKey(), { zoom, fit: false, show: true, rail: false, map: false, page: p.id });
         this.wall = c;
         this.drawPage(p);
         // the toolbar: a row of its own over the screen, never on it (over, not under: it stays put when the next screen is
         // taller), its room always kept, seen on hover: Open editor, the arrows, back to the note's own screen
         if (this.fig?.bare) return;
-        const bar = createDiv({ cls: "vl-figbar" }); c.prepend(bar);
-        const order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
-        const o = bar.createEl("button", { attr: { "aria-label": `Open ${p.name} in the editor` } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
-        o.addEventListener("click", () => { void openVellum(this.store!.dir, p.id); });
+        const bar = this.figBar(() => p), order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
         if (order.length > 1) {
             const go = (q: Page, which: string) => { this.figAt = q.id === own?.id ? "" : q.id; this.drawFig(); (c.querySelector<HTMLElement>(`.vl-figbar button.${which}:enabled`) ?? c.querySelector<HTMLElement>(".vl-figbar button.is-step:enabled"))?.focus({ preventScroll: true }); };
             const step = (d: number, icon: string, which: string) => {
@@ -1177,6 +1179,122 @@ class Editor {
             });
         }
     }
+    private figBar(of: () => Page | undefined) {
+        const bar = createDiv({ cls: "vl-figbar" }); this.card.prepend(bar);
+        const p = of(), o = bar.createEl("button", { cls: "is-open", attr: { "aria-label": p ? `Open ${p.name} in the editor` : "Open the editor" } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
+        o.addEventListener("click", () => { void openVellum(this.store!.dir, of()?.id); });
+        return bar;
+    }
+    // ---- the block with mode: map: the editor's Map to look around in, of the whole app, or of the branch `screen:` is in,
+    // that screen chosen. A drag moves it, Ctrl (Cmd) + wheel zooms at the pointer (the wheel alone scrolls the note), a click
+    // on a screen chooses it and shows it (figAt: not kept, the note opens on its own). A finger scrolls the note, two move and zoom the Map. Full, Fit and Width as in the editor; it
+    // opens as `zoom:` says (set: at that percentage), else in Full, and where it was moved is not kept
+    private figLook: { how: "fit" | "width" | "full" | "set" | "free"; tw: number; l: number; t: number } | null = null;
+    private figFit: (() => void) | null = null;   // fitted again to the note's width, without drawing its screens again
+    drawFigMap(own?: Page) {
+        const c = this.card, z0 = this.fig?.zoom, first = typeof z0 === "number" ? "set" as const : z0 ?? "full", look = (this.figLook ??= { how: first, tw: 0, l: 0, t: 0 }), all = this.doc.pages;
+        let pages = all;
+        if (own) {   // its branch: from the main screen it is under, all the way down
+            let top = own; const up = new Set([own]);
+            for (;;) { const q = all.find((x) => x.id === top.parent); if (!q || up.has(q)) break; up.add(q); top = q; }
+            const seen = new Set<Page>(), walk = (p: Page) => { if (seen.has(p)) return; seen.add(p); for (const k of childrenOf(all, p.id)) walk(k); };
+            walk(top); pages = [...seen];
+        }
+        const home = own ?? all[0]; let cur = pages.find((p) => p.id === this.figAt) ?? home;
+        const bar = this.fig?.bare ? null : this.figBar(() => own || this.figAt ? cur : undefined), st = c.createDiv({ cls: "vl-figmap" }), room = st.createDiv({ cls: "vl-figroom" });
+        const { lay, size, thumbs } = this.drawMap(room, 76, (p) => choose(p), false, pages);
+        const sizer = room.querySelector<HTMLElement>(".vl-mapsizer")!, EDGE = 12;
+        let real = this.screen(cur).W, now = thumbs.find((t) => t.id === cur.id)!;
+        let pct: HTMLElement | null = null;
+        const put = (tw: number) => { look.tw = Math.min(MAPMAX * real, Math.max(2, tw)); lay(look.tw); pct?.setText(`${Math.round(look.tw / real * 100)}%`); };
+        const btns: Partial<Record<typeof look.how, HTMLElement>> = {}, mark = () => { for (const k of ["fit", "width", "full"] as const) btns[k]?.toggleClass("is-on", look.how === k); };
+        // the chosen screen as it shows: its own box, and its row (the link label over it, its name under it)
+        const row = () => {
+            const b = now.ph.getBoundingClientRect(), nm = now.t.querySelector(".vl-tname")?.getBoundingClientRect(), lk = room.querySelector(`.vl-maplink[data-page="${cur.id}"]`)?.getBoundingClientRect();
+            const top = lk?.height ? Math.min(b.top, lk.top) : b.top, bottom = nm?.height ? Math.max(b.bottom, nm.bottom) : b.bottom;
+            return { x: b.left + b.width / 2, w: b.width, top, h: bottom - top };
+        };
+        // the frame, inside its line (the scroll's own box)
+        const frame = () => { const f = st.getBoundingClientRect(); return { x: f.left + st.clientLeft + st.clientWidth / 2, y: f.top + st.clientTop + st.clientHeight / 2, top: f.top + st.clientTop }; };
+        const fit = () => {
+            this.figW = c.clientWidth;
+            // the frame: `height:`, else as tall as Full needs at the note's width, up to 70 % of the window
+            const z = size(100), fw = this.figW - 2 - 2 * EDGE, k = Math.min(fw / z.w, real / 100);
+            st.style.height = `${this.fig?.height ?? Math.round(Math.min(Math.max(320, c.win.innerHeight * 0.7), Math.max(240, z.h * k + 2 + 2 * EDGE)))}px`;
+            const fh = st.clientHeight - 2 * EDGE;
+            room.style.padding = `${Math.round(st.clientHeight / 2)}px ${Math.round(st.clientWidth / 2)}px`;   // so any screen can come to the middle
+            if (look.how === "free") put(look.tw);
+            else if (look.how === "full") {
+                put(Math.min(fw / z.w, fh / z.h, real / 100) * 100);
+                const f = frame(), b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + b.width / 2 - f.x; st.scrollTop += b.top + b.height / 2 - f.y;
+            } else {
+                if (look.how === "set") put(real * Number(z0) / 100);
+                // a few rounds: names stop growing past a size, so the row doesn't grow in step with the screen
+                else for (let i = 0; i < 4; i++) { const q = row(); put(look.tw * Math.min(fw / q.w, look.how === "fit" ? fh / q.h : Infinity)); }
+                const f = frame(), q = row(); st.scrollLeft += q.x - f.x;
+                st.scrollTop += q.h > st.clientHeight ? q.top - f.top - EDGE : q.top + q.h / 2 - f.y;   // Width, taller than the frame: from its top
+            }
+            mark();
+        };
+        const keep = () => { look.l = st.scrollLeft; look.t = st.scrollTop; };
+        const zoom = (f: number, x: number, y: number) => {   // the point at x, y stays under it
+            const a = sizer.getBoundingClientRect(); if (!a.width || !a.height) return;
+            const u = (x - a.left) / a.width, v = (y - a.top) / a.height;
+            put(look.tw * f); look.how = "free"; mark();
+            const b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + u * b.width - x; st.scrollTop += b.top + v * b.height - y; keep();
+        };
+        let back: HTMLElement | null = null;
+        // the chosen screen: ringed, and what the toolbar is about
+        const sign = () => {
+            now = thumbs.find((t) => t.id === cur.id)!; real = this.screen(cur).W;
+            for (const t of thumbs) t.t.toggleClass("is-on", t === now && (!!own || !!this.figAt));
+            bar?.querySelector(".is-open")?.setAttr("aria-label", own || this.figAt ? `Open ${cur.name} in the editor` : "Open the editor");
+            btns.fit?.setAttr("aria-label", `${cur.name}, all of it`); btns.width?.setAttr("aria-label", `${cur.name}, as wide as the frame`);
+            back?.toggle(!!this.figAt);
+        };
+        const choose = (p: Page) => { cur = p; this.figAt = own && p.id === home.id ? "" : p.id; sign(); if (look.how !== "width" && look.how !== "set") look.how = "fit"; fit(); };
+        const go = (how: typeof look.how) => { look.how = how; fit(); }, step = (f: number) => { const r = st.getBoundingClientRect(); zoom(f, r.left + r.width / 2, r.top + r.height / 2); };
+        if (bar) {
+            const b = (text: string, label: string, act: () => void) => { const x = bar.createEl("button", { text, attr: { "aria-label": label } }); x.addEventListener("click", act); return x; };
+            const z = (icon: string, label: string, f: number) => setIcon(b("", `${label} (${keyText("Mod")}+wheel)`, () => step(f)), icon);
+            z("minus", "Zoom out", 1 / 1.25); pct = bar.createSpan({ cls: "vl-zoom" }); z("plus", "Zoom in", 1.25);
+            btns.fit = b("Fit", `${cur.name}, all of it`, () => go("fit")); btns.width = b("Width", `${cur.name}, as wide as the frame`, () => go("width"));
+            btns.full = b("Full", own ? "The whole branch it is in" : "The whole app", () => go("full"));
+            back = b("", own ? `Back to ${own.name}` : "Back to the whole app", () => { cur = home; this.figAt = ""; sign(); go(first); (btns.full as HTMLElement).focus({ preventScroll: true }); }); setIcon(back, "rotate-ccw");
+        }
+        let wf = 1, wx = 0, wy = 0, raf = 0;   // a frame's wheel steps as one zoom
+        st.addEventListener("wheel", (e) => {
+            if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); e.stopPropagation();
+            wf *= e.deltaY < 0 ? 1.1 : 1 / 1.1; wx = e.clientX; wy = e.clientY;
+            if (!raf) raf = st.win.requestAnimationFrame(() => { raf = 0; const f = wf; wf = 1; zoom(f, wx, wy); });
+        }, { passive: false });
+        let dragged = false;   // the click that ends a drag opens nothing
+        st.addEventListener("click", (e) => { if (dragged) { dragged = false; e.preventDefault(); e.stopPropagation(); } }, true);
+        st.addEventListener("pointerdown", (e) => {
+            dragged = false; if (e.pointerType === "touch" || e.button > 1) return;
+            if (e.button === 1) e.preventDefault();   // the middle button too, as in the editor
+            const x0 = e.clientX, y0 = e.clientY, l0 = st.scrollLeft, t0 = st.scrollTop;
+            const move = (m: PointerEvent) => {
+                if (m.pointerId !== e.pointerId) return;
+                if (!dragged) { if (Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return; dragged = true; st.setPointerCapture(e.pointerId); st.addClass("is-dragging"); }
+                st.scrollLeft = l0 - (m.clientX - x0); st.scrollTop = t0 - (m.clientY - y0);
+                look.how = "free"; keep(); mark();
+            };
+            const win = st.win, up = () => { win.removeEventListener("pointermove", move); win.removeEventListener("pointerup", up); win.removeEventListener("pointercancel", up); st.removeClass("is-dragging"); };
+            win.addEventListener("pointermove", move); win.addEventListener("pointerup", up); win.addEventListener("pointercancel", up);
+        });
+        st.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+        let two: { x: number; y: number; d: number } | null = null;
+        const touches = (e: TouchEvent) => { const a = e.touches[0], b = e.touches[1]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 }; };
+        st.addEventListener("touchstart", (e) => { two = e.touches.length === 2 ? touches(e) : null; if (two) e.preventDefault(); }, { passive: false });
+        st.addEventListener("touchmove", (e) => {
+            if (!two || e.touches.length !== 2) return; e.preventDefault(); e.stopPropagation();
+            const n = touches(e); st.scrollLeft -= n.x - two.x; st.scrollTop -= n.y - two.y; zoom(n.d / two.d, n.x, n.y); two = n;
+        }, { passive: false });
+        for (const t of ["touchend", "touchcancel"] as const) st.addEventListener(t, (e) => { if (e.touches.length < 2) two = null; });
+        this.figFit = fit; sign(); fit();
+        if (look.how === "free") { st.scrollLeft = look.l; st.scrollTop = look.t; }
+    }
     // drawn again when its width changes: the pane resized, a tab holding it opened (hidden, it stays as drawn). The observer is the block's own window's
     // (one from the main window never hears an element in a pop-out), so it is made again when the block moves to another
     private figWatch(): () => void {
@@ -1184,7 +1302,7 @@ class Editor {
         const watch = () => {
             ro?.disconnect();
             const win = c.win as Window & typeof globalThis;
-            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) this.drawFig(); }); });
+            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) { if (this.figFit) this.figFit(); else this.drawFig(); } }); });
             ro.observe(c);
         };
         const offs = [c.onNodeInserted(watch), c.onWindowMigrated(watch)];
@@ -2819,11 +2937,12 @@ class Editor {
     // TW: a screen's width in the map; pick: what a click does (the card: open the editor there); returns the slots across
     // the tree is built once; lay(TW) sizes and places it for a thumbnail width (the wheel zoom calls it again)
     // lazy: the thumbnails are left empty, for fillMap to draw a few at a time (the stage's Map); otherwise all at once
-    drawMap(m: HTMLElement, TW = 76, pick: (p: Page) => void = (p) => this.openWs(p.id), lazy = false): { slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number }; thumbs: Thumb[] } {
+    drawMap(m: HTMLElement, TW = 76, pick: (p: Page) => void = (p) => this.openWs(p.id), lazy = false, pages = this.doc.pages): { slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number; row: number }; thumbs: Thumb[] } {
         m.empty();
-        if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0 }), thumbs: [] }; }
-        const pages = this.doc.pages, cur = this.root?.isConnected ? this.current() : undefined;
-        const GAP = 80, LABEL = 46;   // at REF (below): a gap as wide as half a screen
+        if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0, row: 0 }), thumbs: [] }; }
+        const plain = !!this.fig, stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock };   // in a note: the screens alone, without their state
+        const cur = this.root?.isConnected ? this.current() : undefined;
+        const named = !this.fig?.noNames, GAP = 80, LABEL = named ? 46 : 0;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
         const dims = (p: Page, TW: number) => { const { d, sc } = devs.get(p.id)!, k = TW / Math.max(sc.W, d.w); return { k, w: sc.W * k, h: sc.H * k, d, sc }; };
         // a tidy tree: each leaf a slot, a parent centred over its children
@@ -2857,28 +2976,29 @@ class Editor {
         const svg = m.doc.createElementNS(NS, "svg"); svg.setAttribute("class", "vl-maplines");
         box.appendChild(svg);
         const links: { par: Page; p: Page; path: SVGPathElement; label?: HTMLElement }[] = [];
-        for (const p of pages) {
+        for (const p of this.fig?.noLines ? [] : pages) {
             const par = pages.find((q) => q.id === p.parent);
             if (!par || !pos.has(par.id)) continue;
+            const s = stateOf(p);
             const path = m.doc.createElementNS(NS, "path");
             svg.appendChild(path);
-            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink" + (this.changed(p) || this.edited(p) || p.mock ? " is-tagged" : ""), text: p.link, attr: { "data-page": p.id } }) : undefined });
+            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink" + (s.ch || s.ed || s.mock ? " is-tagged" : ""), text: p.link, attr: { "data-page": p.id } }) : undefined });
         }
         const thumbs: Thumb[] = [];
         for (const p of pages) {
-            const { sc } = devs.get(p.id)!;
-            const t = box.createDiv({ cls: "vl-thumb" + (p.mock ? " is-mock" : "") + (this.changed(p) ? " is-changed" : "") + (this.edited(p) ? " is-edited" : "") + (p.parent ? "" : " is-main") });
+            const { sc } = devs.get(p.id)!, s = stateOf(p);
+            const t = box.createDiv({ cls: "vl-thumb" + (s.mock ? " is-mock" : "") + (s.ch ? " is-changed" : "") + (s.ed ? " is-edited" : "") + (p.parent && pages.some((q) => q.id === p.parent) ? "" : " is-main") });
             const ph = t.createDiv({ cls: "vl-tphone" });
             const scr = ph.createDiv({ cls: "vl-screen is-show", attr: { "data-page": p.id } });
             Object.assign(scr.style, { width: `${sc.W}px`, height: `${sc.H}px` });
-            t.createDiv({ cls: "vl-tname", text: p.name });
+            if (named) t.createDiv({ cls: "vl-tname", text: p.name });
             // words on its top right corner, side by side (a state never relies on colour alone): the agent's change, the
             // user's edit, a mock
-            if (this.changed(p) || this.edited(p) || p.mock) {
+            if (s.ch || s.ed || s.mock) {
                 const tg = t.createDiv({ cls: "vl-ttags" });
-                if (this.changed(p)) tg.createDiv({ cls: "vl-ttag is-changed", text: "From the agent" });
-                if (this.edited(p)) tg.createDiv({ cls: "vl-ttag is-edited", text: "Not built" });
-                if (p.mock) tg.createDiv({ cls: "vl-ttag", text: "Mock" });
+                if (s.ch) tg.createDiv({ cls: "vl-ttag is-changed", text: "From the agent" });
+                if (s.ed) tg.createDiv({ cls: "vl-ttag is-edited", text: "Not built" });
+                if (s.mock) tg.createDiv({ cls: "vl-ttag", text: "Mock" });
             }
             t.addEventListener("click", () => pick(p));
             if (p.id === cur?.id) t.addClass("is-on");
@@ -2899,8 +3019,9 @@ class Editor {
         // the map's size at a screen width; with an id, that screen's tree only (x: where it starts in the map)
         const size = (TW0: number, id?: string) => {
             const k = TW0 / REF, n = natural(REF), t = id ? trees.find((r) => r.ids.has(id)) : undefined;
-            if (!t) return { x: 0, w: n.W * k, h: n.H * k };
-            return { x: t.x0 * n.slotW * k, w: t.n * n.slotW * k, h: (t.rows * n.rowH - GAP + 4) * k };
+            const row = (n.rowH - GAP + 4) * k;   // one row of screens
+            if (!t) return { x: 0, w: n.W * k, h: n.H * k, row };
+            return { x: t.x0 * n.slotW * k, w: t.n * n.slotW * k, h: (t.rows * n.rowH - GAP + 4) * k, row };
         };
         const { slotW, rowH, W, H } = natural(REF);
         box.style.width = `${W}px`; box.style.height = `${H}px`;
@@ -2941,7 +3062,7 @@ class Editor {
             const nk = Math.min(1, NAMEMAX / k);
             for (const { par, p, path } of links) {
                 const a = at(par), b = at(p), nm = names.get(par.id);
-                const y0 = a.top + a.h + (9 + (nm?.offsetHeight || 30) + 6) * nk, midY = y0 + 8 * nk;
+                const y0 = a.top + a.h + (named ? 9 + (nm?.offsetHeight || 30) + 6 : 6) * nk, midY = y0 + 8 * nk;
                 path.setAttribute("d", `M${a.cx} ${y0} V${midY} H${b.cx} V${b.top - 2}`);
             }
         };
