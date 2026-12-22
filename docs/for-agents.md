@@ -64,7 +64,9 @@ Vellum/
   folder has no screens, Vellum offers the folders that do. The command **Vellum: Open screens from another folder** picks one.
 - To show an app's screens in a note, add a code block `vellum` with the line `src: Vellum/Remote`.
 - To show one screen in a note, read-only and as wide as the note (a figure above its text, one a tab with a tabs plugin),
-  add `screen:` with its `id`: it always shows the design as it is now, so don't export or redraw it. Without `screen:`,
+  add `screen:` with its `id`: it always shows the design as it is now, so don't export or redraw it.
+  The reader can step to the other screens with arrows, but the note always opens on this one: name the one the text is about.
+  `arrows: off` leaves the arrows out. Without `screen:`,
   `mode: show` shows the first screen; with neither, the block shows the whole app as a map.
   ````
   ```vellum

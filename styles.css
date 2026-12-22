@@ -223,11 +223,16 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 .vl-fig.is-flat .vl-phone { box-shadow: 0 0 0 1px var(--background-modifier-border); }
 .vl-fig .vl-screen { touch-action: auto; }   /* a finger on it scrolls the note */
 .vl-figno { padding: 12px 14px; border: 1px solid var(--background-modifier-border); border-radius: 8px; color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
-.vl .vl-figopen, .vl-fig .vl-figopen { position: absolute; left: 16px; top: 16px; z-index: 6; display: inline-flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.12s ease; }   /* on the left: Obsidian's own "edit this block" is on the right */
-.vl-fig .vl-figopen > span { display: flex; }
-.vl-fig:hover .vl-figopen, .vl-fig .vl-figopen:focus-visible { opacity: 1; }
-@media (hover: none) { .vl-fig .vl-figopen { opacity: 0.8; } }
-@media print { .vl-fig .vl-figopen { display: none; } }
+.vl-figbar { position: absolute; left: 12px; top: 12px; z-index: 6; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 64px); padding: 4px; border: 1px solid var(--background-modifier-border); border-radius: 10px; background: var(--background-primary); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }   /* on the left: Obsidian's own "edit this block" is on the right */
+.vl-fig:hover .vl-figbar, .vl-figbar:focus-within { opacity: 1; pointer-events: auto; }
+.vl-fig .vl-figbar button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; box-shadow: none; background: transparent; color: var(--text-normal); font-size: var(--font-ui-small); }
+.vl-fig .vl-figbar button:hover, .vl-fig .vl-figbar button:focus-visible { background: var(--background-modifier-hover); }
+.vl-fig .vl-figbar button:disabled { opacity: 0.3; }
+.vl-fig .vl-figbar button > span { display: flex; }
+.vl-figbar svg { width: 16px; height: 16px; }
+.vl-figname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-ui-small); color: var(--text-muted); }
+@media (hover: none) { .vl-figbar { opacity: 0.9; pointer-events: auto; } }
+@media print { .vl-figbar { display: none; } }
 .vl-chead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--background-modifier-border); }
 .vl-ctitle { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vl-cname { font-weight: 700; font-size: var(--font-ui-medium); }

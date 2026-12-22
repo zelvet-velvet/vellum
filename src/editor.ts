@@ -409,7 +409,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string }) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; still?: boolean }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1125,8 +1125,15 @@ class Editor {
         this.drawMap(m);
     }
     // ---- the block with mode: show: one screen as Show draws it, as wide as the note lets it (never past its real size)
-    private figId = uid(); private figW = -1;
+    // The arrows look at the others (Show's order); where they went is not kept: the note opens on its own screen each time,
+    // the one its text is about
+    private figId = uid(); private figW = -1; private figAt = "";
     figPage(): Page | undefined {
+        const at = this.figAt && this.page(this.figAt); if (at) return at;
+        return this.figOwn();
+    }
+    // the screen the block names, else the first
+    figOwn(): Page | undefined {
         const l = this.doc.pages, s = this.fig?.screen; if (!s) return l[0];
         const low = s.toLowerCase();
         return l.find((p) => p.id === s) ?? l.find((p) => p.name === s) ?? l.find((p) => p.name.toLowerCase() === low);
@@ -1146,8 +1153,26 @@ class Editor {
         view.set(this.draftKey(), { zoom: Math.min(1, (this.figW - 2 * EDGE) / this.screen(p).W), fit: false, show: true, rail: false, map: false, page: p.id });
         this.wall = c;
         this.drawPage(p);
-        const o = c.createEl("button", { cls: "vl-figopen", attr: { "aria-label": `Open ${p.name} in the editor` } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
+        // on hover, at the top (it stays put when the next screen is taller): Open editor, the arrows, back to the note's own
+        const bar = c.createDiv({ cls: "vl-figbar" }), order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
+        const o = bar.createEl("button", { attr: { "aria-label": `Open ${p.name} in the editor` } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
         o.addEventListener("click", () => { void openVellum(this.store!.dir, p.id); });
+        if (order.length > 1 && !this.fig?.still) {
+            const go = (q: Page, which: string) => { this.figAt = q.id === own?.id ? "" : q.id; this.drawFig(); (c.querySelector<HTMLElement>(`.vl-figbar button.${which}:enabled`) ?? c.querySelector<HTMLElement>(".vl-figbar button.is-step:enabled"))?.focus({ preventScroll: true }); };
+            const step = (d: number, icon: string, which: string) => {
+                const q = order[i + d], b = bar.createEl("button", { cls: `is-step ${which}`, attr: { "aria-label": q ? `${d < 0 ? "Previous" : "Next"}: ${q.name}` : d < 0 ? "The first screen" : "The last screen" } });
+                setIcon(b, icon); b.disabled = !q; if (q) b.addEventListener("click", () => go(q, which));
+            };
+            step(-1, "chevron-left", "is-prev");
+            bar.createSpan({ cls: "vl-figname", text: `${p.name} · ${i + 1} of ${order.length}` });
+            step(1, "chevron-right", "is-next");
+            if (own && own.id !== p.id) { const b = bar.createEl("button", { cls: "is-own", attr: { "aria-label": `Back to ${own.name}` } }); setIcon(b, "rotate-ccw"); b.addEventListener("click", () => go(own, "is-next")); }
+            // the arrow keys, once one of its buttons has the focus
+            bar.addEventListener("keydown", (e) => {
+                const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, q = d ? order[i + d] : undefined; if (!d) return;
+                e.preventDefault(); e.stopPropagation(); if (q) go(q, d < 0 ? "is-prev" : "is-next");
+            });
+        }
     }
     // drawn again when its width changes: the pane resized, a tab holding it opened. The observer is the block's own window's
     // (one from the main window never hears an element in a pop-out), so it is made again when the block moves to another
