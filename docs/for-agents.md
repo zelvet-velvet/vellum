@@ -54,7 +54,7 @@ Vellum/
    └─ Main window.json
 ```
 
-- The designs folder is `Vellum/` at the vault's root unless the user has set another (**Settings → Vellum → Designs folder**) (in a code repo it may be
+- The designs folder is `Vellum/` at the vault's root unless the user has set another (**Settings → Vellum → Designs Folder**) (in a code repo it may be
   `Docs/Design/` or the like): look for `VELLUM.md`, or for folders with a `_doc.json`.
 - **Each design is a subfolder beside `VELLUM.md`**, even when there is only one. Never put screens right in the designs
   folder. Name each folder as the user calls the thing: the editor's top bar shows that name and switches between
@@ -62,7 +62,7 @@ Vellum/
 - Starting from nothing: make the designs folder, put this guide in it as `VELLUM.md` (the user can also run **Vellum: Add
   the agent guide**), then the design's folder with its `_doc.json` (section 2) and its screens.
 - **Tell the user where it is.** Vellum's ribbon button opens the design used last (or what **Settings → Vellum → Ribbon
-  button opens** says). The command **Vellum: Open a design** lists them all.
+  Button Opens** says). The command **Vellum: Open a design** lists them all.
 - To show a design in a note, add a code block `vellum` with the line `design: Remote`: its folder's name, found in the
   designs folder. For a design kept anywhere else, its path: `src: Docs/Design/Remote`.
 - To show one screen in a note, read-only and as wide as the note (a figure above its text, one a tab with a tabs plugin),
@@ -144,11 +144,11 @@ before the first screen:
 
 - `colors` and `themes` can go together: `colors` holds what every theme shares, a theme's colours go over it. Names
   left out come from Settings → Vellum.
-- The user changes these in Settings → Vellum → Screen colours (with the design chosen) or in the editor's Colours window
+- The user changes these in Settings → Vellum → Screen Colours (with the design chosen) or in the editor's Colours window
   (the palette button in its top bar), and switches between themes there; switching does not change the file. Read
   `_doc.json` again before you build: the colours may have changed.
 - When you build, each theme is one of the app's colour sets (light, dark…), and each name is a colour token in it.
-- Settings → Vellum → **Editor theme** colours only the editor around the screens (its panels, the stage). It is never
+- Settings → Vellum → **Editor Theme** colours only the editor around the screens (its panels, the stage). It is never
   the app's look: don't read it, and don't build from it.
 
 ## 3. When the user wants options: mocks, not an artifact
