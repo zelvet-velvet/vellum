@@ -235,6 +235,7 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 .vl-figmap { position: relative; box-sizing: border-box; overflow: hidden; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-secondary); cursor: grab; user-select: none; touch-action: pan-x pan-y; }   /* moved by a drag, never by the wheel or one finger: those scroll the note */
 .vl-figroom { width: max-content; }
 .vl-figmap .vl-thumb .vl-tphone { --vl-st: 0 0 0 calc(1.5px * var(--vl-nk, 1)) var(--background-modifier-border-hover, var(--background-modifier-border)); --vl-so: calc(1.5px * var(--vl-nk, 1)); }   /* each screen's edge, on any theme */
+.vl-figmap .vl-thumb.is-on .vl-tphone { box-shadow: var(--vl-st); }   /* the chosen one: no ring in a note (a picture to show, not a selection to edit); its name keeps the colour */
 .vl-figmap.is-dragging, .vl-figmap.is-dragging .vl-thumb { cursor: grabbing; }
 .vl-figname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-ui-small); color: var(--text-muted); }
 @media (hover: none) { .vl-figbar { opacity: 0.9; pointer-events: auto; } }

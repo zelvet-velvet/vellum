@@ -11,14 +11,14 @@ export const srcOf = (source: string): string | null => {
 // the block shows one screen, as Show does: `mode: show`, and which one with `screen: <id or name>` (alone, it means the same;
 // none: the first). `mode: map`: the Map to look around in, of the whole app, or of the branch `screen:` is in, that one chosen; `names: off`: without the
 // screens' names; `lines: off`: without the tree's lines and the words on them; `zoom:` how it opens: full (none: the same), fit, width, or a percentage of that screen's real size
-// (one screen: width (none: the same), fit, or a percentage, never wider than the note); `height:` the Map's frame, in px.
+// (one screen: width (none: the same), fit, or a percentage, never wider than the note); `height:` the Map's frame, in px; `lock: on`: the Map's zoom locked.
 // `toolbar: off`: the picture alone, no buttons over it. null: the whole app, as a small map with its title
-export const figOf = (source: string): { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; noLines?: boolean; zoom?: "fit" | "width" | "full" | number; height?: number } | null => {
+export const figOf = (source: string): { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; noLines?: boolean; zoom?: "fit" | "width" | "full" | number; height?: number; lock?: boolean } | null => {
     const line = (k: string) => new RegExp(`^[ \\t]*${k}:[ \\t]*(.+?)[ \\t]*$`, "m").exec(source)?.[1].replace(/^["']|["']$/g, "");
     const off = (k: string) => /^(off|no|false|hide)$/i.test(line(k) ?? ""), screen = line("screen"), mode = line("mode")?.toLowerCase(), z = line("zoom")?.toLowerCase() ?? "", pct = /^(\d+(?:\.\d+)?)\s*%?$/.exec(z);
     const zoom = pct && Number(pct[1]) > 0 ? Number(pct[1]) : z === "fit" || z === "width" || z === "full" ? z : undefined, h = /^(\d+)\s*(?:px)?$/i.exec(line("height") ?? "");
     const height = h && Number(h[1]) > 0 ? Math.min(4000, Math.max(120, Number(h[1]))) : undefined;
-    return screen || mode === "show" || mode === "map" ? { screen, map: mode === "map", bare: off("toolbar"), noNames: off("names"), noLines: off("lines"), zoom, height } : null;
+    return screen || mode === "show" || mode === "map" ? { screen, map: mode === "map", bare: off("toolbar"), noNames: off("names"), noLines: off("lines"), zoom, height, lock: /^(on|yes|true)$/i.test(line("lock") ?? "") } : null;
 };
 const DOC = "_doc.json";
 // _before/: an agent's copy of a screen as it was before it changed it (the version the user last approved), waiting for
