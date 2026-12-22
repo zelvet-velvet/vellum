@@ -89,7 +89,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 ## <img src="assets/icons/h/play.svg" width="14" height="19" alt=""> Quick start
 
-1. Click **Vellum** in the ribbon. The editor opens on a new, empty design (**New design**, in the list at its top left, starts another).
+1. Click **Vellum** in the ribbon. The editor opens on a new, empty design (**New Design**, in the list at its top left, starts another and asks what it is for: a phone, a tablet or a window).
 2. **New Screen**, add a block, place items in it.
 3. **Ctrl+S** to save.
 

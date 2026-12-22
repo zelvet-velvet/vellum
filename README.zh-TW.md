@@ -89,7 +89,7 @@
 
 ## <img src="assets/icons/h/play.svg" width="14" height="19" alt=""> 快速開始
 
-1. 點選側邊欄的 **Vellum** 圖示，編輯器開啟空白的新設計（左上角清單中的 **New design** 可再新增）
+1. 點選側邊欄的 **Vellum** 圖示，編輯器開啟空白的新設計（左上角清單中的 **New Design** 可再新增，並選擇手機、平板或視窗）
 2. 點選 **New Screen** 新增畫面，新增區塊並放入元件
 3. 按 **Ctrl+S** 存檔
 

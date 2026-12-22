@@ -1,4 +1,6 @@
 import { App, normalizePath, TFile, TFolder } from "obsidian";
+import { deviceOf } from "./devices";
+import { getLocal, setLocal } from "./local";
 import { coloursOfDoc, Doc, frameOfDoc, insetsOf, Page, parseDoc, uid } from "./model";
 
 // A doc kept as a folder: one JSON file per screen (blocks one per line) and _doc.json (device, screen order). Small
@@ -26,6 +28,9 @@ export const figOf = (source: string): { screen?: string; bare?: boolean; map?: 
     return screen || mode === "show" || mode === "map" ? { screen, map: mode === "map", bare: off("toolbar"), noNames: off("names"), noLines: off("lines"), zoom, height, lock: /^(on|yes|true)$/i.test(line("lock") ?? "") } : null;
 };
 const DOC = "_doc.json";
+// the device a new design was made for, kept on this device until its first save writes it into _doc.json
+const startKey = (dir: string) => `start:${dir}`;
+export const startOn = (dir: string, device: string) => setLocal(startKey(dir), device);
 // _before/: an agent's copy of a screen as it was before it changed it (the version the user last approved), waiting for
 // the user to keep the change (the copy goes) or undo it (the copy is put back). Never a screen of its own
 export const BEFORE = "_before";
@@ -58,7 +63,7 @@ export class FolderStore {
         const folder = this.app.vault.getAbstractFileByPath(this.dir);
         this.files.clear();
         const id = this.dir.split("/").pop() || uid();
-        if (!(folder instanceof TFolder)) return { doc: { id, device: "iphone-16-pro", pages: [] } };
+        if (!(folder instanceof TFolder)) return { doc: { id, device: deviceOf(getLocal(startKey(this.dir)) ?? "iphone-16-pro").id, pages: [] } };
         let meta: { id?: string; device?: string; order?: string[]; safe?: unknown; safeLand?: unknown; radius?: unknown; bar?: unknown; colors?: unknown; themes?: unknown; theme?: unknown; build?: unknown } = {};
         const pages: Page[] = [], bad: string[] = [];
         for (const f of folder.children) {
@@ -211,7 +216,7 @@ export class FolderStore {
         const meta = JSON.stringify({ id: doc.id, device: doc.device, safe: doc.safe, safeLand: doc.safeLand, radius: doc.radius, bar: doc.bar, colors: doc.colors, themes: doc.themes, theme: doc.theme, build: doc.build || undefined, order: doc.pages.map((p) => p.id) }, null, 2) + "\n";
         const m = v.getAbstractFileByPath(`${this.dir}/${DOC}`);
         if (m instanceof TFile) { if ((await v.read(m)) !== meta) await v.modify(m, meta); }
-        else { await v.create(`${this.dir}/${DOC}`, meta); await storeHooks.newApp?.(this.dir).catch(() => { /* no guide: the app is saved all the same */ }); }
+        else { await v.create(`${this.dir}/${DOC}`, meta); setLocal(startKey(this.dir), null); await storeHooks.newApp?.(this.dir).catch(() => { /* no guide: the app is saved all the same */ }); }
         this.ownUntil = Date.now() + 1500;
     }
 }
