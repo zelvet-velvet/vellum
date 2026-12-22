@@ -1188,11 +1188,11 @@ class Editor {
     // ---- the block with mode: map: the editor's Map to look around in, of the whole app, or of the branch `screen:` is in,
     // that screen chosen. A drag moves it, Ctrl (Cmd) + wheel zooms at the pointer (the wheel alone scrolls the note), a click
     // on a screen chooses it and shows it (figAt: not kept, the note opens on its own). A finger scrolls the note, two move and zoom the Map. Full, Fit and Width as in the editor; it
-    // opens as `zoom:` says (set: at that percentage), else in Full, and where it was moved is not kept
-    private figLook: { how: "fit" | "width" | "full" | "set" | "free"; tw: number; l: number; t: number; lock: boolean } | null = null;
+    // opens as `zoom:` says (set: at that percentage), else in Fit with `screen:`, in Full without, and where it was moved is not kept
+    private figLook: { how: "fit" | "width" | "full" | "set" | "free"; tw: number; l: number; t: number; lock: boolean; hold?: { w: number; h: number } } | null = null;
     private figFit: (() => void) | null = null;   // fitted again to the note's width, without drawing its screens again
     drawFigMap(own?: Page) {
-        const c = this.card, z0 = this.fig?.zoom, first = typeof z0 === "number" ? "set" as const : z0 ?? "full", look = (this.figLook ??= { how: first, tw: 0, l: 0, t: 0, lock: !!this.fig?.lock }), all = this.doc.pages;
+        const c = this.card, z0 = this.fig?.zoom, first = typeof z0 === "number" ? "set" as const : z0 ?? (own ? "fit" as const : "full" as const), look = (this.figLook ??= { how: first, tw: 0, l: 0, t: 0, lock: !!this.fig?.lock }), all = this.doc.pages;
         let pages = all;
         if (own) {   // its branch: from the main screen it is under, all the way down
             let top = own; const up = new Set([own]);
@@ -1209,8 +1209,8 @@ class Editor {
         const pctNow = () => { pct?.setText(`${Math.round(look.tw / real * 100)}%`); }, put = (tw: number) => { look.tw = Math.min(MAPMAX * real, Math.max(2, tw)); lay(look.tw); pctNow(); };
         const btns: Partial<Record<typeof look.how, HTMLElement>> = {}, mark = () => { for (const k of ["fit", "width", "full"] as const) btns[k]?.toggleClass("is-on", look.how === k); };
         // the chosen screen as it shows: its own box, and its row (the link label over it, its name under it)
-        const row = () => {
-            const b = now.ph.getBoundingClientRect(), nm = now.t.querySelector(".vl-tname")?.getBoundingClientRect(), lk = room.querySelector(`.vl-maplink[data-page="${cur.id}"]`)?.getBoundingClientRect();
+        const row = (th = now) => {
+            const b = th.ph.getBoundingClientRect(), nm = th.t.querySelector(".vl-tname")?.getBoundingClientRect(), lk = room.querySelector(`.vl-maplink[data-page="${th.id}"]`)?.getBoundingClientRect();
             const top = lk?.height ? Math.min(b.top, lk.top) : b.top, bottom = nm?.height ? Math.max(b.bottom, nm.bottom) : b.bottom;
             return { x: b.left + b.width / 2, w: b.width, top, h: bottom - top };
         };
@@ -1219,12 +1219,19 @@ class Editor {
         const centre = () => { const f = frame(), q = row(); st.scrollLeft += q.x - f.x; st.scrollTop += q.h > st.clientHeight ? q.top - f.top - EDGE : q.top + q.h / 2 - f.y; };   // taller than the frame: from its top
         const fit = () => {
             this.figW = c.clientWidth;
-            // the frame: `height:`, else as tall as Full needs at the note's width, up to 70 % of the window
-            const z = size(100), fw = this.figW - 2 - 2 * EDGE, k = Math.min(fw / z.w, real / 100);
-            st.style.height = `${this.fig?.height ?? Math.round(Math.min(Math.max(320, c.win.innerHeight * 0.7), Math.max(240, z.h * k + 2 + 2 * EDGE)))}px`;
+            // the frame: `height:`, else as tall as the view the block opens in needs at the note's width (Full: all of it; else
+            // the block's own screen, its name with it), up to 70 % of the window. The same whatever is chosen or zoomed after:
+            // the text under it stays where it is
+            const z = size(100), fw = this.figW - 2 - 2 * EDGE, need = () => {
+                if (first === "full") return z.h * Math.min(fw / z.w, real / 100);
+                const w = this.screen(home).W; lay(first === "set" ? w * Number(z0) / 100 : first === "width" ? fw : Math.min(fw, w));
+                return row(thumbs.find((t) => t.id === home.id)).h;
+            };
+            const l0 = st.scrollLeft, t0 = st.scrollTop;
+            st.style.height = `${this.fig?.height ?? (look.hold?.w === this.figW ? look.hold.h : undefined) ?? Math.round(Math.min(Math.max(320, c.win.innerHeight * 0.7), Math.max(240, need() + 2 + 2 * EDGE)))}px`;
             const fh = st.clientHeight - 2 * EDGE;
             room.style.padding = `${Math.round(st.clientHeight / 2)}px ${Math.round(st.clientWidth / 2)}px`;   // so any screen can come to the middle
-            if (look.how === "free") put(look.tw);
+            if (look.how === "free") { put(look.tw); st.scrollLeft = l0; st.scrollTop = t0; }
             else if (look.how === "full") {
                 put(Math.min(fw / z.w, fh / z.h, real / 100) * 100);
                 const f = frame(), b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + b.width / 2 - f.x; st.scrollTop += b.top + b.height / 2 - f.y;
@@ -1272,6 +1279,21 @@ class Editor {
                 for (const x of sized) x.disabled = look.lock;
             };
             back.before(lock); held();
+            // names and lines, on or off: not kept, the note opens as `names:` and `lines:` say
+            const eye = b("", "Names and lines", () => {
+                const menu = new Menu(), f = this.fig!, r = eye.getBoundingClientRect();
+                const it = (title: string, k: "noNames" | "noLines") => menu.addItem((m) => m.setTitle(title).setChecked(!f[k]).onClick(() => {
+                    // the Map drawn again without them; moved, zoomed by hand or locked: the chosen screen stays where it is
+                    const at = (e: HTMLElement | null) => { const q = e?.querySelector(".vl-figmap")?.getBoundingClientRect(), h = e?.querySelector(`.vl-screen[data-page="${cur.id}"]`)?.getBoundingClientRect(); return q && h ? { x: h.left - q.left, y: h.top - q.top } : { x: 0, y: 0 }; };
+                    const was = at(c); f[k] = !f[k]; look.hold = { w: this.figW, h: st.offsetHeight }; if (look.lock) look.how = "free"; this.drawFig();
+                    const m2 = c.querySelector<HTMLElement>(".vl-figmap"), now2 = at(c);
+                    if (m2 && look.how === "free") { m2.scrollLeft += now2.x - was.x; m2.scrollTop += now2.y - was.y; look.l = m2.scrollLeft; look.t = m2.scrollTop; }
+                    c.querySelector<HTMLElement>(".vl-figbar .is-eye")?.focus({ preventScroll: true });
+                }));
+                it("Names", "noNames"); it("Lines", "noLines");
+                menu.showAtPosition({ x: r.left, y: r.bottom + 4 }, eye.doc);
+            });
+            eye.addClass("is-eye"); setIcon(eye, "eye"); back.before(eye);
         }
         let wf = 1, wx = 0, wy = 0, raf = 0;   // a frame's wheel steps as one zoom
         st.addEventListener("wheel", (e) => {

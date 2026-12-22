@@ -199,7 +199,7 @@ Vellum/
 ]}
 ```
 
-於筆記中以 `vellum` 程式碼區塊加上 `src: Vellum/Remote` 顯示畫面；再加一行 `screen: home`（`id` 或名稱）則只顯示該畫面，唯讀並符合筆記寬度，滑鼠移入時上方顯示工具列，可開啟編輯器或切換其他畫面（`toolbar: off` 可關閉）；`zoom: 60%` 可縮小，`zoom: fit` 可一次顯示整個畫面。加上 `mode: map` 則顯示 Map，可為整個 app，或搭配 `screen:` 只顯示該畫面所在的分支：可拖曳移動，<kbd>Ctrl</kbd> + 滾輪縮放，工具列有 **Fit**（該畫面）、**Width**（該畫面符合框寬）與 **Full**（整個分支）。點選畫面即可切換到該畫面。`zoom:` 設定開啟時的縮放（`fit`、`width`、`full` 或 `60%`），`height: 400` 設定框高；`lock: on`（或工具列的鎖頭）可鎖定縮放，仍可拖曳移動與點選畫面；`names: off` 可隱藏畫面名稱，`lines: off` 可隱藏連接線。所有欄位列於下方；agent 另有[專用說明](docs/for-agents.md)。
+於筆記中以 `vellum` 程式碼區塊加上 `src: Vellum/Remote` 顯示畫面；再加一行 `screen: home`（`id` 或名稱）則只顯示該畫面，唯讀並符合筆記寬度，滑鼠移入時上方顯示工具列，可開啟編輯器或切換其他畫面（`toolbar: off` 可關閉）；`zoom: 60%` 可縮小，`zoom: fit` 可一次顯示整個畫面。加上 `mode: map` 則顯示 Map，可為整個 app，或搭配 `screen:` 只顯示該畫面所在的分支：可拖曳移動，<kbd>Ctrl</kbd> + 滾輪縮放，工具列有 **Fit**（該畫面）、**Width**（該畫面符合框寬）與 **Full**（整個分支）。點選畫面即可切換到該畫面。有 `screen:` 時以 Fit 開啟，否則為 Full，框高隨之調整；可用 `zoom:`（`fit`、`width`、`full` 或 `60%`）與 `height: 400` 變更；`lock: on`（或工具列的鎖頭）可鎖定縮放，仍可拖曳移動與點選畫面；`names: off` 可隱藏畫面名稱，`lines: off` 可隱藏連接線（工具列的眼睛可切換）。所有欄位列於下方；agent 另有[專用說明](docs/for-agents.md)。
 
 <details>
 <summary><b>欄位說明</b></summary>
