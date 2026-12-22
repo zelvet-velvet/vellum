@@ -402,6 +402,22 @@ const merge3 = (base: Doc, mine: Doc, theirs: Doc): { doc: Doc; clash: string[];
     doc.pages = list.map((id) => out.get(id)!);
     return { doc, clash, clashKeys };
 };
+// a block in a note, before it is drawn: its files take a moment to read, and Obsidian makes a block again each time it
+// scrolls back into view. Empty until then, the note got shorter and jumped. So its room is kept from the start, as tall as
+// it was last time (on this device, the last 200 blocks), and a screen or a Map is drawn at once from the app as last read
+// (figDocs; read again right after, and drawn again only if it changed)
+const figDocs = new Map<string, Doc>(), roomOf = new WeakMap<HTMLElement, () => void>(), ROOM = "vellum:room";
+let rooms: Map<string, number> | null = null, roomT = 0, figLast = 0;
+const roomFor = (el: HTMLElement, key: string, first: number) => {
+    if (!rooms) try { rooms = new Map(JSON.parse(getLocal(ROOM) ?? "[]") as [string, number][]); } catch { rooms = new Map(); }
+    const all = rooms, h = all.get(key) ?? first; if (h) el.style.minHeight = `${h}px`;
+    const note = () => {
+        const n = Math.round(el.offsetHeight); if (!n || all.get(key) === n) return;
+        all.delete(key); all.set(key, n); for (const k of all.keys()) { if (all.size <= 200) break; all.delete(k); }
+        window.clearTimeout(roomT); roomT = window.setTimeout(() => setLocal(ROOM, JSON.stringify([...all])), 1000);
+    };
+    roomOf.set(el, () => { el.style.minHeight = ""; if (el.offsetHeight) note(); else window.setTimeout(note, 500); });   // once it is drawn: its own height again, remembered
+};
 class Editor {
     doc: Doc; saved: string; past: string[] = []; future: string[] = []; sel: Sel = null; pending: string | null = null;
     wall!: HTMLElement; panel: HTMLElement | null = null; theme!: Theme; kinds: Kind[];
@@ -705,7 +721,8 @@ class Editor {
     async outside() {
         if (!this.store) return;
         const was = this.beforeKey(), { doc } = await this.store.load(), text = serialiseDoc(doc);
-        if (text === this.saved) { if (this.beforeKey() !== was) { this.dropMap(); this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
+        if (this.fig) figDocs.set(this.store.dir, doc);
+        if (text === this.saved) { if (!this.fig && this.beforeKey() !== was) { this.dropMap(); this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
         const mine = this.dirty || this.colDirty ? this.doc : null, base = mine ? parseDoc(this.saved).doc : null;
         this.doc = doc; this.saved = text; this.colSaved = colsOf(doc); this.colRenames = [];
         if (mine && base) this.takeOutside(base, mine, doc);
@@ -1139,17 +1156,24 @@ class Editor {
         return l.find((p) => p.id === s) ?? l.find((p) => p.name === s) ?? l.find((p) => p.name.toLowerCase() === low);
     }
     drawFig() {
+        // drawn again with its height kept: emptied for a moment, the note got shorter and its scroll jumped
+        const c = this.card, h = c.offsetHeight; if (h) c.style.minHeight = `${h}px`;
+        try { this.drawFigNow(); } finally { c.style.minHeight = ""; }
+        if (this.figW > 0) roomOf.get(this.el!)?.();
+    }
+    private drawFigNow() {
         this.lookCheck();
         const c = this.card, p = this.figPage(); const lit = c.querySelector(".vl-figbar"); this.figLit = !!lit && Number(lit.win.getComputedStyle(lit).opacity) > 0.5;
         c.addClass("vl-fig"); c.empty(); this.figFit = null;
         this.figW = c.clientWidth;
-        if (this.fig?.map && p) { if (this.figW > 0) this.drawFigMap(this.fig.screen ? this.figOwn() : undefined); return; }
+        if (this.fig?.map && p) { if (this.figW > 0) { this.figWide(); this.drawFigMap(this.fig.screen ? this.figOwn() : undefined); } return; }
         if (!p) {
             const dir = this.store?.dir ?? "", s = this.fig?.screen;
             c.createDiv({ cls: "vl-figno", text: !this.doc.pages.length ? `No screens in ${dir}` : `No screen "${s}" in ${dir}. It has: ${this.doc.pages.map((q) => q.id).join(", ")}` });
             return;
         }
-        if (this.figW <= 0) return;   // not on show yet (a tab not opened): drawn once it has a width
+        if (this.figW <= 0) { this.figGuess(); return; }   // not on show yet (a tab not opened): drawn once it has a width
+        this.figWide();
         const { kind } = deviceOf(p.device ?? this.doc.device), held = kind === "phone" || kind === "tablet", EDGE = held ? 8 : 1;   // the phone's body round the screen; a window or a web page: a thin line
         c.toggleClass("is-flat", !held);
         // its zoom: as wide as the note, never past real size; `zoom: fit`: all of it in 70 % of the window's height too;
@@ -1179,6 +1203,19 @@ class Editor {
                 e.preventDefault(); e.stopPropagation(); if (q) go(q, d < 0 ? "is-prev" : "is-next");
             });
         }
+    }
+    // a screen not on show yet and never drawn on this device: the room it will need, by the width of the last one drawn, so
+    // opening its tab doesn't make the note shorter for a moment. The ones waiting take a new width as it comes
+    private figRoom = false;
+    private figGuess() {
+        const p = this.figPage(), el = this.el; if (!p || !el || !figLast || this.fig?.map || (el.style.minHeight && !this.figRoom)) return;
+        const { W, H } = this.screen(p), k = deviceOf(p.device ?? this.doc.device).kind, edge = k === "phone" || k === "tablet" ? 8 : 1, z = this.fig?.zoom, w = (figLast - 2 * edge) / W;
+        const zoom = typeof z === "number" ? Math.min(z / 100, w) : Math.min(1, w, z === "fit" ? Math.max(320, this.card.win.innerHeight * 0.7) / H : 1);
+        this.figRoom = true; el.style.minHeight = `${Math.round(H * zoom + 2 * edge + (this.fig?.bare ? 0 : 36))}px`;
+    }
+    private figWide() {
+        if (figLast === this.figW) return; figLast = this.figW;
+        for (const e of live) if (e.fig && e.figW <= 0) e.figGuess();
     }
     private figBar(of: () => Page | undefined) {
         // drawn again under the pointer: on show from the start (a new one faded in: a blink), until the hover holds it
@@ -1344,7 +1381,8 @@ class Editor {
         const watch = () => {
             ro?.disconnect();
             const win = c.win as Window & typeof globalThis;
-            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) { if (this.figFit) this.figFit(); else this.drawFig(); } }); });
+            // the first time it has a width: drawn at once, before the note is painted (a frame later, it showed empty)
+            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); if (this.figW <= 0 && c.clientWidth > 0) { this.drawFig(); return; } raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) { if (this.figFit) { this.figFit(); roomOf.get(this.el!)?.(); } else this.drawFig(); } }); });
             ro.observe(c);
         };
         const offs = [c.onNodeInserted(watch), c.onWindowMigrated(watch)];
@@ -6074,8 +6112,11 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     plugin.registerMarkdownCodeBlockProcessor("vellum", async (source, el, ctx) => {
         const h = typeof host === "function" ? host() : host, dir = srcOf(source);
         if (!dir) { new Editor(plugin, h, source, el, ctx); return; }
-        const store = new FolderStore(plugin.app, dir);
-        new Editor(plugin, h, source, el, ctx, store, await store.load(), figOf(source) ?? undefined);
+        const store = new FolderStore(plugin.app, dir), fig = figOf(source) ?? undefined, known = fig && figDocs.get(dir);
+        roomFor(el, source.trim(), fig?.map ? (fig.height ?? Math.round(Math.max(320, window.innerHeight * 0.7))) + (fig.bare ? 0 : 36) : 0);
+        if (known) { void new Editor(plugin, h, source, el, ctx, store, { doc: known }, fig).outside(); return; }
+        const read = await store.load(); if (fig) figDocs.set(dir, read.doc);
+        new Editor(plugin, h, source, el, ctx, store, read, fig); if (!fig) roomOf.get(el)?.();
     });
     // a doc kept in a folder: changes made outside (the agent, a sync) are read again, a moment after the last one
     const due = new Map<Editor, number>();
