@@ -406,7 +406,7 @@ const merge3 = (base: Doc, mine: Doc, theirs: Doc): { doc: Doc; clash: string[];
 // scrolls back into view. Empty until then, the note got shorter and jumped. So its room is kept from the start, as tall as
 // it was last time (on this device, the last 200 blocks), and a screen or a Map is drawn at once from the app as last read
 // (figDocs; read again right after, and drawn again only if it changed)
-const figDocs = new Map<string, Doc>(), ROOM = "vellum:room";
+const figDocs = new Map<string, Doc>(), roomOf = new WeakMap<HTMLElement, () => void>(), ROOM = "vellum:room";
 let rooms: Map<string, number> | null = null, roomT = 0;
 const roomFor = (el: HTMLElement, key: string, first: number) => {
     if (!rooms) try { rooms = new Map(JSON.parse(getLocal(ROOM) ?? "[]") as [string, number][]); } catch { rooms = new Map(); }
@@ -416,7 +416,7 @@ const roomFor = (el: HTMLElement, key: string, first: number) => {
         all.delete(key); all.set(key, n); for (const k of all.keys()) { if (all.size <= 200) break; all.delete(k); }
         window.clearTimeout(roomT); roomT = window.setTimeout(() => setLocal(ROOM, JSON.stringify([...all])), 1000);
     };
-    return () => { el.style.minHeight = ""; if (el.offsetHeight) note(); else window.setTimeout(note, 500); };
+    roomOf.set(el, () => { el.style.minHeight = ""; if (el.offsetHeight) note(); else window.setTimeout(note, 500); });   // once it is drawn: its own height again, remembered
 };
 class Editor {
     doc: Doc; saved: string; past: string[] = []; future: string[] = []; sel: Sel = null; pending: string | null = null;
@@ -425,7 +425,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; noLines?: boolean; zoom?: "fit" | "width" | "full" | number; height?: number }, readonly drawn?: () => void) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; noLines?: boolean; zoom?: "fit" | "width" | "full" | number; height?: number }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1159,7 +1159,7 @@ class Editor {
         // drawn again with its height kept: emptied for a moment, the note got shorter and its scroll jumped
         const c = this.card, h = c.offsetHeight; if (h) c.style.minHeight = `${h}px`;
         try { this.drawFigNow(); } finally { c.style.minHeight = ""; }
-        if (this.figW > 0) this.drawn?.();
+        if (this.figW > 0) roomOf.get(this.el!)?.();
     }
     private drawFigNow() {
         this.lookCheck();
@@ -1326,7 +1326,7 @@ class Editor {
             ro?.disconnect();
             const win = c.win as Window & typeof globalThis;
             // the first time it has a width: drawn at once, before the note is painted (a frame later, it showed empty)
-            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); if (this.figW <= 0 && c.clientWidth > 0) { this.drawFig(); return; } raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) { if (this.figFit) { this.figFit(); this.drawn?.(); } else this.drawFig(); } }); });
+            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); if (this.figW <= 0 && c.clientWidth > 0) { this.drawFig(); return; } raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) { if (this.figFit) { this.figFit(); roomOf.get(this.el!)?.(); } else this.drawFig(); } }); });
             ro.observe(c);
         };
         const offs = [c.onNodeInserted(watch), c.onWindowMigrated(watch)];
@@ -5993,10 +5993,10 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
         const h = typeof host === "function" ? host() : host, dir = srcOf(source);
         if (!dir) { new Editor(plugin, h, source, el, ctx); return; }
         const store = new FolderStore(plugin.app, dir), fig = figOf(source) ?? undefined, known = fig && figDocs.get(dir);
-        const drawn = roomFor(el, source.trim(), fig?.map ? (fig.height ?? Math.round(Math.max(320, window.innerHeight * 0.7))) + (fig.bare ? 0 : 36) : 0);
-        if (known) { void new Editor(plugin, h, source, el, ctx, store, { doc: known }, fig, drawn).outside(); return; }
+        roomFor(el, source.trim(), fig?.map ? (fig.height ?? Math.round(Math.max(320, window.innerHeight * 0.7))) + (fig.bare ? 0 : 36) : 0);
+        if (known) { void new Editor(plugin, h, source, el, ctx, store, { doc: known }, fig).outside(); return; }
         const read = await store.load(); if (fig) figDocs.set(dir, read.doc);
-        const ed = new Editor(plugin, h, source, el, ctx, store, read, fig, drawn); if (!fig) ed.drawn?.();
+        new Editor(plugin, h, source, el, ctx, store, read, fig); if (!fig) roomOf.get(el)?.();
     });
     // a doc kept in a folder: changes made outside (the agent, a sync) are read again, a moment after the last one
     const due = new Map<Editor, number>();
