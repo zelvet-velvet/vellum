@@ -1145,6 +1145,10 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-zpill .vl-seg > button:not(.is-on) { color: var(--text-normal); opacity: 0.75; }
 .vl .vl-zpill .vl-seg > button:not(.is-on):hover { opacity: 1; }
 .vl .vl-zoom { font-weight: 600; }
+.vl .vl-zpill button.vl-zoom { min-width: 60px; height: 28px; padding: 0 4px; border: 0; box-shadow: none; background: transparent; border-radius: 8px; color: var(--text-normal); }
+.vl .vl-zpill button.vl-zoom:hover { background: var(--background-modifier-hover); }
+.vl .vl-zpill .vl-seg.is-fits > button { padding: 0 9px; }
+.vl .vl-zpill .vl-seg > button.is-off, .vl .vl-zpill .vl-seg > button.is-off:hover { opacity: 0.3; cursor: default; }   /* Full, in Edit and Show */
 
 /* Show: the screen as a preview. A quiet stage; the way here and the name above; the previous / next screen beside;
    what it opens and where it is in the list below */
@@ -1168,6 +1172,11 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-showkn { font-weight: 600; }
 .vl-showki { display: inline-flex; color: var(--text-faint); } .vl-showki svg { width: 14px; height: 14px; }
 .vl-showcount { font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; color: var(--text-faint); }
+/* Fit width: a narrow edge (WIDE in editor.ts), the scrollbar's room kept, Show's arrows in the middle of the window however tall the screen */
+.vl-stage.is-fitw { scrollbar-gutter: stable; }
+.vl-stage.is-fitw > .vl-page { padding-left: 4px; padding-right: 4px; }
+.is-fitw .vl-showrow { align-items: flex-start; gap: 8px; }
+.vl .is-fitw .vl-shownav { position: sticky; top: 45%; flex: none; width: 32px; height: 32px; }
 .vl-ws.is-phone .vl-showrow { gap: 8px; }
 .vl-ws.is-phone .vl-shownav { width: 32px; height: 32px; }
 .vl-railhead > .vl-sech { flex: 1; }   /* the title takes the room: the two toggles sit together at the right */
