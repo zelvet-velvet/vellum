@@ -3,7 +3,7 @@ import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type D
 import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
 import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
-import { FolderStore, srcOf } from "./store";
+import { figOf, FolderStore, srcOf } from "./store";
 import { describeEdit, summarise } from "./diff";
 import { canUngroup, ungroupBlock } from "./flatten";
 import { Box, Edges, gapStops, GapStop, nearStop, sameGaps, sameSize } from "./snapgap";
@@ -408,7 +408,8 @@ class Editor {
     tab: "style" | "place" | "note" = "style";
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }) {
+    // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -416,6 +417,14 @@ class Editor {
         this.saved = serialiseDoc(doc); this.colSaved = colsOf(doc);
         this.card = el ? el.createDiv({ cls: "vl vl-card" }) : createDiv({ cls: "vl vl-card" });
         if (error && !store) { this.card.createDiv({ cls: "vl-err", text: error + " Fix it in the source view." }); return; }
+        if (fig && ctx && el) {
+            this.paint(this.card); live.add(this);
+            const life = new MarkdownRenderChild(el), stop = this.figWatch();
+            life.onunload = () => { live.delete(this); stop(); };
+            ctx.addChild(life);
+            this.drawCard();
+            return;
+        }
         if (error) new Notice(`Vellum (${store!.dir}): ${error}`);
         // unsaved work kept on the device: used when it started from the note as it is now; if the note changed since (the
         // agent, a sync), the two are merged screen by screen and only a screen both changed is offered back (never
@@ -555,9 +564,9 @@ class Editor {
         const sv = b.createEl("button", { cls: "vl-looksv mod-cta", attr: { "aria-label": "Write the colours and themes to the app's _doc.json (the screens are saved apart)" } }); setIcon(sv.createSpan(), "save"); sv.appendText("Save colours");
         sv.addEventListener("click", () => { void this.saveColours().catch((e: Error) => new Notice(`Vellum: colours not saved (${e.message})`)); });
     }
-    draftKey() { return this.store ? `vellum:${this.store.dir}` : `vellum:${this.ctx!.sourcePath}:${this.doc.id}`; }
+    draftKey() { return this.fig ? `vellum-fig:${this.figId}` : this.store ? `vellum:${this.store.dir}` : `vellum:${this.ctx!.sourcePath}:${this.doc.id}`; }
     draftGet() { try { return getLocal(this.draftKey()); } catch { return null; } }
-    draftPut() { try { if (this.dirty || this.colDirty) setLocal(this.draftKey(), JSON.stringify({ base: this.saved, doc: this.doc })); else if (!this.stale) setLocal(this.draftKey(), null); } catch { /* private mode */ } }
+    draftPut() { if (this.fig) return; try { if (this.dirty || this.colDirty) setLocal(this.draftKey(), JSON.stringify({ base: this.saved, doc: this.doc })); else if (!this.stale) setLocal(this.draftKey(), null); } catch { /* private mode */ } }
     stale: Doc | null = null;
     staleIds: string[] | null = null; staleKeys: string[] = [];   // the screens (and app settings) both sides changed; null: all of it
     // the files changed under unsaved edits: merged screen by screen; what both changed shows the files' version, and
@@ -1103,6 +1112,7 @@ class Editor {
 
     // ---- the card in the note: the screens as a small map, Open
     drawCard() {
+        if (this.fig) { this.drawFig(); return; }
         this.lookCheck();
         const c = this.card; c.empty();
         const head = c.createDiv({ cls: "vl-chead" });
@@ -1113,6 +1123,73 @@ class Editor {
         o.addEventListener("click", () => this.openWs());
         const m = c.createDiv({ cls: "vl-map" });
         this.drawMap(m);
+    }
+    // ---- the block with mode: show: one screen as Show draws it, as wide as the note lets it (never past its real size)
+    // The arrows look at the others (Show's order); where they went is not kept: the note opens on its own screen each time,
+    // the one its text is about
+    private figId = uid(); private figW = -1; private figAt = "";
+    figPage(): Page | undefined {
+        const at = this.figAt && this.page(this.figAt); if (at) return at;
+        return this.figOwn();
+    }
+    // the screen the block names, else the first
+    figOwn(): Page | undefined {
+        const l = this.doc.pages, s = this.fig?.screen; if (!s) return l[0];
+        const low = s.toLowerCase();
+        return l.find((p) => p.id === s) ?? l.find((p) => p.name === s) ?? l.find((p) => p.name.toLowerCase() === low);
+    }
+    drawFig() {
+        this.lookCheck();
+        const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty();
+        this.figW = c.clientWidth;
+        if (!p) {
+            const dir = this.store?.dir ?? "", s = this.fig?.screen;
+            c.createDiv({ cls: "vl-figno", text: !this.doc.pages.length ? `No screens in ${dir}` : `No screen "${s}" in ${dir}. It has: ${this.doc.pages.map((q) => q.id).join(", ")}` });
+            return;
+        }
+        if (this.figW <= 0) return;   // not on show yet (a tab not opened): drawn once it has a width
+        const { kind } = deviceOf(p.device ?? this.doc.device), held = kind === "phone" || kind === "tablet", EDGE = held ? 8 : 1;   // the phone's body round the screen; a window or a web page: a thin line
+        c.toggleClass("is-flat", !held);
+        view.set(this.draftKey(), { zoom: Math.min(1, (this.figW - 2 * EDGE) / this.screen(p).W), fit: false, show: true, rail: false, map: false, page: p.id });
+        this.wall = c;
+        this.drawPage(p);
+        // the toolbar: a row of its own over the screen, never on it (over, not under: it stays put when the next screen is
+        // taller), its room always kept, seen on hover: Open editor, the arrows, back to the note's own screen
+        if (this.fig?.bare) return;
+        const bar = createDiv({ cls: "vl-figbar" }); c.prepend(bar);
+        const order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
+        const o = bar.createEl("button", { attr: { "aria-label": `Open ${p.name} in the editor` } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
+        o.addEventListener("click", () => { void openVellum(this.store!.dir, p.id); });
+        if (order.length > 1) {
+            const go = (q: Page, which: string) => { this.figAt = q.id === own?.id ? "" : q.id; this.drawFig(); (c.querySelector<HTMLElement>(`.vl-figbar button.${which}:enabled`) ?? c.querySelector<HTMLElement>(".vl-figbar button.is-step:enabled"))?.focus({ preventScroll: true }); };
+            const step = (d: number, icon: string, which: string) => {
+                const q = order[i + d], b = bar.createEl("button", { cls: `is-step ${which}`, attr: { "aria-label": q ? `${d < 0 ? "Previous" : "Next"}: ${q.name}` : d < 0 ? "The first screen" : "The last screen" } });
+                setIcon(b, icon); b.disabled = !q; if (q) b.addEventListener("click", () => go(q, which));
+            };
+            step(-1, "chevron-left", "is-prev");
+            bar.createSpan({ cls: "vl-figname", text: `${p.name} · ${i + 1} of ${order.length}` });
+            step(1, "chevron-right", "is-next");
+            if (own && own.id !== p.id) { const b = bar.createEl("button", { cls: "is-own", attr: { "aria-label": `Back to ${own.name}` } }); setIcon(b, "rotate-ccw"); b.addEventListener("click", () => go(own, "is-next")); }
+            // the arrow keys, once one of its buttons has the focus
+            bar.addEventListener("keydown", (e) => {
+                const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, q = d ? order[i + d] : undefined; if (!d) return;
+                e.preventDefault(); e.stopPropagation(); if (q) go(q, d < 0 ? "is-prev" : "is-next");
+            });
+        }
+    }
+    // drawn again when its width changes: the pane resized, a tab holding it opened (hidden, it stays as drawn). The observer is the block's own window's
+    // (one from the main window never hears an element in a pop-out), so it is made again when the block moves to another
+    private figWatch(): () => void {
+        const c = this.card; let ro: ResizeObserver | null = null, raf = 0;
+        const watch = () => {
+            ro?.disconnect();
+            const win = c.win as Window & typeof globalThis;
+            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) this.drawFig(); }); });
+            ro.observe(c);
+        };
+        const offs = [c.onNodeInserted(watch), c.onWindowMigrated(watch)];
+        watch();
+        return () => { ro?.disconnect(); for (const f of offs) f(); view.delete(this.draftKey()); };
     }
     // ---- the workspace: over the whole window; top bar, screens rail, the stage with the phone in its middle, the panel
     // computer: its own window (a pop-out, focused if already open); phone: over the whole screen
@@ -2958,17 +3035,18 @@ class Editor {
     }
     drawPage(p: Page) {
         const dev = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius), { W, H, safe } = this.screen(p), z = this.v.zoom, show = this.v.show;
-        const fig = this.wall.createDiv({ cls: "vl-page" + (p.mock ? " is-mock" : "") + (this.sel?.page === p.id ? " is-sel" : "") });
-        fig.createDiv({ cls: "vl-pname", text: p.name + (p.mock ? "  · mock" : "") + (this.holdBefore && this.store?.befores.has(p.id) ? "  · before the change" : this.changed(p) ? "  · from the agent" : "") + (this.edited(p) ? "  · not built" : "") });
-        if (this.changed(p)) fig.addClass("is-changed");
-        if (this.edited(p)) fig.addClass("is-edited");
+        const plain = !!this.fig;   // in a note: the screen alone, without its state (mock, changed) or arrows
+        const fig = this.wall.createDiv({ cls: "vl-page" + (p.mock && !plain ? " is-mock" : "") + (this.sel?.page === p.id ? " is-sel" : "") });
+        if (!plain) fig.createDiv({ cls: "vl-pname", text: p.name + (p.mock ? "  · mock" : "") + (this.holdBefore && this.store?.befores.has(p.id) ? "  · before the change" : this.changed(p) ? "  · from the agent" : "") + (this.edited(p) ? "  · not built" : "") });
+        if (this.changed(p) && !plain) fig.addClass("is-changed");
+        if (this.edited(p) && !plain) fig.addClass("is-edited");
         if (this.holdBefore && this.store?.befores.has(p.id)) fig.addClass("is-before");
         // Show: the screen alone, the previous / next screen beside it; its name, the way to it and what it opens are on
         // the screen's name in the top bar (showInfo)
         if (show) fig.addClass("is-showing");
         const row = show ? fig.createDiv({ cls: "vl-showrow" }) : fig;
         const phone = row.createDiv({ cls: "vl-phone" });
-        if (show) this.showAround(row, phone, p);
+        if (show && !plain) this.showAround(row, phone, p);
         phone.style.width = `${W * z}px`; phone.style.height = `${H * z}px`; phone.style.borderRadius = `${dev.radius * z}px`;
         const scr = phone.createDiv({ cls: "vl-screen" + (show ? " is-show" : ""), attr: { "data-page": p.id } });
         const bg = bgOf(this.doc.pages, p);
@@ -3015,7 +3093,7 @@ class Editor {
         if (!show) for (const [k, v] of Object.entries(safe)) if (v) { const s = scr.createDiv({ cls: `vl-safe is-${k}` }); s.style[k === "top" || k === "bottom" ? "height" : "width"] = `${v}px`; }
         // the frame's blocks (inherit) faded and locked under the page's own while editing; as they are in Show
         const layers = this.layers(p);
-        const ov = this.ov, ovOn = ov.show && anyOn(ov) && (!show || ov.inShow);
+        const ov = this.ov, ovOn = !plain && ov.show && anyOn(ov) && (!show || ov.inShow);
         ovlGrid = ovOn && ov.snap && ov.grid.on ? ov.grid.size : 0;
         for (const l of layers) if (!show || !isDraft(l.block, W, H)) this.drawBlock(scr, p, l.block, show, show ? undefined : l);
         if (ovOn) this.drawOv(scr, p, z);
@@ -5747,9 +5825,9 @@ async function folderEditor(dir: string): Promise<Editor | undefined> {
 }
 // open the editor on a folder of screens (its own window on a computer, the full screen on a phone); the folder is made on
 // the first save
-export function refreshLook() { if (ref) for (const ed of editors.values()) ed.relook(ref.host()); }
+export function refreshLook() { if (ref) for (const ed of new Set([...editors.values(), ...live])) ed.relook(ref.host()); }
 // Obsidian went light or dark: apps on "auto" switch theme
-export function refreshAuto() { for (const ed of editors.values()) ed.lookAgain(); }
+export function refreshAuto() { for (const ed of new Set([...editors.values(), ...live])) ed.lookAgain(); }
 export async function openVellum(dir: string, page?: string): Promise<void> { (await folderEditor(dir))?.openWs(page); }
 
 // host: the look (colours, fonts, block kinds); a function is read each time a block is drawn (settings may change)
@@ -5770,7 +5848,7 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
         const h = typeof host === "function" ? host() : host, dir = srcOf(source);
         if (!dir) { new Editor(plugin, h, source, el, ctx); return; }
         const store = new FolderStore(plugin.app, dir);
-        new Editor(plugin, h, source, el, ctx, store, await store.load());
+        new Editor(plugin, h, source, el, ctx, store, await store.load(), figOf(source) ?? undefined);
     });
     // a doc kept in a folder: changes made outside (the agent, a sync) are read again, a moment after the last one
     const due = new Map<Editor, number>();

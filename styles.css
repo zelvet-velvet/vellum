@@ -215,6 +215,24 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 
 /* ---- the card in the note: title, Open, the map of screens */
 .vl-card { border: 1px solid var(--background-modifier-border); border-radius: 12px; background: var(--background-primary); overflow: hidden; }
+/* the block with mode: show: one screen in the note, nothing round it */
+.vl-card.vl-fig { position: relative; border: 0; border-radius: 0; background: none; overflow: visible; }
+.vl-fig > .vl-page { display: flex; justify-content: center; padding: 8px 0; }
+.vl-fig .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e; }
+.vl-fig.is-flat > .vl-page { padding: 1px 0; }
+.vl-fig.is-flat .vl-phone { box-shadow: 0 0 0 1px var(--background-modifier-border); }
+.vl-fig .vl-screen { touch-action: auto; }   /* a finger on it scrolls the note */
+.vl-figno { padding: 12px 14px; border: 1px solid var(--background-modifier-border); border-radius: 8px; color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
+.vl-figbar { display: flex; align-items: center; gap: 4px; height: 32px; max-width: calc(100% - 48px); margin-bottom: 4px; opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }   /* the room at its right: Obsidian's own "edit this block" */
+.vl-fig:hover .vl-figbar, .vl-figbar:focus-within { opacity: 1; pointer-events: auto; }
+.vl-fig .vl-figbar button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; box-shadow: none; background: transparent; color: var(--text-normal); font-size: var(--font-ui-small); }
+.vl-fig .vl-figbar button:hover, .vl-fig .vl-figbar button:focus-visible { background: var(--background-modifier-hover); }
+.vl-fig .vl-figbar button:disabled { opacity: 0.3; }
+.vl-fig .vl-figbar button > span { display: flex; }
+.vl-figbar svg { width: 16px; height: 16px; }
+.vl-figname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-ui-small); color: var(--text-muted); }
+@media (hover: none) { .vl-figbar { opacity: 0.9; pointer-events: auto; } }
+@media print { .vl-figbar { display: none; } }
 .vl-chead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--background-modifier-border); }
 .vl-ctitle { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vl-cname { font-weight: 700; font-size: var(--font-ui-medium); }
