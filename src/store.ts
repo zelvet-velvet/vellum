@@ -9,11 +9,11 @@ export const srcOf = (source: string): string | null => {
     return m && !source.trim().startsWith("{") ? normalizePath(m[1].replace(/^["']|["']$/g, "")) : null;
 };
 // the block shows one screen, as Show does: `mode: show`, and which one with `screen: <id or name>` (alone, it means the same;
-// none: the first); `arrows: off`: no arrows to the other screens. null: the whole app, as a map
-export const figOf = (source: string): { screen?: string; still?: boolean } | null => {
+// none: the first); `toolbar: off`: the picture alone, no Open editor or arrows. null: the whole app, as a map
+export const figOf = (source: string): { screen?: string; bare?: boolean } | null => {
     const line = (k: string) => new RegExp(`^[ \\t]*${k}:[ \\t]*(.+?)[ \\t]*$`, "m").exec(source)?.[1].replace(/^["']|["']$/g, "");
     const screen = line("screen");
-    return screen || line("mode")?.toLowerCase() === "show" ? { screen, still: /^(off|no|false|hide)$/i.test(line("arrows") ?? "") } : null;
+    return screen || line("mode")?.toLowerCase() === "show" ? { screen, bare: /^(off|no|false|hide)$/i.test(line("toolbar") ?? "") } : null;
 };
 const DOC = "_doc.json";
 // _before/: an agent's copy of a screen as it was before it changed it (the version the user last approved), waiting for

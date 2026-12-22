@@ -409,7 +409,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; still?: boolean }) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1153,11 +1153,14 @@ class Editor {
         view.set(this.draftKey(), { zoom: Math.min(1, (this.figW - 2 * EDGE) / this.screen(p).W), fit: false, show: true, rail: false, map: false, page: p.id });
         this.wall = c;
         this.drawPage(p);
-        // on hover, at the top (it stays put when the next screen is taller): Open editor, the arrows, back to the note's own
-        const bar = c.createDiv({ cls: "vl-figbar" }), order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
+        // the toolbar: a row of its own over the screen, never on it (over, not under: it stays put when the next screen is
+        // taller), its room always kept, seen on hover: Open editor, the arrows, back to the note's own screen
+        if (this.fig?.bare) return;
+        const bar = createDiv({ cls: "vl-figbar" }); c.prepend(bar);
+        const order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
         const o = bar.createEl("button", { attr: { "aria-label": `Open ${p.name} in the editor` } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
         o.addEventListener("click", () => { void openVellum(this.store!.dir, p.id); });
-        if (order.length > 1 && !this.fig?.still) {
+        if (order.length > 1) {
             const go = (q: Page, which: string) => { this.figAt = q.id === own?.id ? "" : q.id; this.drawFig(); (c.querySelector<HTMLElement>(`.vl-figbar button.${which}:enabled`) ?? c.querySelector<HTMLElement>(".vl-figbar button.is-step:enabled"))?.focus({ preventScroll: true }); };
             const step = (d: number, icon: string, which: string) => {
                 const q = order[i + d], b = bar.createEl("button", { cls: `is-step ${which}`, attr: { "aria-label": q ? `${d < 0 ? "Previous" : "Next"}: ${q.name}` : d < 0 ? "The first screen" : "The last screen" } });
