@@ -1,8 +1,8 @@
-// Vellum's own interface as Vellum screens (docs/design/Vellum): every mode, window, panel and settings tab, measured from
+// Vellum's own interface as Vellum screens (skill vl-design): every mode, window, panel and settings tab, measured from
 // the running plugin, so a change is designed there first. The ribbon button opens the editor in its own window, as the user
 // does, on a made-up design, and the window closes at the end; the user's own designs and settings are not touched
 // (What's new starts the plugin again, never with an editor open). Needs Obsidian with --remote-debugging-port=9222 and this build installed.
-//   node scripts/ui-screens.mjs <part of the vault window's title> [--only id,id] [--out <folder>] [--force]
+//   node scripts/ui-screens.mjs <part of the vault window's title> --out <the design's folder> [--only id,id] [--force]
 // Colours are named as the editor themes name them (EDITOR_THEMES, UI_COLORS in render.ts): each screen is measured twice,
 // in the Dark theme and in one where every colour is different, so a name is never guessed from two alike.
 // A screen with changes not committed is left alone (--force: written over), and so are the mocks: only these ids are written.
@@ -12,9 +12,9 @@ import { execFileSync } from "child_process";
 import esbuild from "esbuild";
 
 const args = process.argv.slice(2), flag = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args.splice(i, 2)[1]; };
-const only = flag("--only")?.split(","), out = flag("--out") ?? "docs/design/Vellum", temp = flag("--temp") ?? "Vellum UI capture", force = args.includes("--force");
+const only = flag("--only")?.split(","), out = flag("--out"), temp = flag("--temp") ?? "Vellum UI capture", force = args.includes("--force");
 const title = args.find((a) => !a.startsWith("--"));
-if (!title) { console.error("usage: node scripts/ui-screens.mjs <window title part> [--only id,id] [--out folder] [--temp vault folder for the made-up design] [--force]"); process.exit(1); }
+if (!title || !out) { console.error("usage: node scripts/ui-screens.mjs <window title part> --out <the design's folder> [--only id,id] [--temp vault folder for the made-up design] [--force]"); process.exit(1); }
 
 // the themes and the file writer, from the plugin's own source
 const built = await esbuild.build({
@@ -325,7 +325,7 @@ const res = await answer, got = res.result?.result?.value; ws.close();
 if (!got?.out || got.error) { console.error(got?.error ? got : JSON.stringify(res.result?.exceptionDetails ?? res).slice(0, 1500)); process.exit(1); }
 
 fs.mkdirSync(out, { recursive: true });
-let dirty = ""; try { dirty = execFileSync("git", ["-c", "core.quotepath=off", "status", "--porcelain", "--", out], { encoding: "utf8" }); } catch { /* not in git */ }
+let dirty = ""; try { dirty = execFileSync("git", ["-C", out, "-c", "core.quotepath=off", "status", "--porcelain", "-uall", "--", "."], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { /* not in git */ }
 const file = (p) => `${p.name.replace(/[\\/:*?"<>|]/g, "-")}.json`;
 for (const p of got.out) {
     const f = path.join(out, file(p));
