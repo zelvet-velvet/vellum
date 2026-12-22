@@ -1444,3 +1444,23 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl.is-light .vl-chtag.is-edited { border-color: var(--vl-edited-ink); }
 .vl.is-light .vl-mocktag { border-color: var(--vl-mock-ink); }
 .vls-iconpv { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; color: var(--text-muted); } .vls-iconpv svg { width: 16px; height: 16px; } .vls-iconpv img { width: 18px; height: 18px; object-fit: contain; }
+
+/* Export: its window, and the place a picture is drawn in (out of sight, at its real size) */
+.vl-expwin { width: 320px; }
+.vl-expwin .vl-frow + .vl-frow, .vl-expwin .vl-seg2 + .vl-frow { margin-top: 6px; }
+.vl-expsw { justify-content: flex-end; }
+.vl-explist { max-height: 180px; overflow-y: auto; margin-top: 6px; }
+.vl .vl-exprow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vl .vl-exprow:hover { background: var(--background-modifier-hover); }
+.vl .vl-exprow.is-on { color: var(--text-normal); }
+.vl-expck { display: flex; flex: none; --icon-size: 15px; }
+.vl-exprow.is-on .vl-expck { color: var(--interactive-accent); }
+.vl-expfoot { padding: 10px 14px 14px; border-top: 1px solid var(--background-modifier-border); }
+.vl-expfoot .vl-acts { margin-top: 8px; }
+.vl-exporting { position: fixed; left: -100000px; top: 0; width: max-content; pointer-events: none; }
+.vl-expshot { position: relative; width: max-content; }
+.vl-exporting .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e; }
+.vl-exporting .vl-phone.is-flat { box-shadow: 0 0 0 1px var(--background-modifier-border); }
+.vl-exporting .vl-phone.is-bare { box-shadow: none; }
+.vl-exporting .vl-thumb .vl-tphone { contain: none; content-visibility: visible; transition: none; }
+.vl-exporting .vl-mapsizer.vl-mapsizer { margin: 0; }

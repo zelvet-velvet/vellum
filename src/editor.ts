@@ -3,7 +3,8 @@ import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type D
 import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
 import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, endsOf, joinLines, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
-import { figOf, FolderStore, designIn, srcOf } from "./store";
+import { figOf, fileName, FolderStore, designIn, srcOf } from "./store";
+import { Area, canPick, fitScale, isLocal, Out, pickPlace, toJson, toPng, toVault } from "./export";
 import { describeEdit, summarise } from "./diff";
 import { canUngroup, ungroupBlock } from "./flatten";
 import { Box, Edges, gapStops, GapStop, nearStop, sameGaps, sameSize } from "./snapgap";
@@ -102,6 +103,9 @@ export const comboOf = (e: KeyboardEvent): string => {
 };
 // a key as the user reads it: Ctrl or Cmd
 export const keyText = (k: string) => k.split("+").map((p) => (p === "Mod" ? (Platform.isMacOS ? "Cmd" : "Ctrl") : p)).join("+");
+// the Export window's choices. mocks: with JSON, blocks parked past the screen too
+interface ExpCfg { kind: "png" | "json"; what: "one" | "some" | "all" | "map"; scale: number; frame: boolean; bars: boolean; notes: boolean; mocks: boolean }
+const EXP_DEFAULT: ExpCfg = { kind: "png", what: "one", scale: 2, frame: true, bars: true, notes: false, mocks: false };
 type Lines = { x: number[]; y: number[] };
 // measure: a screen's blocks as boxes (screen points), each with its items (every: all of them; all: the outer ones)
 // kids: a group's, row's or column's parts
@@ -1604,7 +1608,7 @@ class Editor {
             this.panelBtn(mid).addClass("vl-bareside", "is-r");
         }
         this.side = Platform.isMobile ? R : body;
-        this.drawPanel(); this.drawPages(held); if (this.histOpen) this.drawHistory();
+        this.drawPanel(); this.drawPages(held); if (this.histOpen) this.drawHistory(); if (this.expOpen) this.drawExport();
         if (was && !this.v.map && was.key === this.camKey() && !(this.wide() && was.z !== this.v.zoom)) { this.wall.scrollLeft = was.l; this.wall.scrollTop = was.t; }
         const a = R.doc.activeElement; if (!a || a === R.doc.body) R.focus({ preventScroll: true });
     }
@@ -1854,6 +1858,8 @@ class Editor {
         });
         const cb = this.btn(r, "palette", this.themeName() ? `This design's colours and themes (${this.pickedTheme() === "auto" ? "Auto · " : ""}${this.themeName()})` : "This design's colours and themes", () => this.openLooks(!this.lookOpen));
         cb.addClass("vl-themebtn"); cb.toggleClass("is-on", this.lookOpen);
+        const xb = this.btn(r, "download", "Export screens as pictures or JSON", () => this.openExport(!this.expOpen));
+        xb.addClass("vl-expbtn"); xb.toggleClass("is-on", this.expOpen);
         this.histBtn(r, false); this.histBtn(r, true);
         const sv = r.createEl("button", { cls: "vl-save is-savebtn" + (this.dirty ? " is-dirty" : ""), attr: { "aria-label": `Save into the note (${keyText(keyOf("save"))})` } });
         setIcon(sv.createSpan(), this.dirty ? "save" : "check"); sv.appendText(this.dirty ? "Save" : "Saved");
@@ -2517,6 +2523,190 @@ class Editor {
         w.addEventListener("keydown", (e) => { if (e.key === "Escape" && !this.picker) { e.preventDefault(); e.stopPropagation(); this.openLooks(false); } });
         if (focus || had) w.focus({ preventScroll: true });
     }
+    // ---- Export: screens as pictures (PNG), the Map as one, or the design as one JSON file. Drawn in the theme on show
+    expOpen = false; expWin: HTMLElement | null = null; expOff: (() => void) | null = null; expBusy = false;
+    expIds = new Set<string>();   // Several: the screens ticked
+    expCfg: ExpCfg | null = null;
+    // the choices, kept on the device
+    get exp(): ExpCfg {
+        if (!this.expCfg) { let raw: Partial<ExpCfg> = {}; try { raw = JSON.parse(getLocal("vellum:export") ?? "{}") as Partial<ExpCfg>; } catch { /* */ } this.expCfg = { ...EXP_DEFAULT, ...raw }; }
+        return this.expCfg;
+    }
+    openExport(on: boolean) {
+        this.expOpen = on;
+        if (on) { this.openDevice(false); if (this.lookOpen) this.openLooks(false); if (this.histOpen) this.openHistory(false); }
+        this.drawExport(on); this.drawBar();
+    }
+    // the screens an export takes, in the list's order
+    expPages(): Page[] {
+        const x = this.exp, all = this.order(), cur = this.current();
+        if (x.what === "one") return cur ? [cur] : [];
+        if (x.what === "some") return all.filter((p) => this.expIds.has(p.id));
+        return all.filter((p) => x.mocks || !p.mock);
+    }
+    drawExport(focus = false) {
+        const R = this.root, keep = this.expWin?.querySelector(".vl-devwinb")?.scrollTop ?? 0;
+        this.expWin?.remove(); this.expWin = null; this.expOff?.(); this.expOff = null;
+        if (!R?.isConnected || !this.expOpen) return;
+        const x = this.exp, json = x.kind === "json", set = (v: Partial<ExpCfg>) => { Object.assign(x, v); try { setLocal("vellum:export", JSON.stringify(x)); } catch { /* */ } this.drawExport(true); };
+        const w = (this.expWin = R.createDiv({ cls: "vl-devwin vl-expwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Export" } }));
+        const head = w.createDiv({ cls: "vl-devwinh" });
+        head.createSpan({ text: "Export" });
+        head.createSpan({ cls: "vl-devwinsub", text: json ? "the design as data" : `in ${this.themeName() ?? "the Obsidian"} colours` });
+        this.btn(head, "x", "Close (Esc)", () => this.openExport(false)).addClass("vl-close");
+        const body = w.createDiv({ cls: "vl-devwinb" });
+        // a choice that is not a change to the design: no undo step
+        const pick = (at: HTMLElement, opts: [string, string, string?][], on: string, to: (v: string) => void) => {
+            const g = at.createDiv({ cls: "vl-seg2" });
+            for (const [v, text, tip] of opts) { const b = g.createEl("button", { cls: v === on ? "is-on" : "", attr: { "aria-label": tip ?? text, "aria-pressed": String(v === on) } }); b.createSpan({ text }); b.addEventListener("click", () => to(v)); }
+        };
+        const sw = (label: string, on: boolean, to: (v: boolean) => void) => { const c = this.frow(sec, label); c.addClass("vl-expsw"); new ToggleComponent(c).setValue(on).onChange(to).toggleEl.setAttr("aria-label", label); };
+        let sec = this.section(body, "File");
+        pick(sec, [["png", "PNG", "Pictures"], ["json", "JSON", "The design as data, in one file"]], x.kind, (v) => set({ kind: v as ExpCfg["kind"], ...(v === "json" && x.what === "map" ? { what: "all" as const } : {}) }));
+        sec = this.section(body, "Screens");
+        pick(sec, [["one", "This one", this.current()?.name], ["some", "Several"], ["all", "Every"], ...(json ? [] : [["map", "Map", "The Map as one picture"] as [string, string, string]])], x.what, (v) => {
+            if (v === "some" && !this.expIds.size) { const c = this.current(); if (c) this.expIds.add(c.id); }
+            set({ what: v as ExpCfg["what"] });
+        });
+        if (x.what === "some") {
+            const l = sec.createDiv({ cls: "vl-explist" });
+            for (const p of this.order()) {
+                const on = this.expIds.has(p.id), b = l.createEl("button", { cls: "vl-exprow" + (on ? " is-on" : ""), attr: { role: "checkbox", "aria-checked": String(on) } });
+                setIcon(b.createSpan({ cls: "vl-expck" }), on ? "square-check" : "square"); b.createSpan({ text: p.name + (p.mock ? " · mock" : "") });
+                b.addEventListener("click", () => { if (on) this.expIds.delete(p.id); else this.expIds.add(p.id); const at = l.scrollTop; this.drawExport(true); this.expWin?.querySelector(".vl-explist")?.scrollTo(0, at); });
+            }
+        }
+        sec = this.section(body, "With");
+        if (!json) pick(this.frow(sec, "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(x.scale), (v) => set({ scale: Number(v) }));
+        if (!json && x.what !== "map") { sw("Device frame", x.frame, (v) => set({ frame: v })); sw("Status bar", x.bars, (v) => set({ bars: v })); }
+        if (x.what !== "map") sw("Notes", x.notes, (v) => set({ notes: v }));
+        if (x.what === "all" || x.what === "map") sw(json ? "Mocks and drafts" : "Mocks", x.mocks, (v) => set({ mocks: v }));
+        else if (json) sw("Drafts", x.mocks, (v) => set({ mocks: v }));
+        // what comes out, and where to
+        const pages = this.expPages(), n = json || x.what === "map" ? Math.min(1, pages.length) : pages.length, foot = w.createDiv({ cls: "vl-expfoot" });
+        foot.createDiv({ cls: "vl-frameinfo", text: !n ? "No screens to export." : `${n} ${n === 1 ? "file" : "files"} · in the vault: ${this.expDir()}. A file of the same name there is replaced.` });
+        const acts = foot.createDiv({ cls: "vl-acts" });
+        const act = (icon: string, text: string, to: "vault" | "disk" | "copy") => { const b = acts.createEl("button", { cls: "vl-act" + (to === "vault" ? " mod-cta" : "") }); setIcon(b.createSpan(), icon); b.appendText(text); b.disabled = !n || this.expBusy; b.addEventListener("click", () => { void this.runExport(to); }); };
+        act("folder-down", "Save in the vault", "vault");
+        if (canPick(R.win)) act("hard-drive-download", "Save on the computer", "disk");
+        if (n === 1) act("copy", "Copy", "copy");
+        body.scrollTop = keep;
+        const btn = this.bar?.querySelector<HTMLElement>(".vl-expbtn");
+        if (!Platform.isMobile && btn) {
+            const rr = R.getBoundingClientRect(), br = btn.getBoundingClientRect();
+            w.style.left = `${Math.max(8, Math.min(br.left - rr.left, rr.width - 330))}px`;
+            w.style.top = `${br.bottom - rr.top + 6}px`;
+            w.style.maxHeight = `${Math.max(240, rr.bottom - br.bottom - 20)}px`;
+        }
+        const doc = R.doc, outside = (e: PointerEvent) => {
+            const t = e.target as HTMLElement | null;
+            if (!t || w.contains(t) || t.closest(".vl-expbtn")) return;
+            this.expOpen = false; this.drawExport(); this.bar?.querySelector(".vl-expbtn")?.removeClass("is-on");
+        };
+        doc.addEventListener("pointerdown", outside, true);
+        this.expOff = () => doc.removeEventListener("pointerdown", outside, true);
+        w.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.openExport(false); } });
+        if (focus) w.focus({ preventScroll: true });
+    }
+    // beside the designs, not in one: a design's own folder holds its screens only
+    expName() { return fileName((this.store?.dir ?? "").split("/").pop() || "Design"); }
+    expDir() { const up = (this.store?.dir ?? "").split("/").slice(0, -1).join("/"); return `${up ? `${up}/` : ""}Exports/${this.expName()}`; }
+    async runExport(to: "vault" | "disk" | "copy") {
+        const R = this.root; if (!R || this.expBusy) return;
+        const x = { ...this.exp }, pages = this.expPages(), at = () => this.expWin?.querySelector<HTMLElement>(".vl-expfoot .vl-act") ?? undefined; if (!pages.length) return;
+        this.expBusy = true; this.expWin?.querySelectorAll<HTMLButtonElement>(".vl-expfoot .vl-act").forEach((b) => { b.disabled = true; });
+        try {
+            const names = this.expFiles(x, pages);
+            // asked first: the system's window opens only right after the click
+            const place = to === "disk" ? await pickPlace(R.win, names.length === 1 ? names[0] : undefined) : null;
+            if (to === "disk" && !place) return;
+            const left = { web: 0, small: 0 };
+            const make = async (): Promise<Out[]> => {
+                if (x.kind === "json") return [{ name: names[0], data: new Blob([this.expJson(pages, x)], { type: "application/json" }) }];
+                if (x.what === "map") return [{ name: names[0], data: await this.shoot((h) => this.expMap(h, pages), x.scale, left) }];
+                const out: Out[] = [];
+                for (let i = 0; i < pages.length; i++) out.push({ name: names[i], data: await this.shoot((h) => this.expScreen(h, pages[i], x), x.scale, left) });
+                return out;
+            };
+            if (to === "copy") {
+                const clip = R.win.navigator.clipboard;
+                if (x.kind === "json") await clip.writeText(this.expJson(pages, x));
+                else { const [f] = await make(); await clip.write([new (R.win as Window & typeof globalThis).ClipboardItem({ "image/png": f.data })]); }
+            } else if (place) await place.put(await make());
+            else await toVault(this.plugin.app, this.expDir(), await make());
+            const extra = [left.web ? `${left.web} ${left.web === 1 ? "picture" : "pictures"} from the web left out` : "", left.small ? "drawn smaller: the size asked for is too large for one picture" : ""].filter(Boolean).join("; ");
+            const n = names.length, said = to === "copy" ? "Copied" : n === 1 ? `Saved as ${place?.name ?? names[0]}` : `${n} files saved${place ? ` in ${place.name}` : ""}`;
+            if (extra) new Notice(`${said}. ${extra[0].toUpperCase()}${extra.slice(1)}.`, 8000);
+            this.hint(said, at());
+        } catch (e) {
+            console.error("Vellum export", e);
+            new Notice(`Not exported: ${(e as Error).message || "something went wrong"}`, 8000);
+        } finally { this.expBusy = false; this.expWin?.querySelectorAll<HTMLButtonElement>(".vl-expfoot .vl-act").forEach((b) => { b.disabled = false; }); }
+    }
+    // the files' names: a screen's own (two of one name: a number), @2x as pictures of twice the size are named
+    expFiles(x: ExpCfg, pages: Page[]): string[] {
+        const end = x.scale > 1 ? `@${x.scale}x.png` : ".png";
+        if (x.kind === "json") return [`${x.what === "one" ? fileName(pages[0].name) : this.expName()}.json`];
+        if (x.what === "map") return [`${this.expName()} map${end}`];
+        const had = new Set<string>();
+        return pages.map((p) => { const b = fileName(p.name); let nm = b, n = 2; while (had.has(nm.toLowerCase())) nm = `${b} ${n++}`; had.add(nm.toLowerCase()); return nm + end; });
+    }
+    expJson(pages: Page[], x: ExpCfg): string {
+        // the colours worked out (a name may stand for one of Obsidian's variables)
+        const probe = this.root!.createDiv(), colors: Record<string, string> = {};
+        for (const [k, v] of Object.entries(this.theme.colors)) { probe.style.color = ""; probe.style.color = v; colors[k] = probe.style.color ? probe.win.getComputedStyle(probe).color : v; }
+        const fonts: Record<string, string> = {};
+        for (const [k, v] of Object.entries(this.theme.fonts)) { probe.style.fontFamily = ""; probe.style.fontFamily = v; fonts[k] = probe.win.getComputedStyle(probe).fontFamily.replace(/"\?\?",\s*/g, ""); }   // "??": Obsidian's stand-in for a font not set
+        probe.remove();
+        return toJson(this.doc, new Set(pages.map((p) => p.id)), { notes: x.notes, drafts: x.mocks, theme: this.themeName(), colors, fonts, draft: (p, b, land) => { const { W, H } = this.screen(p, land); return isDraft(b, W, H); } });
+    }
+    // drawn out of sight at its real size, beside the editor (its colours reach it), then made a picture
+    async shoot(draw: (h: HTMLElement) => { el: HTMLElement; area: () => Area; back?: string }, scale: number, left: { web: number; small: number }): Promise<Blob> {
+        const R = this.root!, h = (R.parentElement ?? R).createDiv({ cls: "vl vl-exporting" + (R.hasClass("is-light") ? " is-light" : ""), attr: { "aria-hidden": "true" } });
+        try {
+            this.paintLook(h);
+            const { el, area, back } = draw(h);
+            // a picture from the web can't be read without asking the network for it: its tile stays
+            h.querySelectorAll<HTMLImageElement>(".vl-i-img > img").forEach((im) => { if (!isLocal(im.src)) { left.web++; im.parentElement!.removeClass("is-loaded"); im.remove(); } });
+            await h.doc.fonts.ready;
+            for (let i = 0; i < 200 && h.querySelector(".vl-i-img:not(.is-loaded, .is-broken) > img"); i++) await new Promise((ok) => window.setTimeout(ok, 50));
+            joinLines(h);
+            const a = area(); if (fitScale(a, scale) < scale) left.small++;
+            return (await toPng(el, a, scale, back)).blob;
+        } finally { h.remove(); }
+    }
+    expScreen(h: HTMLElement, p: Page, x: ExpCfg): { el: HTMLElement; area: () => Area } {
+        const dev = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius), { W, H } = this.screen(p), held = dev.kind === "phone" || dev.kind === "tablet";
+        const el = h.createDiv({ cls: "vl-expshot" }), phone = el.createDiv({ cls: "vl-phone" + (!x.frame ? " is-bare" : held ? "" : " is-flat") }), scr = phone.createDiv({ cls: "vl-screen is-show" });
+        phone.setCssStyles({ width: `${W}px`, height: `${H}px`, borderRadius: x.frame ? `${dev.radius}px` : "0" });
+        scr.setCssStyles({ width: `${W}px`, height: `${H}px`, borderRadius: x.frame ? `${dev.radius}px` : "0" });
+        const bg = bgOf(this.doc.pages, p); if (bg) { scr.style.background = colorOf(this.theme, bg); phone.style.background = scr.style.background; }
+        this.drawDeviceOn(scr, p, { bars: x.bars, cut: x.frame });
+        const keep = this.sel; this.sel = null;
+        try {
+            for (const b of this.onScreen(p, drawnBlocks(this.doc.pages, p, this.land))) this.drawBlock(scr, p, b, true);
+            if (x.notes) this.drawMarks(scr, p, 1);
+        } finally { this.sel = keep; }
+        // the screen, its frame, and what of its notes sits past them
+        return { el, area: () => {
+            const o = el.getBoundingClientRect(), e = x.frame ? (held ? 8 : 1) : 0; let l = -e, t = -e, r = W + e, b = H + e;
+            phone.querySelectorAll(":scope > .vl-marks .vl-mpin, :scope > .vl-marks .vl-mbub, :scope > .vl-marks .vl-mtag, :scope > .vl-marks .is-area").forEach((m) => {
+                const q = m.getBoundingClientRect(); if (!q.width) return;
+                l = Math.min(l, q.left - o.left - 8); t = Math.min(t, q.top - o.top - 8); r = Math.max(r, q.right - o.left + 8); b = Math.max(b, q.bottom - o.top + 8);
+            });
+            l = Math.floor(l); t = Math.floor(t); return { x: l, y: t, w: Math.ceil(r) - l, h: Math.ceil(b) - t };
+        } };
+    }
+    // the Map as one picture, on the stage's colour: every screen 200 points wide at 1×
+    expMap(h: HTMLElement, pages: Page[]): { el: HTMLElement; area: () => Area; back: string } {
+        const el = h.createDiv({ cls: "vl-expshot vl-stagemap" }), { size } = this.drawMap(el, 200, () => { /* a picture */ }, false, pages, true), { w, h: tall } = size(200), PAD = 32;
+        let back = ""; for (let e: HTMLElement | null = this.wall; e; e = e.parentElement) { const c = e.win.getComputedStyle(e).backgroundColor; if (c && c !== "transparent" && !/(,|\/)\s*0\)$/.test(c)) { back = c; break; } }
+        // the bottom row's names hang under the map's own box
+        return { el, back: back || "white", area: () => {
+            const o = el.getBoundingClientRect(), b = Math.max(tall, ...Array.from(el.querySelectorAll(".vl-tname"), (n) => n.getBoundingClientRect().bottom - o.top));
+            return { x: -PAD, y: -PAD, w: Math.ceil(w) + 2 * PAD, h: Math.ceil(b) + 2 * PAD };
+        } };
+    }
     // the items, blocks and screens using a colour name, outlined on every screen in the stage (null: none). Read from
     // the file (not the drawn colours): a name, not whatever else happens to look the same
     colourSpot(name: string | null) {
@@ -3094,11 +3284,11 @@ class Editor {
     // TW: a screen's width in the map; pick: what a click does (the card: open the editor there); returns the slots across
     // the tree is built once; lay(TW) sizes and places it for a thumbnail width (the wheel zoom calls it again)
     // lazy: the thumbnails are left empty, for fillMap to draw a few at a time (the stage's Map); otherwise all at once
-    drawMap(m: HTMLElement, TW = 76, pick: (p: Page) => void = (p) => this.openWs(p.id), lazy = false, pages = this.doc.pages): { slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number; row: number }; thumbs: Thumb[] } {
+    drawMap(m: HTMLElement, TW = 76, pick: (p: Page) => void = (p) => this.openWs(p.id), lazy = false, pages = this.doc.pages, plain = !!this.fig): { slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number; row: number }; thumbs: Thumb[] } {
         m.empty();
         if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0, row: 0 }), thumbs: [] }; }
-        const plain = !!this.fig, stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock };   // in a note: the screens alone, without their state
-        const cur = this.root?.isConnected ? this.current() : undefined;
+        const stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock };   // in a note: the screens alone, without their state
+        const cur = !plain && this.root?.isConnected ? this.current() : undefined;
         const named = !this.fig?.noNames, GAP = 80, LABEL = named ? 46 : 0;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
         const dims = (p: Page, TW: number) => { const { d, sc } = devs.get(p.id)!, k = TW / Math.max(sc.W, d.w); return { k, w: sc.W * k, h: sc.H * k, d, sc }; };
@@ -3341,37 +3531,7 @@ class Editor {
             phone.setCssProps({ "--vl-z": String(z), "--vl-f1": dp(1), "--vl-f2": dp(2), "--vl-fdp": dp(4), "--vl-fdl": dp(7) });
         }
         scr.win.requestAnimationFrame(() => crisp(scr, z, !zoomWorks(scr.doc)));   // CSS zoom: sizes only, the browser places every edge itself
-        // the device: status bar, cut-out, home indicator; safe areas shaded while editing
-        // the bar is as high as the doc's top safe area when that is set, else the device's
-        const bar = this.doc.bar ?? {}, style = bar.style ?? barOf(dev), barH = this.doc.safe?.top ?? dev.top;
-        if (!this.land && style === "android" && barH) {
-            // Android: the clock on the left, signal and battery on the right, on the bar's own colours
-            const sb = scr.createDiv({ cls: "vl-status is-android" }); sb.style.height = `${barH}px`;
-            if (bar.fill) sb.style.background = colorOf(this.theme, bar.fill);
-            if (bar.ink) sb.style.color = colorOf(this.theme, bar.ink);
-            sb.createSpan({ cls: "vl-atime", text: bar.time ?? "12:00" });
-            const r = sb.createDiv({ cls: "vl-aicons" });
-            r.createSvg("svg", { attr: { viewBox: "0 0 12 12", width: 12, height: 12 } }).createSvg("path", { attr: { d: "M12 0v12H0z" } });
-            const batt = r.createSvg("svg", { attr: { viewBox: "0 0 8 13", width: 8, height: 13 } });
-            batt.createSvg("rect", { attr: { x: 2.5, y: 0, width: 3, height: 1.5 } });
-            batt.createSvg("rect", { attr: { x: 0, y: 1.5, width: 8, height: 11.5, rx: 1 } });
-        } else if (!this.land && style === "ios" && barH) {
-            const sb = scr.createDiv({ cls: "vl-status" }); sb.style.height = `${barH}px`;
-            const cutW = dev.cut === "island" ? 125 : dev.cut === "notch" ? 209 : 0;
-            sb.style.setProperty("--ear", `${(W - cutW) / 2}px`);
-            sb.createDiv({ cls: "vl-ear" }).createSpan({ cls: "vl-time", text: "9:41" });
-            const r = sb.createDiv({ cls: "vl-ear" });
-            // signal bars, 5G, the battery (built as SVG elements: no HTML strings)
-            const bars = r.createSvg("svg", { cls: "vl-bars", attr: { viewBox: "0 0 18 12", width: 18, height: 12 } });
-            for (const [x, y, h] of [[0, 7.5, 4.5], [5, 5, 7], [10, 2.5, 9.5], [15, 0, 12]]) bars.createSvg("rect", { attr: { x, y, width: 3, height: h, rx: 1 } });
-            r.createSpan({ cls: "vl-net", text: "5G" });
-            const batt = r.createSvg("svg", { cls: "vl-batt", attr: { viewBox: "0 0 28 13", width: 28, height: 13 } });
-            batt.createSvg("rect", { attr: { x: 0.5, y: 0.5, width: 24, height: 12, rx: 3.8, fill: "none", stroke: "currentColor", opacity: 0.4 } });
-            batt.createSvg("rect", { attr: { x: 2, y: 2, width: 16, height: 9, rx: 2.4 } });
-            batt.createSvg("path", { attr: { d: "M26 4.5v4a2.2 2.2 0 0 0 0-4z", opacity: 0.45 } });
-        }
-        if (dev.cut !== "none") scr.createDiv({ cls: `vl-cut is-${dev.cut}` + (this.land ? " is-side" : "") });
-        if (safe.bottom) scr.createDiv({ cls: "vl-home" });
+        this.drawDeviceOn(scr, p);
         if (!show) for (const [k, v] of Object.entries(safe)) if (v) { const s = scr.createDiv({ cls: `vl-safe is-${k}` }); s.style[k === "top" || k === "bottom" ? "height" : "width"] = `${v}px`; }
         // the frame's blocks (inherit) faded and locked under the page's own while editing; as they are in Show
         const layers = this.layers(p);
@@ -3395,6 +3555,40 @@ class Editor {
         }
         if (!show) scr.addEventListener("pointerdown", (e) => this.down(e, p, scr));
         if (!show) scr.addEventListener("dblclick", (e) => this.typeInPlace(e, p));
+    }
+    // the device on a screen: status bar, cut-out, home indicator (an export may leave them out)
+    drawDeviceOn(scr: HTMLElement, p: Page, o: { bars?: boolean; cut?: boolean } = {}) {
+        const dev = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius), { W, safe } = this.screen(p);
+        // the bar is as high as the doc's top safe area when that is set, else the device's
+        const bar = this.doc.bar ?? {}, style = bar.style ?? barOf(dev), barH = this.doc.safe?.top ?? dev.top;
+        if (o.bars !== false && !this.land && style === "android" && barH) {
+            // Android: the clock on the left, signal and battery on the right, on the bar's own colours
+            const sb = scr.createDiv({ cls: "vl-status is-android" }); sb.style.height = `${barH}px`;
+            if (bar.fill) sb.style.background = colorOf(this.theme, bar.fill);
+            if (bar.ink) sb.style.color = colorOf(this.theme, bar.ink);
+            sb.createSpan({ cls: "vl-atime", text: bar.time ?? "12:00" });
+            const r = sb.createDiv({ cls: "vl-aicons" });
+            r.createSvg("svg", { attr: { viewBox: "0 0 12 12", width: 12, height: 12 } }).createSvg("path", { attr: { d: "M12 0v12H0z" } });
+            const batt = r.createSvg("svg", { attr: { viewBox: "0 0 8 13", width: 8, height: 13 } });
+            batt.createSvg("rect", { attr: { x: 2.5, y: 0, width: 3, height: 1.5 } });
+            batt.createSvg("rect", { attr: { x: 0, y: 1.5, width: 8, height: 11.5, rx: 1 } });
+        } else if (o.bars !== false && !this.land && style === "ios" && barH) {
+            const sb = scr.createDiv({ cls: "vl-status" }); sb.style.height = `${barH}px`;
+            const cutW = dev.cut === "island" ? 125 : dev.cut === "notch" ? 209 : 0;
+            sb.style.setProperty("--ear", `${(W - cutW) / 2}px`);
+            sb.createDiv({ cls: "vl-ear" }).createSpan({ cls: "vl-time", text: "9:41" });
+            const r = sb.createDiv({ cls: "vl-ear" });
+            // signal bars, 5G, the battery (built as SVG elements: no HTML strings)
+            const bars = r.createSvg("svg", { cls: "vl-bars", attr: { viewBox: "0 0 18 12", width: 18, height: 12 } });
+            for (const [x, y, h] of [[0, 7.5, 4.5], [5, 5, 7], [10, 2.5, 9.5], [15, 0, 12]]) bars.createSvg("rect", { attr: { x, y, width: 3, height: h, rx: 1 } });
+            r.createSpan({ cls: "vl-net", text: "5G" });
+            const batt = r.createSvg("svg", { cls: "vl-batt", attr: { viewBox: "0 0 28 13", width: 28, height: 13 } });
+            batt.createSvg("rect", { attr: { x: 0.5, y: 0.5, width: 24, height: 12, rx: 3.8, fill: "none", stroke: "currentColor", opacity: 0.4 } });
+            batt.createSvg("rect", { attr: { x: 2, y: 2, width: 16, height: 9, rx: 2.4 } });
+            batt.createSvg("path", { attr: { d: "M26 4.5v4a2.2 2.2 0 0 0 0-4z", opacity: 0.45 } });
+        }
+        if (o.cut !== false && dev.cut !== "none") scr.createDiv({ cls: `vl-cut is-${dev.cut}` + (this.land ? " is-side" : "") });
+        if (o.bars !== false && safe.bottom) scr.createDiv({ cls: "vl-home" });
     }
     // Edit: the stage scrolls as far as what sits past the screen (notes, areas, drafts, items out of their block): the
     // page's padding grows by as much, the same on both sides, so the screen stays in the middle of what scrolls
@@ -4643,6 +4837,7 @@ class Editor {
         if (e.key === "Escape" && this.sel?.mark) { this.choose({ page: this.sel.page }); return true; }
         if (e.key === "Escape" && this.devOpen) { this.openDevice(false); return true; }
         if (e.key === "Escape" && this.lookOpen) { this.openLooks(false); return true; }
+        if (e.key === "Escape" && this.expOpen) { this.openExport(false); return true; }
         if (e.key === "Escape" && this.histOpen) { this.openHistory(false); return true; }
         if (is("ungroup") && editing) { this.ungroup(); return true; }
         if (is("group") && editing) { this.groupSel(); return true; }

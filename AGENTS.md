@@ -24,6 +24,7 @@ GitHub runs check, lint and build on every PR (`.github/workflows/check.yml`). R
 | `src/store.ts` | A doc as a folder: one JSON per screen, plus `_doc.json` |
 | `src/render.ts` | Drawing blocks and items, shared by the note preview and the editor |
 | `src/editor.ts` | The editor: stage, map, side panels, number boxes, colours |
+| `src/export.ts` | Export: a drawn screen as a PNG, a design as one JSON file, and where they are saved |
 | `src/main.ts` | Plugin entry, settings tab |
 | `src/devices.ts` | Phone sizes and safe areas |
 | `scripts/convert-frames.py` | Turns rects drawn as frames into block looks and text boxes (dry run by default) |

@@ -45,7 +45,7 @@ export const pageText = (p: Page) => {
 };
 // a screen's file as Vellum writes it (an agent's own layout of the same screen is the same screen)
 const tidy = (text: string) => { const p = parseDoc(`{"pages": [${text}]}`).doc.pages[0]; return p ? pageText(p) : text; };
-const fileName = (name: string) => name.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "Screen";
+export const fileName = (name: string) => name.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "Screen";
 
 export class FolderStore {
     files = new Map<string, string>();   // page id → its file, as loaded or last saved

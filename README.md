@@ -80,6 +80,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
 - <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Its own window**: the editor in a window of its own, one per design, its top bar as the window's bar; a bottom sheet on a phone.
 - <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **Themes**: a design's own colours and themes (light, dark, any name) for its screens, and a theme for the editor itself.
+- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **Export**: a screen, several, or the whole Map as PNG at 1×, 2× or 3×, or the design as one JSON file; into the vault, onto the computer, or copied.
 
 ## <img src="assets/icons/h/download.svg" width="18" height="19" alt=""> Install
 
@@ -271,7 +272,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 <details>
 <summary><b>Does Vellum use the network?</b></summary>
 
-Only to show a picture whose `src` is an `https://` address, as an image in a note would. Vellum makes no requests of its own.
+Only to show a picture whose `src` is an `https://` address, as an image in a note would; an exported picture leaves it out. Vellum makes no requests of its own.
 </details>
 
 <details>
