@@ -1257,7 +1257,7 @@ class Editor {
         if (bar) {
             const b = (text: string, label: string, act: () => void) => { const x = bar.createEl("button", { text, attr: { "aria-label": label } }); x.addEventListener("click", act); return x; };
             const z = (icon: string, label: string, f: number) => setIcon(b("", `${label} (${keyText("Mod")}+wheel)`, () => step(f)), icon);
-            z("minus", "Zoom out", 1 / 1.25); pct = bar.createSpan({ cls: "vl-zoom" }); z("plus", "Zoom in", 1.25);
+            z("minus", "Zoom out", 1 / 1.25); pct = b("", "Real size (100%)", () => step(real / look.tw)); pct.addClass("vl-zoom"); z("plus", "Zoom in", 1.25);
             btns.fit = b("Fit", `${cur.name}, all of it`, () => go("fit")); btns.width = b("Width", `${cur.name}, as wide as the frame`, () => go("width"));
             btns.full = b("Full", own ? "The whole branch it is in" : "The whole app", () => go("full"));
             back = b("", own ? `Back to ${own.name}` : "Back to the whole app", () => { cur = home; this.figAt = ""; sign(); go(first); (btns.full as HTMLElement).focus({ preventScroll: true }); }); setIcon(back, "rotate-ccw");
@@ -1417,7 +1417,9 @@ class Editor {
                 if (!R.isConnected) return;
                 window.cancelAnimationFrame(raf);
                 raf = window.requestAnimationFrame(() => {
-                    if ((this.v.fit || (this.v.map && this.v.mapFit !== false)) && this.pending === null) { this.drawPages(); if (this.v.fit) this.centreSoon(); }
+                    if (this.pending === null && this.mapStill()) this.mapRefit();
+                    else if ((this.v.fit || (this.v.map && this.v.mapFit !== false)) && this.pending === null) { this.drawPages(); if (this.v.fit) this.centreSoon(); }
+                    else this.drawZoom();   // (as wide as there is room for)
                 });
             }).observe(R);
         }
@@ -1527,24 +1529,33 @@ class Editor {
     }
     // Fit in the Map: the chosen screen's row as tall as the window allows, its
     // link above and its name under it, some room round it, then centred where the tree lets it (its edges stop the scroll)
-    // the Fit button and its key: each press the next one, which the button names. Edit and Show: Fit (the whole screen in
-    // the window), Width. The Map: Full (the chosen screen's whole tree), Fit (its row), Width. After a zoom by hand: Fit,
-    // in the Map Full. A phone's window is narrow, Fit about as wide: no Width there
-    fitNext(): "fit" | "width" | "full" {
-        const phone = Platform.isMobile;
-        if (!this.v.map) return this.v.fit && !this.v.fitW && !phone ? "width" : "fit";
-        return this.v.mapFit !== false ? "fit" : this.v.mapHow === "fit" && !phone ? "width" : "full";
+    // Fit (the whole screen in the window; in the Map its row), Width, and in the Map Full (the chosen screen's whole tree):
+    // which one is on. None after a zoom by hand
+    fitNow(): "fit" | "width" | "full" | "" {
+        if (!this.v.map) return !this.v.fit ? "" : this.v.fitW ? "width" : "fit";
+        return this.v.mapFit !== false ? "full" : this.v.mapHow ?? "";
     }
-    fitKey() {
-        const next = this.fitNext();
+    // the key: the next one; after a zoom by hand Fit, in the Map Full. A phone's window is narrow, Fit about as wide: no Width
+    fitNext(): "fit" | "width" | "full" {
+        const now = this.fitNow(), phone = Platform.isMobile;
+        if (!this.v.map) return now === "fit" && !phone ? "width" : "fit";
+        return now === "full" ? "fit" : now === "fit" && !phone ? "width" : "full";
+    }
+    fitKey() { this.fitTo(this.fitNext()); }
+    fitTo(how: "fit" | "width" | "full") {
         if (this.v.map) {
-            if (next === "full") { this.setView({ mapFit: true, mapHow: undefined }); this.drawPages(); }
+            if (how === "full") { this.setView({ mapFit: true, mapHow: undefined }); this.drawPages(); }
             else if (!this.current()) return;
-            else if (next === "fit") this.mapToCurrent(); else this.mapToWidth();
+            else if (how === "fit") this.mapToCurrent(); else this.mapToWidth();
             return;
         }
-        this.setView({ fit: true, fitW: next === "width" }); this.drawPages(); this.wAt = null; this.centrePhone();
+        if (how === "full") return;
+        this.setView({ fit: true, fitW: how === "width" }); this.drawPages(); this.wAt = null; this.centrePhone();
     }
+    // the Map at Fit or Width, not moved since: fitted again when its window changes
+    private mapHowAt: { l: number; t: number } | null = null;
+    private mapStill() { const w = this.wall, a = this.mapHowAt; return !!this.v.map && this.v.mapFit === false && !!this.v.mapHow && !!a && !!w?.isConnected && Math.hypot(w.scrollLeft - a.l, w.scrollTop - a.t) <= 2; }
+    private mapRefit() { if (this.v.mapHow === "width") this.mapToWidth(); else this.mapToCurrent(); }
     // Fit width: the screen as wide as the stage, from its top, scrolled up and down. In Edit and Show it stays on (a side
     // folded, the window resized, Edit to Show: fitted again, the same part of the screen at the top) until Fit or a zoom by
     // hand; in the Map, once, for the chosen screen, as Fit there
@@ -1560,11 +1571,12 @@ class Editor {
         this.setView({ mapFit: false, mapHow: "width" }); this.mapCentre();
         for (let i = 0; i < 2; i++) {
             const pw = ph()?.getBoundingClientRect().width ?? 0, want = w.clientWidth - 2 * WIDE; if (!pw || want <= 40) break;
-            this.setView({ mapTW: this.mapClamp(Math.floor(this.mapW() * (want / pw) * 10) / 10) });
+            this.setView({ mapTW: this.mapClamp(Math.min(2 * this.mapRef(), Math.floor(this.mapW() * (want / pw) * 10) / 10)) });   // up to 200 %, as Fit in Edit
             if (this.mapLay) this.mapLay(this.mapW()); else this.drawPages();
         }
         this.drawZoom(); this.mapCentre();
         const sp = this.mapSpan(); if (sp && sp.h > w.clientHeight - 64 - 48) w.scrollTop += sp.top - w.getBoundingClientRect().top - 24;
+        this.mapHowAt = { l: w.scrollLeft, t: w.scrollTop };
     }
     // Edit and Show: the stage scrolled so the screen is in its middle (as far as the stage's edges let it)
     centrePhone() {
@@ -1602,7 +1614,7 @@ class Editor {
             if (this.mapLay) this.mapLay(this.mapW()); else this.drawPages();
         }
         this.drawZoom();
-        this.mapCentre();
+        this.mapCentre(); this.mapHowAt = { l: w.scrollLeft, t: w.scrollTop };
     }
     // the chosen screen's row on the monitor: from its link label (the way to it, over it) to its name under it
     mapSpan(): { top: number; bottom: number; h: number } | null {
@@ -1831,14 +1843,19 @@ class Editor {
         }
         pill.createSpan({ cls: "vl-zsep" });
         this.btn(pill, "minus", "Zoom out (Ctrl+wheel)", () => this.zoomBy(1 / 1.25));
-        pill.createSpan({ cls: "vl-zoom", text: `${Math.round((this.v.map ? this.mapW() / this.mapRef() : this.v.zoom) * 100)}%` });
+        const at = this.v.map ? this.mapW() / this.mapRef() : this.v.zoom;
+        pill.createEl("button", { cls: "vl-zoom", text: `${Math.round(at * 100)}%`, attr: { "aria-label": "Real size (100%)" } }).addEventListener("click", () => this.zoomBy(1 / at));
         this.btn(pill, "plus", "Zoom in (Ctrl+wheel)", () => this.zoomBy(1.25));
-        // one button named for what it does, as its key: Fit, then Width; in the Map Fit, Width, then Full
-        const next = this.fitNext(), key = keyText(keyOf("fit")), map = !!this.v.map;
-        const say = next === "fit" ? map ? "Fit the chosen screen" : "Fit to the window" : next === "width" ? `${map ? "The chosen screen" : "The screen"} as wide as the window` : "Show the chosen screen's whole tree";
-        const fit = pill.createEl("button", { cls: "vl-zfit", text: next === "fit" ? "Fit" : next === "width" ? "Width" : "Full", attr: { "aria-label": `${say} (${key})` } });
-        fit.disabled = map && next !== "full" && !this.current();
-        fit.addEventListener("click", () => this.fitKey());
+        // Fit, Width, Full: the one that is on lit, the key steps through them; little room (a phone, a narrow window): one
+        // button, named for the next
+        const key = keyText(keyOf("fit")), map = !!this.v.map, now = this.fitNow(), one = Platform.isMobile || z.clientWidth < 800;
+        const NAMES = { fit: ["Fit", map ? "The chosen screen, all of it" : "The whole screen in the window"], width: ["Width", map ? "The chosen screen, as wide as the window" : "The screen, as wide as the window"], full: ["Full", map ? "The chosen screen's whole tree" : "The whole tree: in the Map"] } as const;
+        const fits = one ? pill : pill.createDiv({ cls: "vl-seg is-fits" });
+        for (const how of one ? [this.fitNext()] : ["fit", "width", "full"] as const) {
+            const off = how === "full" ? !map : map && !this.current(), next = how === this.fitNext();
+            const b = fits.createEl("button", { cls: (one ? "vl-zfit" : now === how ? "is-on" : "") + (off ? " is-off" : ""), text: NAMES[how][0], attr: { "aria-label": NAMES[how][1] + (next && !off ? ` (${key})` : "") } });
+            b.addEventListener("click", () => { if (!off) this.fitTo(how); });
+        }
         pill.createSpan({ cls: "vl-zsep" });
         this.btn(pill, "maximize-2", `Hide the bars (${keyText(keyOf("bars"))})`, () => this.setBars(false));
         if (!Platform.isMobile && this.root?.requestFullscreen) {
@@ -1941,7 +1958,9 @@ class Editor {
             this.remeasureSoon();
             return;
         }
-        const r0 = at ? this.wall?.querySelector<HTMLElement>(".vl-phone")?.getBoundingClientRect() : undefined;
+        // no pointer (the buttons): round the middle of the window, as in the Map
+        const s = this.wall?.getBoundingClientRect(); if (!at && s) at = { x: s.left + this.wall.clientWidth / 2, y: s.top + this.wall.clientHeight / 2 };
+        const r0 = this.wall?.querySelector<HTMLElement>(".vl-phone")?.getBoundingClientRect();
         this.setView({ fit: false, fitW: false, zoom: Math.min(ZOOMMAX, Math.max(0.1, Math.round(this.v.zoom * f * 100) / 100)) });
         this.drawPages();
         const r1 = r0 ? this.wall?.querySelector<HTMLElement>(".vl-phone")?.getBoundingClientRect() : undefined;
@@ -1976,7 +1995,7 @@ class Editor {
     // a side folded or opened: Edit and Show fit the screen to the room it leaves
     flipRail() { const open = !this.v.rail; if (open) { try { setLocal("vellum:railW", null); } catch { /* */ } } this.setView({ rail: open }); this.refitSides(); }
     flipPanel() { const open = this.v.panel === false; if (open) { try { setLocal("vellum:panelW", null); } catch { /* */ } } this.setView({ panel: open }); this.refitSides(); }
-    refitSides() { const fitted = !this.v.map; if (fitted) this.setView({ fit: true }); this.draw(); if (fitted) this.centreSoon(); }
+    refitSides() { const fitted = !this.v.map; if (fitted) this.setView({ fit: true }); const still = this.mapStill(); this.draw(); if (fitted) this.centreSoon(); else if (still) this.mapRefit(); }
     // the settings panel's toggle: dimmed and not clickable in Show and the Map, which have no settings panel
     panelBtn(parent: HTMLElement) {
         const none = this.v.show || this.v.map, shut = none || this.v.panel === false;
@@ -2071,7 +2090,7 @@ class Editor {
                 const sw = this.wall.clientWidth - (ph ? 44 : 64) - (ph ? 72 : 112), sh = this.wall.clientHeight - (bare ? 48 : ph ? 100 : 120);
                 if (this.v.fitW) {   // the same room in Edit and Show: its arrows fit in it
                     const ww = this.wall.clientWidth - 2 * WIDE;
-                    if (ww > 0) view.set(this.draftKey(), { ...this.v, zoom: Math.max(0.1, Math.min(ZOOMMAX, Math.floor(ww / W * 1000) / 1000)) });
+                    if (ww > 0) view.set(this.draftKey(), { ...this.v, zoom: Math.max(0.1, Math.min(2, Math.floor(ww / W * 1000) / 1000)) });
                 } else if (sw > 0 && sh > 0) view.set(this.draftKey(), { ...this.v, zoom: Math.max(0.2, Math.min(2, Math.floor(Math.min(sw / W, sh / H) * 100) / 100)) });
             }
             this.drawPage(this.shown(cur));

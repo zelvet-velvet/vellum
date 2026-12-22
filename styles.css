@@ -1145,6 +1145,10 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-zpill .vl-seg > button:not(.is-on) { color: var(--text-normal); opacity: 0.75; }
 .vl .vl-zpill .vl-seg > button:not(.is-on):hover { opacity: 1; }
 .vl .vl-zoom { font-weight: 600; }
+.vl .vl-zpill button.vl-zoom { min-width: 60px; height: 28px; padding: 0 4px; border: 0; box-shadow: none; background: transparent; border-radius: 8px; color: var(--text-normal); }
+.vl .vl-zpill button.vl-zoom:hover { background: var(--background-modifier-hover); }
+.vl .vl-zpill .vl-seg.is-fits > button { padding: 0 9px; }
+.vl .vl-zpill .vl-seg > button.is-off, .vl .vl-zpill .vl-seg > button.is-off:hover { opacity: 0.3; cursor: default; }   /* Full, in Edit and Show */
 
 /* Show: the screen as a preview. A quiet stage; the way here and the name above; the previous / next screen beside;
    what it opens and where it is in the list below */
