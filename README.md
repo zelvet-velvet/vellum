@@ -199,7 +199,7 @@ A screen is a few **blocks**, boxes on the phone. Each block holds **items**, pl
 ]}
 ```
 
-Show the screens in a note with a code block `vellum` holding `src: Vellum/Remote`; add the line `screen: home` (an `id` or a name) to show just that screen, read-only and as wide as the note, with a toolbar over it on hover: Open editor and arrows to the other screens (`toolbar: off` leaves it out); `zoom: 60%` draws it smaller, `zoom: fit` all of it at once. With `mode: map` it is the Map as a figure, of the whole app or, with `screen:`, of the branch that screen is in: drag it, <kbd>Ctrl</kbd> + wheel zooms, and its toolbar has **Fit** (the screen), **Width** (the screen, as wide as the frame) and **Full** (the branch). A click on a screen shows that one. `zoom:` sets how it opens (`fit`, `width`, `full` or `60%`), `height: 400` the frame's height; `names: off` leaves the screens' names out, `lines: off` the lines between them. Every field is below; agents have [their own guide](docs/for-agents.md).
+Show the screens in a note with a code block `vellum` holding `src: Vellum/Remote`; add the line `screen: home` (an `id` or a name) to show just that screen, read-only and as wide as the note, with a toolbar over it on hover: Open editor and arrows to the other screens (`toolbar: off` leaves it out); `zoom: 60%` draws it smaller, `zoom: fit` all of it at once. With `mode: map` it is the Map as a figure, of the whole app or, with `screen:`, of the branch that screen is in: drag it, <kbd>Ctrl</kbd> + wheel zooms, and its toolbar has **Fit** (the screen), **Width** (the screen, as wide as the frame) and **Full** (the branch). A click on a screen shows that one. It opens in Fit with `screen:`, else in Full, in a frame as tall as that needs; `zoom:` (`fit`, `width`, `full` or `60%`) and `height: 400` change both; `lock: on` (or the padlock in its toolbar) keeps the zoom as it is, while a drag and a click still move it; `names: off` leaves the screens' names out, `lines: off` the lines between them (the eye in the toolbar shows and hides them). Every field is below; agents have [their own guide](docs/for-agents.md).
 
 <details>
 <summary><b>Field reference</b></summary>
@@ -251,7 +251,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> | Edit · Show · Map |
 | <kbd>Q</kbd> or <kbd>[</kbd> · <kbd>E</kbd> or <kbd>]</kbd> | The screens list · the settings panel |
 | <kbd>T</kbd> · <kbd>G</kbd> | The previous · the next screen (up and down the screens list), in Edit and Show |
-| <kbd>F</kbd> | Fit to the window (in the Map: Fit or Full) |
+| <kbd>F</kbd> | Fit to the window, again: its width, from the top, for a tall screen (in the Map: Fit, Width, Full) |
 | Middle button, drag · <kbd>Ctrl</kbd> + wheel | Move the view · zoom at the pointer (up to 1600 %) |
 | <kbd>`</kbd> or <kbd>Ctrl</kbd> <kbd>.</kbd> · <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>F</kbd> | Hide the bars (in full screen: leave it) · full screen (on a Mac, <kbd>Ctrl</kbd> <kbd>Cmd</kbd> <kbd>F</kbd> too) |
 | <kbd>←</kbd> <kbd>→</kbd> in Show | The previous · the next screen |
