@@ -1090,7 +1090,10 @@ class NewDesign extends Modal {
         };
         const show = () => {
             const n = name(), there = !!n && taken(), other = pick.value === OTHER, bad = !device();
-            size.toggle(other); ok.disabled = !n || there || bad;
+            // the size is always in view (the device's own, dimmed), so nothing moves when it can be typed
+            for (const x of [wi, hi]) x.disabled = !other;
+            if (!other) { const d = deviceOf(pick.value); wi.value = String(d.w); hi.value = String(d.h); }
+            ok.disabled = !n || there || bad;
             where.setText(there ? `${this.home}/${n} is there already` : bad ? "A width and a height of 240 to 2560" : `Saved in ${this.home}${n ? `/${n}` : ""}`);
             where.toggleClass("is-bad", there || bad);
         };
