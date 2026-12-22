@@ -679,7 +679,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
     .vls-row > .vls-label > .vls-desc { grid-column: 2; }
     .vls-row > .vls-ctl { grid-column: 3; grid-row: 1 / span 2; }
     .vls-desc:empty { display: none; }
-    .vls-row:has(.vls-desc:empty) > .vls-ricon, .vls-row:has(.vls-desc:empty) > .vls-ctl { grid-row: 1; }
+    .vls-row.is-bare > .vls-ricon, .vls-row.is-bare > .vls-ctl { grid-row: 1; }
 }
 @container (max-width: 560px) {
     .vls-keygrid, .vls-keytop { grid-template-columns: minmax(0, 1fr); }
