@@ -20,7 +20,7 @@ Every panel uses one system. Reuse these before adding a control:
 For anything new, and for any part you change. Parts older than these rules are brought in line when they are next worked on.
 
 **Before and after**
-- A new panel or window, or a new layout for one, is mocked first, in Vellum's own design (`docs/design/Vellum/`, skill `vl-design`), and picked by the user. A small fix goes straight to code.
+- A new panel or window, or a new layout for one, is mocked first, in Vellum's own design (skill `vl-design`), and picked by the user. A small fix goes straight to code.
 - Afterwards, look at the real window in Obsidian (skill `vl-test`): at the user's window size, in a dark and a light editor theme.
 
 **Room**
