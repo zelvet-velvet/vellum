@@ -1,6 +1,6 @@
 ---
 name: vl-ui
-description: Vellum's editor UI. Use when changing panels, controls, colours, number boxes, toasts or anything else the user sees in src/editor.ts or styles.css.
+description: Vellum's editor UI and its design rules (spacing, sizes, words, buttons, windows). Use when changing panels, controls, colours, number boxes, toasts or anything else the user sees in src/editor.ts or styles.css.
 ---
 # The editor's UI
 
@@ -15,6 +15,49 @@ Every panel uses one system. Reuse these before adding a control:
 | `num()` + `numberExtras()` | A number box |
 | `colors()` / `openPicker()` | A colour bar, named tiles, the picker |
 | `hint(text, at)` | A small toast by the button that caused it |
+
+## Design rules
+For anything new, and for any part you change. Parts older than these rules are brought in line when they are next worked on.
+
+**Before and after**
+- A new panel or window, or a new layout for one, is mocked first and picked by the user. A small fix goes straight to code.
+- Afterwards, look at the real window in Obsidian (skill `vl-test`): at the user's window size, in a dark and a light editor theme.
+
+**Room**
+- No empty space without a reason. What a window holds shows without scrolling at its normal size; only a list that grows (screens, changes, colours) scrolls, inside its own frame.
+- Short of room: tighten the spacing first, then shorten the words, then use columns. Scrolling comes last.
+- Spacing is 2, 4, 6, 8 or 12 px, and one thing sets each gap. A row's `min-height`, its parent's `gap` and its own `margin` add up: three of them made 44 px rows out of 28 px ones.
+
+| Part | Size |
+| :--- | :--- |
+| A floating window | 320 px wide, 14 px at the sides, 12 px corners |
+| A row with a switch or a short value | 28 px high, no gap between rows |
+| A row with a box or a choice in it (`frow`) | 32 px high |
+| A button | 28 px high, 6 px corners |
+| A finger's target on a phone | 44 px |
+| A section | 8 px over its title, 6 px under it |
+
+**Words**
+- `--font-ui-smaller` for controls and labels, `--font-ui-small` for lists, `--font-ui-medium` for a window's title. No sizes of your own, except labels drawn on the stage.
+- A button names what it does in one or two words (Save, Copy, Revert), never "OK". The rest goes in its tooltip.
+- A note in a window is one short line. If it needs more, the control is unclear.
+- What happened is a small toast by its button (`hint`). An Obsidian notice only when something was left out or failed; it says what, and what to do.
+
+**Buttons**
+- One main button (`mod-cta`) a window, first in its row; then the other ways to do it; Cancel last. The phone's writing window keeps Cancel and Done at the two ends of its top bar.
+- Buttons in one row are the same width, on one line. If one wraps, shorten its words.
+- Words on the accent colour are bold (700), their icon 2.5 px: the accent is the user's, and thin dark words on it are hard to read.
+- What can't be undone is `mod-warning` and stands apart from the others.
+- A button that can't be used now is dimmed, not hidden, so the row doesn't move. Hidden only where it can never work (no file picker on a phone).
+
+**Windows in the editor**
+- They open under (or beside) their button, one at a time. A click outside, Esc or the button again closes them.
+- A title, a few faint words about what it covers, then ✕. The actions are in a foot under a line, always in view.
+- Choices are remembered on the device. They are not a change to the design: no undo step, no unsaved mark.
+
+**Colour**
+- Obsidian's variables only. The accent is for what is chosen, what is on and the main button, nothing else.
+- Mock, Changed and Edited keep their own colours everywhere, always with their word or icon beside them.
 
 ## Decisions already made (the user tried the alternatives)
 - **Number boxes** copy the amount tiles from the ZeLedger app: hold 280 ms and drag up or down; a click types. No arrows, and a plain pointer on hover: the up-down cursor shows only while dragging. During the drag only the value and its bubble update, with one debounced redraw of the phone; the value is saved on release. Labels sit on top and values align right, so nothing is cut off.
