@@ -2560,7 +2560,7 @@ class Editor {
             const g = at.createDiv({ cls: "vl-seg2" });
             for (const [v, text, tip] of opts) { const b = g.createEl("button", { cls: v === on ? "is-on" : "", attr: { "aria-label": tip ?? text, "aria-pressed": String(v === on) } }); b.createSpan({ text }); b.addEventListener("click", () => to(v)); }
         };
-        const sw = (label: string, on: boolean, to: (v: boolean) => void) => { const c = this.frow(sec, label); c.addClass("vl-expsw"); new ToggleComponent(c).setValue(on).onChange(to).toggleEl.setAttr("aria-label", label); };
+        const sw = (label: string, on: boolean, to: (v: boolean) => void) => { const c = this.frow(sec, label); c.parentElement?.addClass("is-switch"); new ToggleComponent(c).setValue(on).onChange(to).toggleEl.setAttr("aria-label", label); };
         let sec = this.section(body, "File");
         pick(sec, [["png", "PNG", "Pictures"], ["json", "JSON", "The design as data, in one file"]], x.kind, (v) => set({ kind: v as ExpCfg["kind"], ...(v === "json" && x.what === "map" ? { what: "all" as const } : {}) }));
         sec = this.section(body, "Screens");
@@ -2584,12 +2584,12 @@ class Editor {
         else if (json) sw("Drafts", x.mocks, (v) => set({ mocks: v }));
         // what comes out, and where to
         const pages = this.expPages(), n = json || x.what === "map" ? Math.min(1, pages.length) : pages.length, foot = w.createDiv({ cls: "vl-expfoot" });
-        foot.createDiv({ cls: "vl-frameinfo", text: !n ? "No screens to export." : `${n} ${n === 1 ? "file" : "files"} · in the vault: ${this.expDir()}. A file of the same name there is replaced.` });
+        foot.createDiv({ cls: "vl-frameinfo", text: !n ? "No screens to export." : `${n} ${n === 1 ? "file" : "files"} into ${this.expDir()}` });
         const acts = foot.createDiv({ cls: "vl-acts" });
-        const act = (icon: string, text: string, to: "vault" | "disk" | "copy") => { const b = acts.createEl("button", { cls: "vl-act" + (to === "vault" ? " mod-cta" : "") }); setIcon(b.createSpan(), icon); b.appendText(text); b.disabled = !n || this.expBusy; b.addEventListener("click", () => { void this.runExport(to); }); };
-        act("folder-down", "Save in the vault", "vault");
-        if (canPick(R.win)) act("hard-drive-download", "Save on the computer", "disk");
-        if (n === 1) act("copy", "Copy", "copy");
+        const act = (icon: string, text: string, to: "vault" | "disk" | "copy", tip: string) => { const b = acts.createEl("button", { cls: "vl-act" + (to === "vault" ? " mod-cta" : ""), attr: { "aria-label": tip } }); setIcon(b.createSpan(), icon); b.appendText(text); b.disabled = !n || this.expBusy; b.addEventListener("click", () => { void this.runExport(to); }); };
+        act("folder-down", "Save", "vault", `Save in the vault, in ${this.expDir()}. A file of the same name there is replaced`);
+        if (canPick(R.win)) act("hard-drive-download", "Save as…", "disk", "Save on the computer: choose where");
+        if (n === 1) act("copy", "Copy", "copy", json ? "Copy the JSON" : "Copy the picture");
         body.scrollTop = keep;
         const btn = this.bar?.querySelector<HTMLElement>(".vl-expbtn");
         if (!Platform.isMobile && btn) {

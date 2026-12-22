@@ -1447,16 +1447,22 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 
 /* Export: its window, and the place a picture is drawn in (out of sight, at its real size) */
 .vl-expwin { width: 320px; }
-.vl-expwin .vl-frow + .vl-frow, .vl-expwin .vl-seg2 + .vl-frow { margin-top: 6px; }
-.vl-expsw { justify-content: flex-end; }
+.vl-expwin .vl-devwinb { padding-bottom: 8px; }
+.vl-expwin .vl-sec { padding: 8px 0 2px; }
+.vl-expwin .vl-secb { gap: 0; }
+.vl .vl-expwin .vl-frow { min-height: 28px; }
+.vl .vl-expwin .vl-frow.is-switch { grid-template-columns: minmax(0, 1fr) auto; }
 .vl-explist { max-height: 180px; overflow-y: auto; margin-top: 6px; }
 .vl .vl-exprow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .vl .vl-exprow:hover { background: var(--background-modifier-hover); }
 .vl .vl-exprow.is-on { color: var(--text-normal); }
 .vl-expck { display: flex; flex: none; --icon-size: 15px; }
 .vl-exprow.is-on .vl-expck { color: var(--interactive-accent); }
-.vl-expfoot { padding: 10px 14px 14px; border-top: 1px solid var(--background-modifier-border); }
-.vl-expfoot .vl-acts { margin-top: 8px; }
+.vl-expfoot { padding: 8px 14px 12px; border-top: 1px solid var(--background-modifier-border); }
+.vl-expfoot .vl-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.vl .vl-expfoot .vl-acts > .vl-act { justify-content: center; white-space: nowrap; }
+.vl .vl-expfoot .vl-act.mod-cta { font-weight: 700; }   /* dark words on the accent: thin ones are hard to read */
+.vl .vl-expfoot .vl-act.mod-cta svg { stroke-width: 2.5px; }
 .vl-exporting { position: fixed; left: -100000px; top: 0; width: max-content; pointer-events: none; }
 .vl-expshot { position: relative; width: max-content; }
 .vl-exporting .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e; }
