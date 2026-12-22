@@ -17,6 +17,9 @@ export interface Item {
     // text
     // a text can have a box of its own (fill, stroke, sw, r, pad below): a chip, a tile, a button
     v?: string; size?: number; wt?: number; font?: string; color?: string; ls?: number; lh?: number; upper?: boolean;
+    // where the words sit in the text's own box (a w, an h of its own); none: across by the anchor (in a column, by its
+    // cross), down at the top, or in the middle of a box with a look
+    align?: "left" | "center" | "right"; valign?: "top" | "middle" | "bottom";
     // shapes (rect, ellipse, line)
     // r: one radius for every corner, or four, clockwise from the top left ([tl, tr, br, bl], as CSS border-radius)
     fill?: string; stroke?: string; sw?: number; r?: number | number[]; op?: number;
@@ -155,6 +158,19 @@ export const insetsOf = (v: unknown): Partial<Insets> | undefined => {
 // gravity as its two axes: -1 start, 0 middle, 1 end
 export const axes = (g: Gravity = "tl"): [number, number] => [g.includes("l") ? -1 : g.includes("r") ? 1 : 0, g.includes("t") ? -1 : g.includes("b") ? 1 : 0];
 export const gravityOf = (x: number, y: number): Gravity => GRAVITIES[(y + 1) * 3 + (x + 1)];
+
+// the anchor that matches where an item sits in its block, when its own does not (none: it does, or it can't be told): in the
+// middle, or at the far side. Across: not for one that takes most of the width. Down: only for one alone in its column (the
+// last of a stack is at the bottom because of those above it)
+export interface Seat { L: number; T: number; W: number; H: number }
+export const anchorFor = (it: Item, r: Seat, others: Seat[], W: number, H: number): Gravity | null => {
+    const [ax, ay] = axes(it.g);
+    const side = (a: number, b: number, now: number) => (Math.abs(a - b) <= 2 ? 0 : a <= b / 3 ? -1 : b <= a / 3 ? 1 : now);
+    const x = it.w === "fill" || r.W > W * 0.6 ? ax : side(r.L, W - r.L - r.W, ax);
+    const alone = !others.some((o) => o.L < r.L + r.W && o.L + o.W > r.L);
+    const y = it.h === "fill" || r.H > H * 0.6 || !alone ? ay : side(r.T, H - r.T - r.H, ay);
+    return x === ax && y === ay ? null : gravityOf(x, y);
+};
 
 // every item, nested ones too, with its parent list (to select, move up / down, delete)
 export const findItem = (items: Item[], id: string): { item: Item; list: Item[] } | null => {

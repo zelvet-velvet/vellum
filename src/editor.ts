@@ -1,6 +1,6 @@
 import { addIcon, App, FuzzySuggestModal, getIconIds, ItemView, Menu, MarkdownPostProcessorContext, MarkdownRenderChild, normalizePath, Notice, Platform, Plugin, Scope, setIcon, setTooltip, TFile, TFolder, ViewStateResult, WorkspaceLeaf , ToggleComponent } from "obsidian";
 import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type Device, type DeviceKind } from "./devices";
-import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
+import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
 import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, endsOf, joinLines, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { figOf, FolderStore, designIn, srcOf } from "./store";
@@ -5454,6 +5454,7 @@ class Editor {
         this.colors(this.section(body, "Background", true, { shut: true, hint: p.bg ?? was }), p.bg ?? was, (v) => { if (v === was) delete p.bg; else p.bg = v; });
         this.blockList(body, p);
         // the marks on this screen: notes, areas, guide lines (for you and the agent; never part of the design)
+        this.anchorNote(body, this.blocks(p), "Anchors");
         const list = this.marksOf(p), ms = this.section(body, "Marks", true, { shut: true, hint: list.length ? String(list.length) : "none" });
         for (const m of list) {
             const row = ms.createEl("button", { cls: "vl-markrow" });
@@ -5497,6 +5498,7 @@ class Editor {
         const it = this.section(body, "Items", true, { hint: String(b.items.length) });
         this.itemList(it, b, b.items);
         this.addButtons(it, b, b.items, ["text", "rect", "img", "icon", "line", "row", "col", "ellipse"]);
+        this.anchorNote(it, [b]);
         if (b.items.some((x) => x.type === "row" || x.type === "col" || x.type === "group")) this.actions(it, [["ungroup", "Ungroup all rows and columns", () => this.ungroupAll(p, [b])]]);
         this.lookControls(this.section(body, "Look", true, { shut: !lookOn(b), hint: lookHint(b) }), b, { sides: true });
         const n = this.section(body, "Note", true, { shut: true, hint: b.note ? b.note.split("\n")[0].slice(0, 26) : "empty" });
@@ -5839,6 +5841,7 @@ class Editor {
             this.num(r, "Size", () => it.size ?? 15, (v) => { it.size = v; }, { min: 4, max: 400 });
             this.num(r, "Spacing", () => it.ls ?? 0, (v) => { it.ls = v || undefined; }, { step: 0.01 });
             this.num(r, "Line", () => it.lh ?? 1.2, (v) => { it.lh = v; }, { step: 0.05, min: 0.5 });
+            this.alignSegs(s, b, it);
             // the case as a tile beside them: a click switches As typed / CAPITALS
             const cs = r.createDiv({ cls: "vl-num is-tog" + (it.upper ? " is-on" : ""), attr: { tabindex: "0", role: "button", "aria-label": it.upper ? "Case: CAPITALS (click: as typed)" : "Case: as typed (click: CAPITALS)" } });
             cs.createSpan({ cls: "vl-numl", text: "Case" });
@@ -6054,6 +6057,43 @@ class Editor {
             drop(); this.sel = { page: this.sel!.page, block: b.id, item: t.id };
         })]]);
     }
+    // where a text's words sit in its box, apart from its anchor: across, and down when it has a height
+    alignSegs(s: HTMLElement, b: Block, it: Item) {
+        const sized = (v: Item["w"]) => typeof v === "number" || v === "fill";
+        if (!sized(it.w) && !sized(it.h) && !(it.v ?? "").includes("\n")) return;   // as big as its words: nowhere to move them
+        const h = parentOf(b.items, it.id), ax = axes(it.g)[0], flow = h && h.type !== "group";
+        const across = flow ? (h.type === "col" ? ({ start: "left", center: "center", end: "right" } as const)[h.cross ?? "start"] : "left") : ax < 0 ? "left" : ax > 0 ? "right" : "center", down = it.fill || it.sw || it.pad ? "middle" : "top";
+        this.seg(s, [["left", "Left", "align-left"], ["center", "Centre", "align-center"], ["right", "Right", "align-right"]], it.align ?? across, (v) => { it.align = v === across ? undefined : v as Item["align"]; });
+        if (sized(it.h)) this.seg(s, [["top", "Top"], ["middle", "Middle"], ["bottom", "Bottom"]], it.valign ?? down, (v) => { it.valign = v === down ? undefined : v as Item["valign"]; });
+    }
+    // the items of a block whose anchor does not match where they sit, with the one that does
+    anchorsOff(b: Block): { it: Item; g: NonNullable<Item["g"]>; r: Box }[] {
+        const bEl = this.wall?.querySelector<HTMLElement>(`.vl-screen > .vl-block[data-block="${b.id}"]`); if (!bEl) return [];
+        const all = b.items.filter((x) => x.type !== "line").map((it) => ({ it, r: this.itemBox(bEl, b, it) })).filter((x): x is { it: Item; r: Box } => !!x.r && x.r.W > 0);
+        return all.flatMap(({ it, r }) => { const g = anchorFor(it, r, all.filter((o) => o.it !== it).map((o) => o.r), b.w, b.h); return g ? [{ it, g, r }] : []; });
+    }
+    // how many are off in these blocks, and one press for all
+    anchorNote(at: HTMLElement, blocks: Block[], title?: string) { this.onceDrawn(at, (at) => {
+        const list = blocks.flatMap((b) => this.anchorsOff(b).map((o) => ({ b, ...o }))); if (!list.length) return;
+        const s = title ? this.section(at, title) : at;
+        const names = list.slice(0, 3).map((o) => label(o.it)).join(", ") + (list.length > 3 ? "…" : "");
+        s.createDiv({ cls: "vl-frameinfo", text: `${list.length === 1 ? "1 item sits" : `${list.length} items sit`} away from the point it is anchored to: ${names}`.replace("items sit away from the point it is", "items sit away from the points they are") });
+        this.actions(s, [["anchor", list.length === 1 ? "Match its anchor" : "Match their anchors", () => this.matchAnchors(list)]]);
+    }); }
+    // a part of the panel that measures the screen: the panel is drawn just before it, so this waits for that (not for a frame)
+    onceDrawn(at: HTMLElement, fill: (at: HTMLElement) => void) { const d = at.createDiv({ cls: "vl-late" }); queueMicrotask(() => { if (d.isConnected) fill(d); }); }
+    // set them: nothing moves, and a text's lines keep the side they are on
+    matchAnchors(list: { b: Block; it: Item; g: NonNullable<Item["g"]>; r: Box }[]) {
+        this.edit(() => {
+            for (const { b, it, g, r } of list) {
+                const [ax, ay] = axes(g), was = axes(it.g)[0];
+                if (it.type === "text" && !it.align && was !== ax && (typeof it.w === "number" || (it.v ?? "").includes("\n"))) it.align = was < 0 ? "left" : was > 0 ? "right" : "center";
+                it.g = g;
+                if (it.w !== "fill") it.dx = tidy(ax < 0 ? r.L : ax > 0 ? b.w - r.L - r.W : r.L + r.W / 2 - b.w / 2);
+                if (it.h !== "fill") it.dy = tidy(ay < 0 ? r.T : ay > 0 ? b.h - r.T - r.H : r.T + r.H / 2 - b.h / 2);
+            }
+        });
+    }
     // a line's length and angle as numbers (0: to the right, 90: up): its end moves, or its start when the end is attached
     turnNums(s: HTMLElement, b: Block, it: Item) {
         const now = () => { const el = this.wall?.querySelector<HTMLElement>(`.vl-screen .vl-block[data-block="${b.id}"]`); return el ? this.lineAt(el, b, it) : null; };
@@ -6116,7 +6156,7 @@ class Editor {
             const [cx, cy] = axes(it.g);
             for (const g of GRAVITIES) {
                 const [ax, ay] = axes(g);
-                const d = pv.createEl("button", { cls: "vl-adot" + (g === (it.g ?? "tl") ? " is-on" : ""), attr: { "aria-label": `Anchor to the ${({ tl: "top left", t: "top", tr: "top right", l: "left", c: "middle", r: "right", bl: "bottom left", b: "bottom", br: "bottom right" } as Record<string, string>)[g]}${grp ? " of the group" : ""}` } });
+                const d = pv.createEl("button", { cls: "vl-adot" + (g === (it.g ?? "tl") ? " is-on" : ""), attr: { "aria-label": `Anchor to the ${GNAME[g]}${grp ? " of the group" : ""}` } });
                 Object.assign(d.style, { left: `${(ax + 1) * 50}%`, top: `${(ay + 1) * 50}%` });
                 d.addEventListener("click", () => this.edit(() => {
                     // the item stays where it is: its offset is worked out from the new point
@@ -6130,6 +6170,12 @@ class Editor {
                 const svg = pv.createSvg("svg", { cls: "vl-aline", attr: { width: fw * k, height: fh * k } });
                 svg.createSvg("line", { attr: { x1: px * fw * k, y1: py * fh * k, x2: (ib.L + px * ib.W) * k, y2: (ib.T + py * ib.H) * k } });
             }
+            // it sits in the middle or at the far side, but holds on to another point: said, with the way to set it
+            if (top) this.onceDrawn(s, (s) => {
+                const off = this.anchorsOff(b).find((o) => o.it === it); if (!off) return;
+                s.createDiv({ cls: "vl-frameinfo", text: `It sits at the ${GNAME[off.g]}, but is anchored to the ${GNAME[it.g ?? "tl"]}: it will not stay there when a size changes.` });
+                this.actions(s, [["anchor", `Anchor to the ${GNAME[off.g]}`, () => this.matchAnchors([{ b, ...off }])]]);
+            });
             // what the frame is: the diagram is the block (or group), not the item, which is the box in it
             if (!grp) s.createDiv({ cls: "vl-apvcap", text: `In ${b.name || "the block"}, ${fw} × ${fh}` });
             const nums = s.createDiv({ cls: "vl-nums is-four" });
@@ -6226,6 +6272,7 @@ const lookHint = (o: { fill?: string; sw?: number; sides?: string; r?: number | 
     return [f, line].filter(Boolean).join(" · ") || "none";
 };
 const RESIZE: ItemType[] = ["img", "rect", "ellipse"];   // items with corner handles
+const GNAME: Record<string, string> = { tl: "top left", t: "top", tr: "top right", l: "left", c: "middle", r: "right", bl: "bottom left", b: "bottom", br: "bottom right" };
 const tidy = (v: number) => Math.round(v * 2) / 2;   // half points: a 1 pt line's middle is on one
 // a thin line's start and end, from its box as drawn
 const lineEnds = (it: Item, r: { L: number; T: number; W: number; H: number }) => {
