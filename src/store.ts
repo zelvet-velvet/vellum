@@ -8,6 +8,11 @@ export const srcOf = (source: string): string | null => {
     const m = /^\s*src:\s*(.+?)\s*$/m.exec(source);
     return m && !source.trim().startsWith("{") ? normalizePath(m[1].replace(/^["']|["']$/g, "")) : null;
 };
+// `design: <name>`: the same by its name, found in the designs folder (Settings) or wherever it is (`src:` goes first)
+export const designIn = (source: string): string | null => {
+    const m = /^\s*design:\s*(.+?)\s*$/m.exec(source);
+    return m && !source.trim().startsWith("{") ? m[1].replace(/^["']|["']$/g, "") : null;
+};
 // the block shows one screen, as Show does: `mode: show`, and which one with `screen: <id or name>` (alone, it means the same;
 // none: the first). `mode: map`: the Map to look around in, of the whole app, or of the branch `screen:` is in, that one chosen; `names: off`: without the
 // screens' names; `lines: off`: without the tree's lines and the words on them; `zoom:` how it opens: fit (none, with `screen:`), full (none, without it), width, or a percentage of that screen's real size

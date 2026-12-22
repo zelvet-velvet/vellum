@@ -1,4 +1,4 @@
-import { addIcon, App, FuzzySuggestModal, Menu, normalizePath, Notice, Plugin, PluginSettingTab, setIcon, SliderComponent, TFile, TFolder, ToggleComponent } from "obsidian";
+import { addIcon, App, FuzzySuggestModal, Menu, Modal, normalizePath, Notice, Plugin, PluginSettingTab, setIcon, SliderComponent, TFile, TFolder, ToggleComponent } from "obsidian";
 import { EDIT_DEFAULT, EditCfg, FIXED_KEYS, KEY_ACTIONS, comboOf, keyOf, keyText, setKeys, LOOK_WORDS, openVellum, refreshAuto, registerVellum, setEdit, setSnap, SnapCfg, SNAP_DEFAULT, setMeasure, MeasureCfg, MEASURE_DEFAULT, STRIPES, hexOf, hsvToRgb, refreshLook, rgbToHsv } from "./editor";
 import { getLocal, setLocal, useApp } from "./local";
 import { coloursOfDoc, Doc, docColours, hasAuto } from "./model";
@@ -13,13 +13,14 @@ const ICON = `<g fill="none" stroke="currentColor" stroke-width="7.3" stroke-lin
 
 // Vellum: phone screens drawn and edited in a note (```vellum blocks). The look (named colours and fonts that items use)
 // comes from the settings; by default it follows the Obsidian theme.
-// folder: the screens the ribbon button opens (one JSON file per screen); made on the first save
+// home: the designs folder, one folder per design in it (one JSON file per screen); folder: the design used last, made on
+// its first save; opens: what the ribbon button opens: "last" that one, "ask" the list, else a design's folder
 // snap: how drags and resizes snap (to the grid, edges, middles, margins, other items)
 // edit: number boxes (the arrows' step, hold-and-drag)
 // ui: the editor's own colours that differ from Obsidian's (the rest follow it), the Obsidian chip of Editor theme;
 // uiThemes: the editor's named themes (Ledgerline light and dark to start), uiTheme the one in use ("": Obsidian); colors: the phones' named colours
-interface Settings { folder: string; colors: Record<string, string>; ui: Record<string, string>; uiThemes: Record<string, Record<string, string>>; uiTheme: string; fonts: Record<string, string>; snap: SnapCfg; measure: MeasureCfg; edit: EditCfg; keys: Record<string, string>; news: boolean; seen?: string; themeKeys?: string[] }   // news: what's new after an update; seen: the version it was last shown for; themeKeys: the colours of Vellum's own themes the saved copies were offered
-const DEFAULTS: Settings = { folder: "Vellum/App", colors: { ...BASE_THEME.colors }, ui: {}, uiThemes: structuredClone(EDITOR_THEMES), uiTheme: "", fonts: { ...BASE_THEME.fonts }, snap: { ...SNAP_DEFAULT }, measure: { ...MEASURE_DEFAULT }, edit: { ...EDIT_DEFAULT }, keys: {}, news: true };
+interface Settings { home: string; opens: string; folder: string; colors: Record<string, string>; ui: Record<string, string>; uiThemes: Record<string, Record<string, string>>; uiTheme: string; fonts: Record<string, string>; snap: SnapCfg; measure: MeasureCfg; edit: EditCfg; keys: Record<string, string>; news: boolean; seen?: string; themeKeys?: string[] }   // news: what's new after an update; seen: the version it was last shown for; themeKeys: the colours of Vellum's own themes the saved copies were offered
+const DEFAULTS: Settings = { home: "Vellum", opens: "last", folder: "Vellum/My design", colors: { ...BASE_THEME.colors }, ui: {}, uiThemes: structuredClone(EDITOR_THEMES), uiTheme: "", fonts: { ...BASE_THEME.fonts }, snap: { ...SNAP_DEFAULT }, measure: { ...MEASURE_DEFAULT }, edit: { ...EDIT_DEFAULT }, keys: {}, news: true };
 
 // the folder a path is in; none at the vault's root
 const parentOf = (path: string) => { const i = path.lastIndexOf("/"); return i > 0 ? path.slice(0, i) : null; };
@@ -42,7 +43,7 @@ export default class VellumPlugin extends Plugin {
     settings: Settings = structuredClone(DEFAULTS);
     async onload() {
         const saved = (await this.loadData()) as Partial<Settings> | null;
-        this.settings = { folder: saved?.folder || DEFAULTS.folder, colors: { ...DEFAULTS.colors, ...saved?.colors }, ui: { ...saved?.ui }, uiThemes: saved?.uiThemes ? { ...saved.uiThemes } : structuredClone(EDITOR_THEMES), uiTheme: saved?.uiTheme ?? "", fonts: { ...DEFAULTS.fonts, ...saved?.fonts }, snap: { ...SNAP_DEFAULT, ...saved?.snap }, measure: measureOf(saved?.measure), edit: { ...EDIT_DEFAULT, ...saved?.edit }, keys: { ...saved?.keys }, news: saved?.news ?? true, seen: saved?.seen };
+        this.settings = { home: saved?.home || (saved?.folder && parentOf(saved.folder)) || DEFAULTS.home, opens: saved?.opens || DEFAULTS.opens, folder: saved?.folder || DEFAULTS.folder, colors: { ...DEFAULTS.colors, ...saved?.colors }, ui: { ...saved?.ui }, uiThemes: saved?.uiThemes ? { ...saved.uiThemes } : structuredClone(EDITOR_THEMES), uiTheme: saved?.uiTheme ?? "", fonts: { ...DEFAULTS.fonts, ...saved?.fonts }, snap: { ...SNAP_DEFAULT, ...saved?.snap }, measure: measureOf(saved?.measure), edit: { ...EDIT_DEFAULT, ...saved?.edit }, keys: { ...saved?.keys }, news: saved?.news ?? true, seen: saved?.seen };
         // colours added to Vellum's own editor themes in an update (Mock, Changed, Edited) go into the saved copies once; one
         // taken out after that stays out
         const offered = new Set(saved?.themeKeys ?? (saved?.uiThemes ? Object.keys(EDITOR_THEMES.Light).filter((k) => !["mock", "changed", "edited"].includes(k)) : Object.keys(EDITOR_THEMES.Light)));
@@ -55,24 +56,26 @@ export default class VellumPlugin extends Plugin {
         if (added || !saved?.themeKeys) void this.save();
         useApp(this.app);
         addIcon("vellum", ICON);
-        registerVellum(this, () => { const t = uiInUse(this.settings); return { theme: this.theme(), ui: t.ui, mode: t.mode, onFolder: (dir) => { this.settings.folder = dir; void this.save(); } }; });
+        registerVellum(this, () => { const t = uiInUse(this.settings); return { theme: this.theme(), ui: t.ui, mode: t.mode, onFolder: (dir) => { this.settings.folder = dir; void this.save(); }, design: (name) => this.design(name), newDesign: () => this.newDesign() }; });
         // Obsidian's theme changed: the screens' copies of its colours need its new values
         this.registerEvent(this.app.workspace.on("css-change", () => { if (this.settings.uiTheme || Object.keys(this.settings.ui).length) refreshLook(); else refreshAuto(); }));
         setSnap(this.settings.snap, () => { void this.save(); });
         setEdit(this.settings.edit);
         setMeasure(this.settings.measure);
         setKeys(this.settings.keys);
-        // the editor straight on the screens folder: no note or block needed
+        // the editor straight on a design: no note or block needed
         this.addRibbonIcon("vellum", "Open Vellum", () => this.openScreens());
-        this.addCommand({ id: "open", name: "Open the screens", callback: () => this.openScreens() });
-        this.addCommand({ id: "open-folder", name: "Open screens from another folder", callback: () => new FolderPick(this.app, (f) => { this.settings.folder = f.path; void this.save().then(() => openVellum(f.path)); }).open() });
+        this.addCommand({ id: "open", name: "Open the editor", callback: () => this.openScreens() });
+        this.addCommand({ id: "new-design", name: "New design", callback: () => this.newDesign() });
+        this.addCommand({ id: "open-design", name: "Open a design", callback: () => this.pickDesign() });
+        this.addCommand({ id: "open-folder", name: "Open a design from any folder", callback: () => new FolderPick(this.app, (f) => { this.settings.folder = f.path; void this.save().then(() => openVellum(f.path)); }).open() });
         this.addCommand({ id: "ungroup-folder", name: "Ungroup every row and column in a folder of screens", callback: () => new FolderPick(this.app, (f) => { void this.ungroupFolder(f.path); }).open() });
-        // the guide for agents, written into the vault (no network): VELLUM.md beside the app folders (by itself when a new
-        // app is made in a folder that has none), or as a Claude Code skill
+        // the guide for agents, written into the vault (no network): VELLUM.md beside the designs (by itself when a new
+        // design is made in a folder that has none), or as a Claude Code skill
         storeHooks.newApp = async (dir) => { const up = parentOf(dir); if (up) await writeGuide(this.app, up, this.manifest.version); };
         this.addCommand({ id: "agent-guide", name: "Add the agent guide", callback: () => {
             const homes = this.vellumFolders();
-            new FolderPick(this.app, (f) => { void this.addGuide(f.path); }, homes.length ? homes : undefined, "The folder that holds your app folders (VELLUM.md goes in it)").open();
+            new FolderPick(this.app, (f) => { void this.addGuide(f.path); }, homes.length ? homes : undefined, "The folder that holds your designs (VELLUM.md goes in it)").open();
         } });
         this.addCommand({ id: "agent-skill", name: "Add the agent guide as a Claude Code skill", callback: () => { void writeSkill(this.app, this.manifest.version).then((p) => new Notice(`Vellum: the agent guide is in ${p}`), (e) => new Notice(`Vellum: could not write the skill (${String(e)})`)); } });
         this.addSettingTab(new VellumSettings(this.app, this));
@@ -88,20 +91,43 @@ export default class VellumPlugin extends Plugin {
         });
     }
     theme(): Theme { return { colors: { ...this.settings.colors }, fonts: { ...this.settings.fonts } }; }
-    // the screens folder; when it has none (an agent wrote them somewhere else), the folders that do (a _doc.json in
-    // them): one opens and becomes the screens folder, several are offered. None anywhere: the folder as set (made on save)
+    // a design by its name, for a block: in the designs folder, else the one of that name anywhere in the vault
+    design(name: string): { dir?: string; error?: string } {
+        const want = normalizePath(name), low = want.toLowerCase(), home = normalizePath(this.settings.home), all = this.appFolders().map((f) => f.path);
+        const at = all.find((p) => p === `${home}/${want}`) ?? all.find((p) => p.toLowerCase() === `${home}/${want}`.toLowerCase()); if (at) return { dir: at };
+        const same = all.filter((p) => p.split("/").pop()!.toLowerCase() === low);
+        if (same.length === 1) return { dir: same[0] };
+        if (same.length) return { error: `More than one design is called "${name}". Use one of these lines instead: ${same.map((p) => `src: ${p}`).join(", ")}` };
+        const here = all.filter((p) => p.startsWith(`${home}/`)).map((p) => p.slice(home.length + 1));
+        return { error: `No design "${name}" in ${home}. ${here.length ? `It has: ${here.sort((a, b) => a.localeCompare(b)).join(", ")}.` : "It has none yet."} For one in another folder: src: path/to/folder` };
+    }
+    // a new design in the designs folder: its name asked, the editor opened on it empty (its folder is made on the first save)
+    newDesign() {
+        new NewDesign(this.app, this.settings.home, (name) => { const dir = normalizePath(`${this.settings.home}/${name}`); this.settings.folder = dir; void this.save().then(() => openVellum(dir)); }).open();
+    }
+    // the designs in a list: those in the designs folder first
+    pickDesign() {
+        const home = `${normalizePath(this.settings.home)}/`, all = this.appFolders().sort((a, b) => Number(b.path.startsWith(home)) - Number(a.path.startsWith(home)) || a.path.localeCompare(b.path));
+        if (!all.length) { this.newDesign(); return; }
+        new FolderPick(this.app, (f) => { this.settings.folder = f.path; void this.save().then(() => openVellum(f.path)); }, all, "Open a design", home).open();
+    }
+    // the ribbon button: as set (a design gone since: the one used last). When that one has no screens (an agent wrote them
+    // somewhere else), the designs there are: one opens, several are offered. None anywhere: the editor, empty
     openScreens() {
         const has = (dir: string) => this.app.vault.getAbstractFileByPath(normalizePath(`${dir}/_doc.json`)) instanceof TFile;
         const use = (dir: string) => { this.settings.folder = dir; void this.save().then(() => openVellum(dir)); };
+        const { opens } = this.settings;
+        if (opens === "ask") { this.pickDesign(); return; }
+        if (opens !== "last" && has(opens)) { void openVellum(opens); return; }
         if (has(this.settings.folder)) { void openVellum(this.settings.folder); return; }
         const found = this.appFolders();
-        if (found.length === 1) { new Notice(`Vellum: screens found in ${found[0].path}, now the screens folder`); use(found[0].path); return; }
-        if (found.length > 1) { new FolderPick(this.app, (f) => use(f.path), found).open(); return; }
+        if (found.length === 1) { use(found[0].path); return; }
+        if (found.length > 1) { this.pickDesign(); return; }
         void openVellum(this.settings.folder);
     }
-    // the folders with a _doc.json in them: one per app
+    // the folders with a _doc.json in them: one per design
     appFolders(): TFolder[] { return this.app.vault.getFiles().filter((f) => f.name === "_doc.json").map((f) => f.parent).filter((f): f is TFolder => !!f && f.path !== "/"); }
-    // the folders that hold app folders (each app's parent; none at the vault's root): where VELLUM.md goes
+    // the folders that hold designs (each one's parent; none at the vault's root): where VELLUM.md goes
     vellumFolders(): TFolder[] { return [...new Set(this.appFolders().map((f) => f.parent).filter((f): f is TFolder => !!f && f.path !== "/"))]; }
     async addGuide(dir: string) {
         try {
@@ -529,13 +555,13 @@ class VellumSettings extends PluginSettingTab {
         const card = c.createDiv({ cls: "vls-card vls-studio" });
         const bar = card.createDiv({ cls: "vls-sbar" });
         const ag = bar.createDiv({ cls: "vls-sgrp" });
-        ag.createSpan({ cls: "vls-slabel", text: "App" });
-        const sel = ag.createEl("select", { cls: "dropdown", attr: { "aria-label": "Whose colours: every app's, or one app's themes" } });
-        sel.createEl("option", { value: "", text: "Every app" });
+        ag.createSpan({ cls: "vls-slabel", text: "Design" });
+        const sel = ag.createEl("select", { cls: "dropdown", attr: { "aria-label": "Whose colours: every design's, or one design's themes" } });
+        sel.createEl("option", { value: "", text: "Every design" });
         for (const a of apps) sel.createEl("option", { value: a, text: a.split("/").pop() || a, attr: { title: a } });
         sel.value = this.appDir;
         sel.addEventListener("change", () => { this.appDir = sel.value; this.appPart = undefined; try { setLocal(APP_KEY, this.appDir || null); } catch { /* */ } this.display(); });
-        if (this.appDir && this.appData?.dir !== this.appDir) { card.createDiv({ cls: "vls-intro", text: "Reading the app…" }); void this.readApp(this.appDir); return; }
+        if (this.appDir && this.appData?.dir !== this.appDir) { card.createDiv({ cls: "vls-intro", text: "Reading the design…" }); void this.readApp(this.appDir); return; }
         const co = card.createDiv({ cls: "vls-list" }), demo = createDiv();   // (no preview: the rows' hover outlines go nowhere)
         if (this.appDir) this.oneApp(bar, co, demo); else this.everyApp(co, demo);
     }
@@ -546,7 +572,7 @@ class VellumSettings extends PluginSettingTab {
         const list: Swatch[] = this.screenOrder(Object.keys(s.colors)).map((name) => name in DEFAULTS.colors
             ? { key: `s-${name}`, name, follow: DEFAULTS.colors[name], get: () => (s.colors[name] === DEFAULTS.colors[name] ? undefined : s.colors[name]), set: (v) => { s.colors[name] = v ?? DEFAULTS.colors[name]; } }
             : { key: `s-${name}`, name, get: () => s.colors[name], set: (v) => { if (v) s.colors[name] = v; }, drop: () => { delete s.colors[name]; } });
-        this.swatches(co, "Every app, unless it has a theme.", [["", [["", list]]]], [["s-text", "s-paper", 4.5, "paper"], ["s-dim", "s-paper", 3, "paper"]], changed, demo);
+        this.swatches(co, "Every design, unless it has a theme.", [["", [["", list]]]], [["s-text", "s-paper", 4.5, "paper"], ["s-dim", "s-paper", 3, "paper"]], changed, demo);
         this.addName(co, (n) => n in s.colors, (n) => { s.colors[n] = "#888888"; this.queueLook(); });
     }
     // the base names in the order they read on a screen, then any others
@@ -672,7 +698,7 @@ class VellumSettings extends PluginSettingTab {
         const og = createDiv({ cls: "vls-sgrp" });   // into the colours' bar below, once it is drawn
         if (names.length) {
             og.createSpan({ cls: "vls-slabel", text: "Default theme" });
-            const opens = og.createEl("select", { cls: "dropdown", attr: { "aria-label": "The theme the app opens in (its theme in _doc.json): the editor shows it first, an agent builds it as the default" } });
+            const opens = og.createEl("select", { cls: "dropdown", attr: { "aria-label": "The theme the design opens in (its theme in _doc.json): the editor shows it first, an agent builds it as the default" } });
             opens.createEl("option", { value: "", text: "Obsidian" });
             if (hasAuto(d)) opens.createEl("option", { value: "auto", text: "Auto (light / dark)" });
             for (const n of names) opens.createEl("option", { value: n, text: n });
@@ -683,7 +709,7 @@ class VellumSettings extends PluginSettingTab {
         if (!part) {
             const cb = co.createDiv({ cls: "vls-colbar" });
             if (og.childElementCount) cb.appendChild(og);
-            cb.createSpan({ text: "Set under Every app. + adds a theme." });
+            cb.createSpan({ text: "Set under Every design. + adds a theme." });
             const g = co.createDiv({ cls: "vls-groups" }).createDiv({ cls: "vls-group" });
             const look = docColours(d);
             for (const name of this.screenOrder(Object.keys(s.colors))) {
@@ -741,10 +767,16 @@ class VellumSettings extends PluginSettingTab {
         let part = "";
         if (tab === "general") {
             // General's parts as tabs of their own, one shown
-            part = this.subTabs(c, "vellum:setgeneral", [["screens", "Screens", "folder-open"], ["editing", "Editing", "mouse-pointer-2"], ["fonts", "Fonts", "type"], ["updates", "Updates", "sparkles"]]);
+            part = this.subTabs(c, "vellum:setgeneral", [["screens", "Designs", "folder-open"], ["editing", "Editing", "mouse-pointer-2"], ["fonts", "Fonts", "type"], ["updates", "Updates", "sparkles"]]);
             if (part === "screens") {
                 const sc = this.card(c, "");
-                this.input(this.row(sc, "Screens folder", "Opened by the ribbon button.", "folder-open", "One JSON file per screen, made on the first save. If it has no screens, Vellum offers the folders that do."), s.folder, (v) => { s.folder = v.trim().replace(/\/+$/, "") || DEFAULTS.folder; this.save(); }, { placeholder: "Vellum/App" });
+                this.input(this.row(sc, "Designs folder", "Where your designs live, a folder each.", "folder-open", "New designs go here, and a block in a note finds one by its name (design: Name). A design in another folder works too: src: path/to/folder in the block. Changing this moves no files."), s.home, (v) => { s.home = v.trim().replace(/^\/+|\/+$/g, "") || DEFAULTS.home; this.save(); }, { placeholder: DEFAULTS.home });
+                const op = this.row(sc, "Ribbon button opens", "The design you used last, a list, or one design.", "mouse-pointer-click").createEl("select", { cls: "dropdown", attr: { "aria-label": "What the ribbon button opens" } });
+                const list = this.plugin.appFolders().map((f) => f.path).sort((a, b) => a.localeCompare(b)), base = `${normalizePath(s.home)}/`;
+                op.createEl("option", { value: "last", text: "Last used" }); op.createEl("option", { value: "ask", text: "Ask each time" });
+                for (const p of list) op.createEl("option", { value: p, text: p.startsWith(base) ? p.slice(base.length) : p });
+                op.value = s.opens === "ask" || list.includes(s.opens) ? s.opens : "last";
+                op.addEventListener("change", () => { s.opens = op.value; this.save(); });
             } else if (part === "editing") {
                 // number boxes, marks
                 const ed = s.edit;
@@ -852,7 +884,7 @@ class VellumSettings extends PluginSettingTab {
         foot.createSpan({ text: "Back to Obsidian's colours and fonts." });
         const rb = foot.createEl("button", { cls: "mod-warning vls-follow" });
         setIcon(rb.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); rb.createSpan({ text: "Reset look" });
-        rb.addEventListener("click", () => { this.plugin.settings = { ...structuredClone(DEFAULTS), folder: s.folder, snap: s.snap, measure: s.measure, edit: s.edit }; this.queueLook(); this.display(); });
+        rb.addEventListener("click", () => { this.plugin.settings = { ...structuredClone(DEFAULTS), home: s.home, opens: s.opens, folder: s.folder, snap: s.snap, measure: s.measure, edit: s.edit }; this.queueLook(); this.display(); });
     }
 }
 const div = (p: HTMLElement, cls: string, text = "", use = "") => { const e = p.createDiv({ cls }); if (text) e.setText(text); if (use) e.setAttr("data-use", use); return e; };
@@ -865,8 +897,23 @@ const contrast = (a: number[], b: number[]) => { const x = luma(a), y = luma(b);
 
 // a folder of the vault, typed to find
 class FolderPick extends FuzzySuggestModal<TFolder> {
-    constructor(app: App, readonly pick: (f: TFolder) => void, readonly only?: TFolder[], hint?: string) { super(app); this.setPlaceholder(hint ?? (only ? "Screens found in these folders: open one" : "A folder of screens")); }
+    constructor(app: App, readonly pick: (f: TFolder) => void, readonly only?: TFolder[], hint?: string, readonly base = "") { super(app); this.setPlaceholder(hint ?? (only ? "Designs found in these folders: open one" : "A folder of screens")); }
     getItems() { return this.only ?? this.app.vault.getAllLoadedFiles().filter((f): f is TFolder => f instanceof TFolder && f.path !== "/"); }
-    getItemText(f: TFolder) { return f.path; }
+    getItemText(f: TFolder) { return this.base && f.path.startsWith(this.base) ? f.path.slice(this.base.length) : f.path; }
     onChooseItem(f: TFolder) { this.pick(f); }
+}
+// the name of a new design
+class NewDesign extends Modal {
+    constructor(app: App, readonly home: string, readonly make: (name: string) => void) { super(app); }
+    onOpen() {
+        this.titleEl.setText("New design");
+        const row = this.contentEl.createDiv({ cls: "vls-add" }), i = row.createEl("input", { type: "text", attr: { placeholder: "Name", "aria-label": "Name of the new design" } }), b = row.createEl("button", { cls: "mod-cta", text: "Create" });
+        const note = this.contentEl.createDiv({ cls: "vls-intro" }), name = () => i.value.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
+        const taken = () => !!this.app.vault.getAbstractFileByPath(normalizePath(`${this.home}/${name()}`));
+        const show = () => { const n = name(); b.disabled = !n || taken(); note.setText(!n ? `A folder in ${this.home}` : taken() ? `${this.home}/${n} is there already` : `${this.home}/${n}, made on the first save`); };
+        const go = () => { if (b.disabled) return; const n = name(); this.close(); this.make(n); };
+        i.addEventListener("input", show); i.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); go(); } }); b.addEventListener("click", go);
+        show(); i.focus();
+    }
+    onClose() { this.contentEl.empty(); }
 }

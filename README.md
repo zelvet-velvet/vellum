@@ -8,11 +8,11 @@
 
 Lay out an app's screens on a real device frame, in your vault: no design app, no website, no account. Each screen is a small JSON file, so your agent reads exactly where everything is and edits the same files you do.
 
-- **Any app**: a phone app, a desktop window, a web page or an Obsidian plugin. Several apps share a vault, each in its own folder.
+- **Any design**: a phone app, a desktop window, a web page, an Obsidian plugin, a report or a note's figures. Several designs share a vault, each in its own folder.
 - **Point and ask**: copy a block for the agent in one click, say what to change, watch the phone update.
 - **The whole flow**: the Map shows how the screens connect, so you and the agent work out the app's logic, not just its pixels.
 
-<p align="center"><img src="assets/editor.png" alt="The Vellum editor: the app at the top left with its drop-down, the screens list with the device at its foot, the phone with the holdings list chosen, its place and items in the panel on the right"></p>
+<p align="center"><img src="assets/editor.png" alt="The Vellum editor: the design at the top left with its drop-down, the screens list with the device at its foot, the phone with the holdings list chosen, its place and items in the panel on the right"></p>
 
 <table>
   <tr>
@@ -78,8 +78,8 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 - <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map and Show**: the screens as a tree, or one at a time as a preview with <kbd>←</kbd> <kbd>→</kbd> to the next.
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
-- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Its own window**: the editor in a window of its own, one per app, its top bar as the window's bar; a bottom sheet on a phone.
-- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **Themes**: an app's own colours and themes (light, dark, any name) for its screens, and a theme for the editor itself.
+- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Its own window**: the editor in a window of its own, one per design, its top bar as the window's bar; a bottom sheet on a phone.
+- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **Themes**: a design's own colours and themes (light, dark, any name) for its screens, and a theme for the editor itself.
 
 ## <img src="assets/icons/h/download.svg" width="18" height="19" alt=""> Install
 
@@ -89,7 +89,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 ## <img src="assets/icons/h/play.svg" width="14" height="19" alt=""> Quick start
 
-1. Click **Vellum** in the ribbon. The editor opens on `Screens/`.
+1. Click **Vellum** in the ribbon. The editor opens on a new, empty design (**New design**, in the list at its top left, starts another).
 2. **New Screen**, add a block, place items in it.
 3. **Ctrl+S** to save.
 
@@ -149,16 +149,16 @@ When I ask for options, make them as Vellum mocks, not as a web page.
 <details>
 <summary><b>What the agent guide teaches</b> (<code>VELLUM.md</code>, about 250 lines)</summary>
 
-- **Frame first**: the app's folder, its device and safe areas, its colours as theme names, before any screen.
+- **Frame first**: the design's folder, its device and safe areas, its colours as theme names, before any screen.
 - **One item per part**: each label, value, icon and button its own item, every block named, so you can choose and drag any of it.
 - **Read before writing**: the file again before each change, and change only what a reference or a mark points at.
 - **Options are mocks**, sub screens you compare in Vellum, not a web page.
 - **A change to a real screen waits for you**: its old copy goes in `_before/` until you accept or revert it.
-- **Your edits wait for the agent**: in an app built into code, a screen you change keeps its last built copy in `_edited/`, so "build my Vellum edits" is enough.
+- **Your edits wait for the agent**: in a design built into code, a screen you change keeps its last built copy in `_edited/`, so "build my Vellum edits" is enough.
 - **Build from the screens**: anchors are alignment, `dx dy` padding, `hug` / `fill` wrap and fill; colours and fonts are tokens.
 - **Keep them in step**: when the built app changes, its screens change too.
 
-It ships with Vellum as `VELLUM.md` in the folder that holds your apps (`Vellum/VELLUM.md`, beside `Vellum/Remote/`, `Vellum/Console/`), written when you make an app in a folder that has none; for apps made before, run **Vellum: Add the agent guide**. Point your agent to it once, e.g. a line in your `AGENTS.md` or `CLAUDE.md`. For Claude Code, **Add the agent guide as a Claude Code skill** (`.claude/skills/vellum/`) loads it by itself. Each copy matches the Vellum you have and is written again when Vellum updates; a `VELLUM.md` you wrote yourself is left alone. Online: [docs/for-agents.md](docs/for-agents.md).
+It ships with Vellum as `VELLUM.md` in the folder that holds your designs (`Vellum/VELLUM.md`, beside `Vellum/Remote/`, `Vellum/Console/`), written when you make a design in a folder that has none; for designs made before, run **Vellum: Add the agent guide**. Point your agent to it once, e.g. a line in your `AGENTS.md` or `CLAUDE.md`. For Claude Code, **Add the agent guide as a Claude Code skill** (`.claude/skills/vellum/`) loads it by itself. Each copy matches the Vellum you have and is written again when Vellum updates; a `VELLUM.md` you wrote yourself is left alone. Online: [docs/for-agents.md](docs/for-agents.md).
 </details>
 
 <details>
@@ -174,13 +174,13 @@ It ships with Vellum as `VELLUM.md` in the folder that holds your apps (`Vellum/
 
 ## <img src="assets/icons/h/braces.svg" width="16" height="19" alt=""> File format
 
-One folder per app, one small file per screen, the apps side by side with the agent guide:
+One folder per design, one small file per screen, the designs side by side with the agent guide. The folder that holds them is set in **Settings → Vellum → Designs folder** (`Vellum` at first), with what the ribbon button opens:
 
 ```text
 Vellum/
 ├─ VELLUM.md          the guide for agents
-└─ Remote/            an app
-   ├─ _doc.json       the device: size, safe areas, corner, status bar; the app's colours; the screen order
+└─ Remote/            a design
+   ├─ _doc.json       the device: size, safe areas, corner, status bar; the design's colours; the screen order
    ├─ Home.json       a screen
    ├─ Settings.json   another screen
    ├─ _before/        screens as they were before the agent changed them, until you accept or revert the change
@@ -199,7 +199,7 @@ A screen is a few **blocks**, boxes on the phone. Each block holds **items**, pl
 ]}
 ```
 
-Show the screens in a note with a code block `vellum` holding `src: Vellum/Remote`; add the line `screen: home` (an `id` or a name) to show just that screen, read-only and as wide as the note, with a toolbar over it on hover: Open editor and arrows to the other screens (`toolbar: off` leaves it out); `zoom: 60%` draws it smaller, `zoom: fit` all of it at once. With `mode: map` it is the Map as a figure, of the whole app or, with `screen:`, of the branch that screen is in: drag it, <kbd>Ctrl</kbd> + wheel zooms, and its toolbar has **Fit** (the screen), **Width** (the screen, as wide as the frame) and **Full** (the branch). A click on a screen shows that one. It opens in Fit with `screen:`, else in Full, in a frame as tall as that needs; `zoom:` (`fit`, `width`, `full` or `60%`) and `height: 400` change both; `lock: on` (or the padlock in its toolbar) keeps the zoom as it is, while a drag and a click still move it; `names: off` leaves the screens' names out, `lines: off` the lines between them (the eye in the toolbar shows and hides them). Every field is below; agents have [their own guide](docs/for-agents.md).
+Show the screens in a note with a code block `vellum` holding `design: Remote`, the design's name (`src: path/to/folder` for one outside the designs folder); add the line `screen: home` (an `id` or a name) to show just that screen, read-only and as wide as the note, with a toolbar over it on hover: Open editor and arrows to the other screens (`toolbar: off` leaves it out); `zoom: 60%` draws it smaller, `zoom: fit` all of it at once. With `mode: map` it is the Map as a figure, of the whole design or, with `screen:`, of the branch that screen is in: drag it, <kbd>Ctrl</kbd> + wheel zooms, and its toolbar has **Fit** (the screen), **Width** (the screen, as wide as the frame) and **Full** (the branch). A click on a screen shows that one. It opens in Fit with `screen:`, else in Full, in a frame as tall as that needs; `zoom:` (`fit`, `width`, `full` or `60%`) and `height: 400` change both; `lock: on` (or the padlock in its toolbar) keeps the zoom as it is, while a drag and a click still move it; `names: off` leaves the screens' names out, `lines: off` the lines between them (the eye in the toolbar shows and hides them). Every field is below; agents have [their own guide](docs/for-agents.md).
 
 <details>
 <summary><b>Field reference</b></summary>
@@ -207,7 +207,7 @@ Show the screens in a note with a code block `vellum` holding `src: Vellum/Remot
 | Level | Fields |
 | :--- | :--- |
 | **Doc** | `device` (a phone's id, or a custom size `custom-<w>x<h>`, ending `-tablet`, `-window` or `-web` for those: a window and a web page are square, with no bar and no safe areas); `safe`, `safeLand` (`top bottom left right`, each optional); `radius` (the screen's corner, `0` for a square screen; else the device's); `bar` (the status bar: `style` `ios`, `android` or `none`, `fill`, `ink`, `time`; as high as `safe.top` when that is set); `colors` (this app's colours by name, over the settings); `themes` (named palettes over those, `light`, `dark`…) and `theme` (the one it opens in, or `auto`: as Obsidian is light or dark; none: your Obsidian colours); `build` (`true`: the app is built into code, so your edits are kept in `_edited/` for the agent; set in History) |
-| **Page** | `id` (unique in the app, never changed; `order` in `_doc.json` lists these), `name`, `note`, `parent`, `link` (how you get there), `inherit` (`true`: the parent is its frame), `device`, `bg`, `mock`, `blocks`, `land` (the landscape layout), `marks` |
+| **Page** | `id` (unique in the design, never changed; `order` in `_doc.json` lists these), `name`, `note`, `parent`, `link` (how you get there), `inherit` (`true`: the parent is its frame), `device`, `bg`, `mock`, `blocks`, `land` (the landscape layout), `marks` |
 | **Block** | `id` (unique in the screen, never changed), `name`, `kind` (`hero nav card list tiles action float`), `note`, `x y w h` (screen points), `bleed` (`true`: may go into the safe areas; a block wholly outside the screen is a **draft**, kept beside it in the editor and not built), its own look: `fill stroke sw r` and `sides` (the outline on some sides only: `"b"`, `"tb"`…), `lock` (`true`: drawn, but a click on the screen goes through it; chosen from the Blocks list), `items` |
 | **Any item** | `id` (unique in the screen, never changed), `type` (`text rect ellipse line img icon row col group`), `g` (anchor: `tl t tr l c r bl b br`), `dx dy`, `w h` (a number, `"hug"` or `"fill"`; with `"fill"`, `dx` / `dy` is the margin at both ends and the anchor does not count on that side), `op` (opacity, 0 – 100: `40` is 40 %; a value under 1 is read as a fraction, `0.4` as 40 %), `note`, `lock` (as on a block) |
 | `text` | `v size wt font color ls lh upper`, and a box of its own: `fill stroke sw r pad` (a chip, a tile, a button; with a set `h` the text sits in its middle) |
@@ -220,7 +220,7 @@ Show the screens in a note with a code block `vellum` holding `src: Vellum/Remot
 
 **Frames.** A page with `"inherit": true` draws its parent's blocks under its own. An own block with the same `id` replaces the parent's one; the page stores only its own blocks.
 
-**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. An app can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen colours with the app chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor theme: Light and Dark to start (Ledgerline's colours, as in the pictures here), and any you add or copy. The editor theme never changes a screen.
+**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. A design can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen colours with the design chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor theme: Light and Dark to start (Ledgerline's colours, as in the pictures here), and any you add or copy. The editor theme never changes a screen.
 
 </details>
 
@@ -291,7 +291,7 @@ Blocks themselves sit at fixed positions on the screen, so the agent turns those
 <details>
 <summary><b>Can I use it for a desktop app or a web page?</b></summary>
 
-Yes. Give the folder a custom size, the window's own, as a window (`"device": "custom-1280x800-window"`, or Device → Custom → Window): a plain rectangle, with no bar and no safe areas. A screen can take another size of its own, for a dialog or a smaller window. Each app is its own folder, so a phone app and its desktop companion sit side by side in one vault.
+Yes. Give the folder a custom size, the window's own, as a window (`"device": "custom-1280x800-window"`, or Device → Custom → Window): a plain rectangle, with no bar and no safe areas. A screen can take another size of its own, for a dialog or a smaller window. Each design is its own folder, so a phone app and its desktop companion sit side by side in one vault.
 </details>
 
 <details>

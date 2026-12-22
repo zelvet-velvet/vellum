@@ -8,11 +8,11 @@
 
 於儲存庫內以真實裝置外框排版 app 畫面，不需另開設計工具、網站或註冊帳號。每個畫面存為一個小型 JSON 檔，agent 可得知每個元件的位置，並與你修改同一批檔案。
 
-- **不限 app 類型**：手機 app、桌面視窗、網頁與 Obsidian 外掛皆可。同一儲存庫可放多個 app，各自一個資料夾
+- **不限設計類型**：手機 app、桌面視窗、網頁、Obsidian 外掛、報告與筆記插圖皆可。同一儲存庫可放多個設計，各自一個資料夾
 - **指定元件提出修改**：一鍵複製 block 給 agent，說明要改的地方，於手機外框上確認結果
 - **完整流程**：Map 顯示畫面之間的連結，可與 agent 一起整理 app 的邏輯，而非只有排版
 
-<p align="center"><img src="assets/editor.png" alt="Vellum 編輯器：左上角為 app 名稱與下拉選單，畫面列表底部為裝置，手機上選取持股列表，右側面板為其位置與項目"></p>
+<p align="center"><img src="assets/editor.png" alt="Vellum 編輯器：左上角為設計名稱與下拉選單，畫面列表底部為裝置，手機上選取持股列表，右側面板為其位置與項目"></p>
 
 <table>
   <tr>
@@ -78,8 +78,8 @@
 
 - <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map 與 Show**：以樹狀檢視所有畫面，或逐一預覽，以 <kbd>←</kbd> <kbd>→</kbd> 切換
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **共用版型**：多個畫面共用同一版型，各畫面僅儲存修改的部分
-- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **獨立視窗**：編輯器於獨立視窗開啟，每個 app 一個視窗，頂列即視窗標題列；手機上設定收於底部面板
-- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **主題**：每個 app 可有自己的顏色與主題（淺色、深色或自訂名稱），編輯器本身也可另設主題
+- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **獨立視窗**：編輯器於獨立視窗開啟，每個設計一個視窗，頂列即視窗標題列；手機上設定收於底部面板
+- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **主題**：每個設計可有自己的顏色與主題（淺色、深色或自訂名稱），編輯器本身也可另設主題
 
 ## <img src="assets/icons/h/download.svg" width="18" height="19" alt=""> 安裝
 
@@ -89,7 +89,7 @@
 
 ## <img src="assets/icons/h/play.svg" width="14" height="19" alt=""> 快速開始
 
-1. 點選側邊欄的 **Vellum** 圖示，編輯器開啟 `Screens/` 資料夾
+1. 點選側邊欄的 **Vellum** 圖示，編輯器開啟空白的新設計（左上角清單中的 **New design** 可再新增）
 2. 點選 **New Screen** 新增畫面，新增區塊並放入元件
 3. 按 **Ctrl+S** 存檔
 
@@ -149,16 +149,16 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 <details>
 <summary><b>給 agent 的說明涵蓋哪些內容</b>（<code>VELLUM.md</code>，約 250 行）</summary>
 
-- **先設定外框**：先建立 app 資料夾、裝置與安全區域、以主題名稱定義顏色，再畫畫面
+- **先設定外框**：先建立設計的資料夾、裝置與安全區域、以主題名稱定義顏色，再畫畫面
 - **一個部件一個項目**：每個標籤、數值、圖示與按鈕各為一個項目，每個區塊都命名，方便選取與拖曳
 - **寫入前先讀取**：每次修改前重新讀取檔案，只修改參照或標註指出的部分
 - **方案以 mock 呈現**：以子畫面在 Vellum 中比較，不做成網頁
 - **修改正式畫面需經確認**：舊版本存於 `_before/`，直到你選擇 Accept 或 Revert
-- **你的修改等 agent 實作**：已實作成程式碼的 app 中，你修改過的畫面，上次實作時的版本存於 `_edited/`，只需說「實作我在 Vellum 的修改」
+- **你的修改等 agent 實作**：已實作成程式碼的設計中，你修改過的畫面，上次實作時的版本存於 `_edited/`，只需說「實作我在 Vellum 的修改」
 - **依畫面實作**：錨點即對齊，`dx dy` 為內距，`hug` / `fill` 對應包覆與填滿；顏色與字型為 token
 - **保持同步**：實作的 app 變更時，畫面一併更新
 
-說明隨 Vellum 提供，為存放各 app 的資料夾中的 `VELLUM.md`（`Vellum/VELLUM.md`，旁邊為 `Vellum/Remote/`、`Vellum/Console/`）。於尚無說明的資料夾新建 app 時自動寫入；既有的 app 請執行 **Vellum: Add the agent guide**。於自己的 `AGENTS.md` 或 `CLAUDE.md` 加一行指向此檔即可。Claude Code 可執行 **Add the agent guide as a Claude Code skill**（寫入 `.claude/skills/vellum/`），會自動載入。內容與目前安裝的 Vellum 版本一致，Vellum 更新時會一併重寫；自行撰寫的 `VELLUM.md` 不會被覆寫。線上版：[docs/for-agents.md](docs/for-agents.md)。
+說明隨 Vellum 提供，為存放各設計的資料夾中的 `VELLUM.md`（`Vellum/VELLUM.md`，旁邊為 `Vellum/Remote/`、`Vellum/Console/`）。於尚無說明的資料夾新建設計時自動寫入；既有的設計請執行 **Vellum: Add the agent guide**。於自己的 `AGENTS.md` 或 `CLAUDE.md` 加一行指向此檔即可。Claude Code 可執行 **Add the agent guide as a Claude Code skill**（寫入 `.claude/skills/vellum/`），會自動載入。內容與目前安裝的 Vellum 版本一致，Vellum 更新時會一併重寫；自行撰寫的 `VELLUM.md` 不會被覆寫。線上版：[docs/for-agents.md](docs/for-agents.md)。
 </details>
 
 <details>
@@ -174,17 +174,17 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 
 ## <img src="assets/icons/h/braces.svg" width="16" height="19" alt=""> 檔案格式
 
-每個 app 一個資料夾，每個畫面一個小檔案，各 app 與 agent 說明並列：
+每個設計一個資料夾，每個畫面一個小檔案，各設計與 agent 說明並列。存放設計的資料夾於 **Settings → Vellum → Designs folder** 設定（預設為 `Vellum`），側邊欄按鈕開啟的設計也在此設定：
 
 ```text
 Vellum/
 ├─ VELLUM.md          給 agent 的說明
-└─ Remote/            一個 app
+└─ Remote/            一個設計
    ├─ _doc.json       裝置：尺寸、安全區域、圓角、狀態列；App 的顏色；畫面順序
    ├─ Home.json       一個畫面
    ├─ Settings.json   另一個畫面
    ├─ _before/        agent 修改前的畫面，保留到你接受或復原該修改
-   └─ _edited/        僅限已實作成程式碼的 app：你修改前、上次實作時的畫面，保留到 agent 實作你的修改
+   └─ _edited/        僅限已實作成程式碼的設計：你修改前、上次實作時的畫面，保留到 agent 實作你的修改
 ```
 
 畫面由數個 **block** 組成，即手機上的方框。每個 block 內放 **item**，依錨點定位：
@@ -199,7 +199,7 @@ Vellum/
 ]}
 ```
 
-於筆記中以 `vellum` 程式碼區塊加上 `src: Vellum/Remote` 顯示畫面；再加一行 `screen: home`（`id` 或名稱）則只顯示該畫面，唯讀並符合筆記寬度，滑鼠移入時上方顯示工具列，可開啟編輯器或切換其他畫面（`toolbar: off` 可關閉）；`zoom: 60%` 可縮小，`zoom: fit` 可一次顯示整個畫面。加上 `mode: map` 則顯示 Map，可為整個 app，或搭配 `screen:` 只顯示該畫面所在的分支：可拖曳移動，<kbd>Ctrl</kbd> + 滾輪縮放，工具列有 **Fit**（該畫面）、**Width**（該畫面符合框寬）與 **Full**（整個分支）。點選畫面即可切換到該畫面。有 `screen:` 時以 Fit 開啟，否則為 Full，框高隨之調整；可用 `zoom:`（`fit`、`width`、`full` 或 `60%`）與 `height: 400` 變更；`lock: on`（或工具列的鎖頭）可鎖定縮放，仍可拖曳移動與點選畫面；`names: off` 可隱藏畫面名稱，`lines: off` 可隱藏連接線（工具列的眼睛可切換）。所有欄位列於下方；agent 另有[專用說明](docs/for-agents.md)。
+於筆記中以 `vellum` 程式碼區塊加上 `design: Remote`（設計名稱；不在設計資料夾內則用 `src: 資料夾路徑`）顯示畫面；再加一行 `screen: home`（`id` 或名稱）則只顯示該畫面，唯讀並符合筆記寬度，滑鼠移入時上方顯示工具列，可開啟編輯器或切換其他畫面（`toolbar: off` 可關閉）；`zoom: 60%` 可縮小，`zoom: fit` 可一次顯示整個畫面。加上 `mode: map` 則顯示 Map，可為整個設計，或搭配 `screen:` 只顯示該畫面所在的分支：可拖曳移動，<kbd>Ctrl</kbd> + 滾輪縮放，工具列有 **Fit**（該畫面）、**Width**（該畫面符合框寬）與 **Full**（整個分支）。點選畫面即可切換到該畫面。有 `screen:` 時以 Fit 開啟，否則為 Full，框高隨之調整；可用 `zoom:`（`fit`、`width`、`full` 或 `60%`）與 `height: 400` 變更；`lock: on`（或工具列的鎖頭）可鎖定縮放，仍可拖曳移動與點選畫面；`names: off` 可隱藏畫面名稱，`lines: off` 可隱藏連接線（工具列的眼睛可切換）。所有欄位列於下方；agent 另有[專用說明](docs/for-agents.md)。
 
 <details>
 <summary><b>欄位說明</b></summary>
@@ -291,7 +291,7 @@ Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改�
 <details>
 <summary><b>可否用於桌面 app 或網頁？</b></summary>
 
-可以。將資料夾設為視窗本身的自訂尺寸並選「視窗」（`"device": "custom-1280x800-window"`，或 Device → Custom → Window），即為無圓角、無狀態列與安全區域的矩形。單一畫面可另設尺寸，用於對話框或較小的視窗。每個 app 各自一個資料夾，手機 app 與其桌面端可並存於同一儲存庫。
+可以。將資料夾設為視窗本身的自訂尺寸並選「視窗」（`"device": "custom-1280x800-window"`，或 Device → Custom → Window），即為無圓角、無狀態列與安全區域的矩形。單一畫面可另設尺寸，用於對話框或較小的視窗。每個設計各自一個資料夾，手機 app 與其桌面端可並存於同一儲存庫。
 </details>
 
 <details>

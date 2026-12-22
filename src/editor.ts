@@ -3,7 +3,7 @@ import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type D
 import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
 import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
-import { figOf, FolderStore, srcOf } from "./store";
+import { figOf, FolderStore, designIn, srcOf } from "./store";
 import { describeEdit, summarise } from "./diff";
 import { canUngroup, ungroupBlock } from "./flatten";
 import { Box, Edges, gapStops, GapStop, nearStop, sameGaps, sameSize } from "./snapgap";
@@ -14,8 +14,9 @@ import { anyOn, compOn, drawOverlay, OvlCfg, overlayLines, ovlOf, OVL_COLORS, ra
 // from their gravity point), a block's corner resizes it; the panel shows only what is chosen, as controls (no syntax).
 // Keys: arrows nudge 1 px (shift 4), Delete, Ctrl+Z / Ctrl+Shift+Z, Ctrl+D duplicate, Ctrl+S save, Esc goes up a level (never out of the editor).
 // Unsaved work is kept on the device (Obsidian's local storage, per vault) until saved into the note.
-// ui: the editor's own colours that differ from Obsidian's; onFolder: the editor switched to another app's folder
-export interface VellumHost { theme?: Partial<Theme>; kinds?: Kind[]; ui?: Record<string, string>; mode?: "light" | "dark"; onFolder?: (dir: string) => void }
+// ui: the editor's own colours that differ from Obsidian's; onFolder: the editor switched to another design's folder; design: a
+// design's folder by its name; newDesign: asks for a name and opens it
+export interface VellumHost { theme?: Partial<Theme>; kinds?: Kind[]; ui?: Record<string, string>; mode?: "light" | "dark"; onFolder?: (dir: string) => void; design?: (name: string) => { dir?: string; error?: string }; newDesign?: () => void }
 
 // snapping while dragging / resizing: to the grid, and (on) to the edges and middles of the frame (an item's block, a
 // block's screen and safe area), margin lines inside it and the other items / blocks; Alt: none (1 px). Set in the plugin's
@@ -276,7 +277,7 @@ class VellumWindow extends ItemView {
             const gone = !editors.has(k) && dir !== "" && !(await folderThere(this.app, dir));
             const ed = gone ? undefined : editors.get(k) ?? (dir ? await folderEditor(dir) : undefined);
             if (ed) { this.frame(); ed.mount(this.contentEl); this.raiseAfterReload(); }
-            else { this.contentEl.empty(); this.contentEl.createDiv({ cls: "vl-err", text: gone ? `The folder ${dir} is gone: it was moved or deleted. Close this window and open the app again.` : "Open the note with this Vellum block, then Open editor." }); }
+            else { this.contentEl.empty(); this.contentEl.createDiv({ cls: "vl-err", text: gone ? `The folder ${dir} is gone: it was moved or deleted. Close this window and open the design again.` : "Open the note with this Vellum block, then Open editor." }); }
         }
         return super.setState(state, result);
     }
@@ -577,7 +578,7 @@ class Editor {
         b.createSpan({ cls: "vl-lookbart", text: "Colours changed" });
         const rs = b.createEl("button", { cls: "vl-lookrs", attr: { "aria-label": "Every colour and theme back as last saved" } }); setIcon(rs.createSpan(), "rotate-ccw"); rs.appendText("Reset");
         rs.addEventListener("click", () => this.resetColours());
-        const sv = b.createEl("button", { cls: "vl-looksv mod-cta", attr: { "aria-label": "Write the colours and themes to the app's _doc.json (the screens are saved apart)" } }); setIcon(sv.createSpan(), "save"); sv.appendText("Save colours");
+        const sv = b.createEl("button", { cls: "vl-looksv mod-cta", attr: { "aria-label": "Write the colours and themes to the design's _doc.json (the screens are saved apart)" } }); setIcon(sv.createSpan(), "save"); sv.appendText("Save colours");
         sv.addEventListener("click", () => { void this.saveColours().catch((e: Error) => new Notice(`Vellum: colours not saved (${e.message})`)); });
     }
     draftKey() { return this.fig ? `vellum-fig:${this.figId}` : this.store ? `vellum:${this.store.dir}` : `vellum:${this.ctx!.sourcePath}:${this.doc.id}`; }
@@ -1310,8 +1311,8 @@ class Editor {
             const z = (icon: string, label: string, f: number) => setIcon(b("", `${label} (${keyText("Mod")}+wheel)`, () => step(f)), icon);
             z("minus", "Zoom out", 1 / 1.25); pct = b("", "Real size (100%)", () => step(real / look.tw)); pct.addClass("vl-zoom"); z("plus", "Zoom in", 1.25);
             btns.fit = b("Fit", `${cur.name}, all of it`, () => go("fit")); btns.width = b("Width", `${cur.name}, as wide as the frame`, () => go("width"));
-            btns.full = b("Full", own ? "The whole branch it is in" : "The whole app", () => go("full"));
-            back = b("", own ? `Back to ${own.name}` : "Back to the whole app", () => { cur = home; this.figAt = ""; sign(); if (look.lock) middle(); else go(first); (look.lock ? lock : btns.full as HTMLElement).focus({ preventScroll: true }); }); setIcon(back, "rotate-ccw");
+            btns.full = b("Full", own ? "The whole branch it is in" : "The whole design", () => go("full"));
+            back = b("", own ? `Back to ${own.name}` : "Back to the whole design", () => { cur = home; this.figAt = ""; sign(); if (look.lock) middle(); else go(first); (look.lock ? lock : btns.full as HTMLElement).focus({ preventScroll: true }); }); setIcon(back, "rotate-ccw");
             // the lock: the zoom stays as it is; a drag and a click on a screen still move the Map. Not kept: the note opens as `lock:` says
             const sized = Array.from(bar.querySelectorAll<HTMLButtonElement>("button:not(.is-open)")).filter((x) => x !== back);
             const lock = b("", "", () => { look.lock = !look.lock; held(); }), held = () => {
@@ -1747,8 +1748,8 @@ class Editor {
         const mine = this.stale, now = this.doc, text = (p?: Page) => (p ? JSON.stringify(p) : ""), part = this.staleIds;
         const ids = part ?? [...new Set([...mine.pages, ...now.pages].map((p) => p.id))].filter((id) => text(mine.pages.find((p) => p.id === id)) !== text(now.pages.find((p) => p.id === id)));
         const names = ids.map((id) => (mine.pages.find((p) => p.id === id) ?? now.pages.find((p) => p.id === id))?.name ?? id);
-        if (part && this.staleKeys.length) names.push("the app's settings");
-        const what = names.length ? (names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")) : "the app's settings";
+        if (part && this.staleKeys.length) names.push("the design's settings");
+        const what = names.length ? (names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")) : "the design's settings";
         const s = this.root.createDiv({ cls: "vl-stale" });
         setIcon(s.createSpan({ cls: "vl-stalei" }), "alert-triangle");
         const t = s.createSpan({ cls: "vl-stalet" });
@@ -1835,7 +1836,7 @@ class Editor {
             const up = () => { if (set.win && set.win !== window && set.win !== mine) toScreenOf(set.win, mine); raise(set.win ?? window); };
             up(); for (const ms of [120, 400]) window.setTimeout(up, ms);
         });
-        const cb = this.btn(r, "palette", this.themeName() ? `This app's colours and themes (${this.pickedTheme() === "auto" ? "Auto · " : ""}${this.themeName()})` : "This app's colours and themes", () => this.openLooks(!this.lookOpen));
+        const cb = this.btn(r, "palette", this.themeName() ? `This design's colours and themes (${this.pickedTheme() === "auto" ? "Auto · " : ""}${this.themeName()})` : "This design's colours and themes", () => this.openLooks(!this.lookOpen));
         cb.addClass("vl-themebtn"); cb.toggleClass("is-on", this.lookOpen);
         this.histBtn(r, false); this.histBtn(r, true);
         const sv = r.createEl("button", { cls: "vl-save is-savebtn" + (this.dirty ? " is-dirty" : ""), attr: { "aria-label": `Save into the note (${keyText(keyOf("save"))})` } });
@@ -2180,7 +2181,7 @@ class Editor {
         if (this.wide() && wasW !== `${cur?.id} ${this.v.zoom}`) this.centrePhone();   // fitted anew: in its place at once
         this.ringChanged();
     }
-    // the app switcher at the top of the screens list: every folder in the vault with a _doc.json (one folder per app),
+    // the app switcher at the top of the screens list: every folder in the vault with a _doc.json (one folder per design),
     // shown when there are two or more. Each keeps its own device, last screen and unsaved edits
     apps(): string[] {
         const dir = this.store?.dir; if (dir === undefined) return [];
@@ -2189,14 +2190,13 @@ class Editor {
         return apps.sort((a, b) => a.localeCompare(b));
     }
     appMenu: Menu | null = null;   // the app list, while open
-    // the top bar (computer): the app's name, which opens the list of the others
+    // the top bar (computer): the design's name, which opens the list of the others and New design
     drawAppBtn(l: HTMLElement) {
         const dir = this.store!.dir, apps = this.apps(), many = apps.length > 1;
-        const b = l.createEl("button", { cls: "vl-appbtn" + (many ? "" : " is-one") });
+        const b = l.createEl("button", { cls: "vl-appbtn" });
         b.createSpan({ cls: "vl-pg", text: dir.split("/").pop() || dir });
-        if (!many) { b.disabled = true; setTooltip(b, dir); return; }
         setIcon(b.createSpan({ cls: "vl-chev" }), "chevron-down");
-        setTooltip(b, `${dir}: switch to another app (Ctrl+click one: in a new window)`, { placement: "bottom" });
+        setTooltip(b, many ? `${dir}: switch to another design (Ctrl+click one: in a new window)` : dir, { placement: "bottom" });
         // one list at a time: a click on the name again closes it. The editor keeps its clicks to itself (so Obsidian's menu
         // never hears a click elsewhere): a press anywhere but the list closes it, caught first on the window
         b.addEventListener("click", (e) => {
@@ -2215,6 +2215,8 @@ class Editor {
                 m.addSeparator();
                 for (const a of others) m.addItem((i) => i.setTitle(`Open ${name(a)} in a new window`).setIcon("external-link").onClick(() => { void this.appWindow(a); }));
             }
+            m.addSeparator();
+            m.addItem((i) => i.setTitle("New design").setIcon("plus").onClick(() => ref?.host().newDesign?.()));
             const out = (ev: PointerEvent) => { const t = ev.target as HTMLElement | null; if (!t?.closest(".menu, .vl-appbtn")) m.hide(); };
             doc.addEventListener("pointerdown", out, true);
             m.onHide(() => { doc.removeEventListener("pointerdown", out, true); if (this.appMenu === m) this.appMenu = null; b.removeClass("is-on"); });
@@ -2615,7 +2617,7 @@ class Editor {
         plus.addEventListener("click", () => field(plus, "", (n) => { this.edit(() => { d.themes = { ...themes, [n]: part ? { ...docColours(d, part) } : seed() }; }); show(n); }));
         if (names.length) {
             const opts: [string, string][] = [["", "Obsidian"], ...(hasAuto(d) ? [["auto", "Auto (light / dark)"] as [string, string]] : []), ...names.map((n) => [n, n] as [string, string])];
-            this.menu(this.frow(ts, "Default"), opts, d.theme && (d.theme === "auto" ? hasAuto(d) : d.theme in themes) ? d.theme : "", (v) => { if (v) d.theme = v; else delete d.theme; }, "Default theme: the one the app opens in (its theme in _doc.json)");
+            this.menu(this.frow(ts, "Default"), opts, d.theme && (d.theme === "auto" ? hasAuto(d) : d.theme in themes) ? d.theme : "", (v) => { if (v) d.theme = v; else delete d.theme; }, "Default theme: the one the design opens in (its theme in _doc.json)");
         }
 
         // the colours of the theme shown: a tile that opens the picker. A theme sets every colour itself (none falls back
@@ -2684,7 +2686,7 @@ class Editor {
                 }));
             });
         }
-        if (!part) { cs.createDiv({ cls: "vl-lookhint is-under", text: "Set in Settings → Vellum → Screen colours. Add a theme (+) for colours of this app's own." }); return; }
+        if (!part) { cs.createDiv({ cls: "vl-lookhint is-under", text: "Set in Settings → Vellum → Screen colours. Add a theme (+) for colours of this design's own." }); return; }
         // a colour name of the app's own (a brand colour…), in every theme
         const add = cs.createDiv({ cls: "vl-lookadd" });
         const ai = add.createEl("input", { cls: "vl-lookname", attr: { type: "text", spellcheck: "false", placeholder: "A new colour name" } });
@@ -2701,8 +2703,8 @@ class Editor {
         const dir = this.store?.dir, apps = this.apps();
         if (dir === undefined || apps.length < 2) return;
         const r = box.createDiv({ cls: "vl-apps" });
-        r.createSpan({ cls: "vl-sech", text: "App" });
-        const m = r.createEl("select", { cls: "dropdown vl-menu2", attr: { "aria-label": "Switch to another app's screens" } });
+        r.createSpan({ cls: "vl-sech", text: "Design" });
+        const m = r.createEl("select", { cls: "dropdown vl-menu2", attr: { "aria-label": "Switch to another design's screens" } });
         for (const a of apps) m.createEl("option", { value: a, text: a.split("/").pop() || a, attr: { title: a } });
         m.value = dir;
         m.addEventListener("change", () => { void this.switchApp(m.value); });
@@ -2840,7 +2842,7 @@ class Editor {
         const w = (this.devWin = R.createDiv({ cls: "vl-devwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Device" } }));
         const head = w.createDiv({ cls: "vl-devwinh" });
         head.createSpan({ text: "Device" });
-        head.createSpan({ cls: "vl-devwinsub", text: "every screen of this app" });
+        head.createSpan({ cls: "vl-devwinsub", text: "every screen of this design" });
         this.btn(head, "x", "Close (Esc)", () => this.openDevice(false)).addClass("vl-close");
         const body = w.createDiv({ cls: "vl-devwinb" });
         this.devicePanel(body, p);
@@ -6110,7 +6112,8 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     window.addEventListener("beforeunload", noteFocus);
     plugin.register(() => window.removeEventListener("beforeunload", noteFocus));
     plugin.registerMarkdownCodeBlockProcessor("vellum", async (source, el, ctx) => {
-        const h = typeof host === "function" ? host() : host, dir = srcOf(source);
+        const h = typeof host === "function" ? host() : host, name = srcOf(source) ? null : designIn(source), found = name ? h.design?.(name) : undefined, dir = srcOf(source) ?? found?.dir;
+        if (name && !dir) { el.createDiv({ cls: "vl vl-card" }).createDiv({ cls: "vl-err", text: found?.error ?? `No design "${name}"` }); return; }
         if (!dir) { new Editor(plugin, h, source, el, ctx); return; }
         const store = new FolderStore(plugin.app, dir), fig = figOf(source) ?? undefined, known = fig && figDocs.get(dir);
         roomFor(el, source.trim(), fig?.map ? (fig.height ?? Math.round(Math.max(320, window.innerHeight * 0.7))) + (fig.bare ? 0 : 36) : 0);
@@ -6146,7 +6149,7 @@ function stepName(a: Doc, b: Doc, back: boolean, redo: boolean): string {
     if (added.length) return added.length === 1 ? `New screen ${added[0].name}` : `${added.length} new screens`;
     if (gone.length) return gone.length === 1 ? `Delete screen ${gone[0].name}` : `Delete ${gone.length} screens`;
     const changed = b.pages.filter((p) => JSON.stringify(p) !== JSON.stringify(pa.get(p.id)));
-    if (!changed.length) return a.pages.map((p) => p.id).join() !== b.pages.map((p) => p.id).join() ? "Screens reordered" : "App settings";
+    if (!changed.length) return a.pages.map((p) => p.id).join() !== b.pages.map((p) => p.id).join() ? "Screens reordered" : "Design settings";
     if (changed.length > 1) return `${changed.length} screens changed`;
     const q = changed[0], p = pa.get(q.id)!;
     if (p.name !== q.name) return `Rename ${p.name} to ${q.name}`;
