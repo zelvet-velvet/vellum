@@ -1140,7 +1140,8 @@ class Editor {
     }
     drawFig() {
         this.lookCheck();
-        const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty(); this.figFit = null;
+        const c = this.card, p = this.figPage(); const lit = c.querySelector(".vl-figbar"); this.figLit = !!lit && Number(lit.win.getComputedStyle(lit).opacity) > 0.5;
+        c.addClass("vl-fig"); c.empty(); this.figFit = null;
         this.figW = c.clientWidth;
         if (this.fig?.map && p) { if (this.figW > 0) this.drawFigMap(this.fig.screen ? this.figOwn() : undefined); return; }
         if (!p) {
@@ -1179,8 +1180,11 @@ class Editor {
             });
         }
     }
+    private figLit = false; private figMenu: Menu | null = null;   // the toolbar was on show when the block is drawn again; its open menu
     private figBar(of: () => Page | undefined) {
-        const bar = createDiv({ cls: "vl-figbar" }); this.card.prepend(bar);
+        // drawn again under the pointer: on show from the start (a new one faded in: a blink), until the hover holds it
+        const bar = createDiv({ cls: "vl-figbar" + (this.figLit ? " is-held" : "") }); this.card.prepend(bar);
+        if (this.figLit) this.card.win.setTimeout(() => bar.removeClass("is-held"), 200);
         const p = of(), o = bar.createEl("button", { cls: "is-open", attr: { "aria-label": p ? `Open ${p.name} in the editor` : "Open the editor" } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
         o.addEventListener("click", () => { void openVellum(this.store!.dir, of()?.id); });
         return bar;
@@ -1281,7 +1285,8 @@ class Editor {
             back.before(lock); held();
             // names and lines, on or off: not kept, the note opens as `names:` and `lines:` say
             const eye = b("", "Names and lines", () => {
-                const menu = new Menu(), f = this.fig!, r = eye.getBoundingClientRect();
+                if (this.figMenu) { this.figMenu.hide(); return; }
+                const menu = (this.figMenu = new Menu()), doc = eye.doc, f = this.fig!, r = eye.getBoundingClientRect();
                 const it = (title: string, k: "noNames" | "noLines") => menu.addItem((m) => m.setTitle(title).setChecked(!f[k]).onClick(() => {
                     // the Map drawn again without them; moved, zoomed by hand or locked: the chosen screen stays where it is
                     const at = (e: HTMLElement | null) => { const q = e?.querySelector(".vl-figmap")?.getBoundingClientRect(), h = e?.querySelector(`.vl-screen[data-page="${cur.id}"]`)?.getBoundingClientRect(); return q && h ? { x: h.left - q.left, y: h.top - q.top } : { x: 0, y: 0 }; };
@@ -1291,7 +1296,11 @@ class Editor {
                     c.querySelector<HTMLElement>(".vl-figbar .is-eye")?.focus({ preventScroll: true });
                 }));
                 it("Names", "noNames"); it("Lines", "noLines");
-                menu.showAtPosition({ x: r.left, y: r.bottom + 4 }, eye.doc);
+                // the block keeps its clicks to itself, so the menu never hears one there: a press anywhere but on it closes it
+                const out = (e: PointerEvent) => { const t = e.target as HTMLElement | null; if (!t?.closest(".menu") && !(t && eye.contains(t))) menu.hide(); };
+                doc.addEventListener("pointerdown", out, true); bar.addClass("is-held");
+                menu.onHide(() => { doc.removeEventListener("pointerdown", out, true); if (this.figMenu === menu) this.figMenu = null; bar.removeClass("is-held"); });
+                menu.showAtPosition({ x: r.left, y: r.bottom + 4 }, doc);
             });
             eye.addClass("is-eye"); setIcon(eye, "eye"); back.before(eye);
         }
