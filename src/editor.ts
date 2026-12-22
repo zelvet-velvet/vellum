@@ -1180,7 +1180,6 @@ class Editor {
             });
         }
     }
-    private figLit = false; private figMenu: Menu | null = null;   // the toolbar was on show when the block is drawn again; its open menu
     private figBar(of: () => Page | undefined) {
         // drawn again under the pointer: on show from the start (a new one faded in: a blink), until the hover holds it
         const bar = createDiv({ cls: "vl-figbar" + (this.figLit ? " is-held" : "") }); this.card.prepend(bar);
@@ -1195,6 +1194,7 @@ class Editor {
     // opens as `zoom:` says (set: at that percentage), else in Fit with `screen:`, in Full without, and where it was moved is not kept
     private figLook: { how: "fit" | "width" | "full" | "set" | "free"; tw: number; l: number; t: number; lock: boolean; hold?: { w: number; h: number } } | null = null;
     private figFit: (() => void) | null = null;   // fitted again to the note's width, without drawing its screens again
+    private figLit = false; private figMenu: Menu | null = null;   // the toolbar was on show when the block is drawn again; its open menu
     drawFigMap(own?: Page) {
         const c = this.card, z0 = this.fig?.zoom, first = typeof z0 === "number" ? "set" as const : z0 ?? (own ? "fit" as const : "full" as const), look = (this.figLook ??= { how: first, tw: 0, l: 0, t: 0, lock: !!this.fig?.lock }), all = this.doc.pages;
         let pages = all;
