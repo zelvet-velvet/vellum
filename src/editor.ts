@@ -1174,14 +1174,14 @@ class Editor {
             });
         }
     }
-    // drawn again when its width changes: the pane resized, a tab holding it opened. The observer is the block's own window's
+    // drawn again when its width changes: the pane resized, a tab holding it opened (hidden, it stays as drawn). The observer is the block's own window's
     // (one from the main window never hears an element in a pop-out), so it is made again when the block moves to another
     private figWatch(): () => void {
         const c = this.card; let ro: ResizeObserver | null = null, raf = 0;
         const watch = () => {
             ro?.disconnect();
             const win = c.win as Window & typeof globalThis;
-            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.isConnected && Math.abs(c.clientWidth - this.figW) >= 1) this.drawFig(); }); });
+            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) this.drawFig(); }); });
             ro.observe(c);
         };
         const offs = [c.onNodeInserted(watch), c.onWindowMigrated(watch)];
