@@ -18,7 +18,7 @@ Vellum can show what changed and nothing is lost:
 So "change the screen" is your change, reviewed by the user; "build my edits" is theirs, built by you. One round goes
 like this:
 
-1. **Frame first.** Find or make the app's folder (section 1), set its device and colours in `_doc.json` (section 2).
+1. **Frame first.** Find or make the design's folder (section 1), set its device and colours in `_doc.json` (section 2).
 2. **Draft the screens.** One JSON file per screen, one item per part (section 5), each block named. Link them with
    `parent` and `link` so the Map shows the flow. Tell the user which files you wrote and where.
 3. **The user looks and edits.** In Vellum they drag and restyle in **Edit**, tap through in **Show**, see every screen
@@ -29,7 +29,7 @@ like this:
    section 3). Answer marks with marks of your own (section 6).
 5. **The user keeps or undoes** each change in the Map, keeps one option, and you delete the other options.
 6. **Build from the screens** (section 8) once the user says a screen is ready, or when they ask you to build their
-   edits: in an app built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's History
+   edits: in a design built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's History
    window), every screen they changed since the last build has a copy in `_edited/` (section 8, Edits to build). Ask
    before building a screen that still has open marks, mock options, or a change waiting for review (`_before/`).
 7. **Keep them in step.** When the built app changes, change its screens too, so the next round starts from what is
@@ -39,59 +39,61 @@ Read a screen's file again before each change, never from memory of an earlier t
 Vellum reloads what you write; their unsaved edits are kept.
 
 ## 1. Set up the folder
-Every app is its own folder, inside one **Vellum folder** that holds this guide:
+A **design** is one thing drawn in Vellum: an app, a website, a desktop window, a report, the figures of a note. Every
+design is its own folder of **screens**, inside one **designs folder** that holds this guide:
 
 ```text
 Vellum/
-├─ VELLUM.md              this guide: one copy for every app
-├─ Remote/                an app: the phone app
+├─ VELLUM.md              this guide: one copy for every design
+├─ Remote/                a design: the phone app
 │  ├─ _doc.json           its device, corner, bar, safe areas; "order": the screens' ids in order
 │  ├─ Home.json           one JSON file per screen
 │  └─ Settings.json
-└─ Console/               another app: the desktop companion
+└─ Console/               another design: the desktop companion
    ├─ _doc.json           "device": "custom-1280x800-window"
    └─ Main window.json
 ```
 
-- The Vellum folder is `Vellum/` at the vault's root unless the user already has one (in a code repo it may be
+- The designs folder is `Vellum/` at the vault's root unless the user has set another (**Settings → Vellum → Designs folder**) (in a code repo it may be
   `Docs/Design/` or the like): look for `VELLUM.md`, or for folders with a `_doc.json`.
-- **Each app is a subfolder beside `VELLUM.md`**, even when there is only one app. Never put screens right in the Vellum
-  folder. Name each app's folder as the user calls the app: the editor's top bar shows that name and switches between
-  the apps.
-- Starting from nothing: make the Vellum folder, put this guide in it as `VELLUM.md` (the user can also run **Vellum: Add
-  the agent guide**), then the app's folder with its `_doc.json` (section 2) and its screens.
-- **Tell the user where it is.** Vellum's ribbon button opens the app in **Settings → Vellum → Screens folder**; if that
-  folder has no screens, Vellum offers the folders that do. The command **Vellum: Open screens from another folder** picks one.
-- To show an app's screens in a note, add a code block `vellum` with the line `src: Vellum/Remote`.
+- **Each design is a subfolder beside `VELLUM.md`**, even when there is only one. Never put screens right in the designs
+  folder. Name each folder as the user calls the thing: the editor's top bar shows that name and switches between
+  the designs.
+- Starting from nothing: make the designs folder, put this guide in it as `VELLUM.md` (the user can also run **Vellum: Add
+  the agent guide**), then the design's folder with its `_doc.json` (section 2) and its screens.
+- **Tell the user where it is.** Vellum's ribbon button opens the design used last (or what **Settings → Vellum → Ribbon
+  button opens** says). The command **Vellum: Open a design** lists them all.
+- To show a design in a note, add a code block `vellum` with the line `design: Remote`: its folder's name, found in the
+  designs folder. For a design kept anywhere else, its path: `src: Docs/Design/Remote`.
 - To show one screen in a note, read-only and as wide as the note (a figure above its text, one a tab with a tabs plugin),
   add `screen:` with its `id`: it always shows the design as it is now, so don't export or redraw it.
   The reader can step to the other screens with arrows, but the note always opens on this one: name the one the text is about.
   `toolbar: off` leaves only the picture: no arrows, no Open editor. A phone screen at its real size is tall: `zoom: 60%`
   draws it smaller, `zoom: fit` so that all of it shows at once. Without `screen:`,
-  `mode: show` shows the first screen; with neither, the block shows the whole app as a map.
+  `mode: show` shows the first screen; with neither, the block shows the whole design as a map.
   ````
   ```vellum
-  src: Vellum/Remote
+  design: Remote
   mode: show
   screen: home
   ```
   ````
 - To show how screens lead to each other, `mode: map`: the Map as a figure, with `screen:` only the branch that screen is
-  in, the screen itself ringed (prefer it over the whole app when the note is about one part). The reader can drag and zoom
+  in, the screen itself ringed (prefer it over the whole design when the note is about one part). The reader can drag and zoom
   it (Fit and Width: that screen, Full: the branch), and a click on another screen shows that one. `zoom:` sets how it opens: `full` (the default), `fit`, `width`, or a percentage of
   that screen's real size (`zoom: 60%`); `height: 400` sets the frame's height in px. `names: off` leaves the screens' names out, `lines: off` the lines between
   them and the words on the lines; `toolbar: off` works here too.
 
 ### Rules of the folders
-- Each app has its **own frame**: set up each `_doc.json` on its own (section 2). A phone app and a desktop window never
+- Each design has its **own frame**: set up each `_doc.json` on its own (section 2). A phone app and a desktop window never
   share one folder.
-- A folder in the Vellum folder is an app only when it has a `_doc.json`. Pictures shared by the apps can go in a
+- A folder in the designs folder is a design only when it has a `_doc.json`. Pictures shared by the designs can go in a
   folder of their own beside them (e.g. `Vellum/Images/`); Vellum leaves it alone.
-- Vellum reads only the files right in an app's folder: subfolders are not screens. Don't nest one app inside another; keep
-  anything else (notes, exports, images) out of an app's folder or in a subfolder of it. Any other `.json` file in the
+- Vellum reads only the files right in a design's folder: subfolders are not screens. Don't nest one design inside another; keep
+  anything else (notes, exports, images) out of a design's folder or in a subfolder of it. Any other `.json` file in the
   folder is read as a screen and reported as broken.
-- A screen links only to screens of its own app: `parent` and `inherit` take the id of a screen in the same folder.
-  Screen ids are unique within an app; the same id may be used in another app.
+- A screen links only to screens of its own design: `parent` and `inherit` take the id of a screen in the same folder.
+  Screen ids are unique within a design; the same id may be used in another.
 - A new screen goes in `order` in `_doc.json` where it belongs in the flow; a screen missing from `order` is listed last.
 
 ## 2. Set up the frame, before the first screen
@@ -114,8 +116,8 @@ end of this file: place blocks inside them.
 - `safeLand` is the same for landscape, if the app turns.
 - A window's own title bar, a browser's address bar or a tab bar are **blocks** on the screen, not the device's bar.
 
-**The app's colours.** Screens use colour names (`paper text dim line tile loud accent`), which follow Settings → Vellum.
-Give an app its own colours in `_doc.json` when it has a palette of its own (a dark desktop window beside a light phone
+**The design's colours.** Screens use colour names (`paper text dim line tile loud accent`), which follow Settings → Vellum.
+Give a design its own colours in `_doc.json` when it has a palette of its own (a dark desktop window beside a light phone
 app), or looks that must be checked side by side: light and dark, high contrast, a brand. Set it up with the frame,
 before the first screen:
 
@@ -139,7 +141,7 @@ before the first screen:
 
 - `colors` and `themes` can go together: `colors` holds what every theme shares, a theme's colours go over it. Names
   left out come from Settings → Vellum.
-- The user changes these in Settings → Vellum → Screen colours (with the app chosen) or in the editor's Colours window
+- The user changes these in Settings → Vellum → Screen colours (with the design chosen) or in the editor's Colours window
   (the palette button in its top bar), and switches between themes there; switching does not change the file. Read
   `_doc.json` again before you build: the colours may have changed.
 - When you build, each theme is one of the app's colour sets (light, dark…), and each name is a colour token in it.
@@ -159,7 +161,7 @@ phone frame, next to the real screens, in the same format you will build from.
 
 ### A change to a screen that exists: it waits for review
 For "change it", change the real screen, and leave its old version where Vellum can show it:
-- Before you change a screen, copy its file to `_before/<the same file name>` in the app folder, unless a copy is
+- Before you change a screen, copy its file to `_before/<the same file name>` in the design's folder, unless a copy is
   already there (that copy is the version the user last approved; keep it). Then edit the screen in place.
 - Every change of yours to a screen goes through this, whatever the reason: the user's request, a fix you make on your
   own, both at once. One copy covers them all; say in your reply what changed, so the user knows what Accept takes.
@@ -204,12 +206,12 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 | The same header on many screens | A frame: the parent screen's blocks, `"inherit": true` on the child |
 | How you get to a screen | `parent` and `link` (e.g. `"tap a row"`): the Map and Show draw it |
 | The phone | `_doc.json`: `device`, `safe` areas, `radius` (0: square), `bar` (iOS, Android, none): see section 2 |
-| Light and dark, or an app's own colours | `_doc.json`: `themes`, `theme`, `colors`: see section 2 |
+| Light and dark, or a design's own colours | `_doc.json`: `themes`, `theme`, `colors`: see section 2 |
 | Landscape | `land`: the landscape layout of the same screen |
 
 Items sit in their block by an anchor `g` (`tl t tr l c r bl b br`) and an inward offset `dx dy`; sizes are a number,
-`"hug"` or `"fill"`. Colours are theme names (`paper text dim line tile loud accent`, and any the app's `_doc.json`
-adds) so the screen follows the app's or the user's theme; fonts are `ui display mono`.
+`"hug"` or `"fill"`. Colours are theme names (`paper text dim line tile loud accent`, and any the design's `_doc.json`
+adds) so the screen follows the design's or the user's theme; fonts are `ui display mono`.
 
 **The anchor is what the item stays attached to** when the block or the item changes size (the editor's Place panel
 shows it as the dot the item is anchored to). Choose it by intent, not by where the item happens to be: a value, a
@@ -313,7 +315,7 @@ ask you to change that one thing. They can only do that to a part that is **its 
   `orange` mark on the screen saying so, rather than guessing.
 
 ### Edits to build: what the user changed since the last build
-Only in an app built into code: `"build": true` in its `_doc.json`. The user switches it in Vellum's History window
+Only in a design built into code: `"build": true` in its `_doc.json`. The user switches it in Vellum's History window
 (**Built into code**); don't set it yourself. Without it, Vellum keeps no copies and nothing waits to be built.
 
 When the user saves a change to a screen in Vellum, Vellum copies the screen as it was into `_edited/<its file name>`
@@ -322,7 +324,7 @@ the user's edits (or "read my Vellum edits"):
 - The user may paste what Vellum copied (**Copy the changes**): each screen's path and kind (edited, new, deleted), then
   its changes block by block, `field: old → new`. Build from it; read the screen's file for anything shortened with "…".
   The copies in `_edited/` still go once built.
-- Each `.json` in the app's `_edited/` is one screen to build; its `id` says which. Three kinds:
+- Each `.json` in the design's `_edited/` is one screen to build; its `id` says which. Three kinds:
   - a copy of the screen: it was **edited**. Compare it with the screen's file now and build only the difference (moved,
     resized, restyled, added or removed blocks and items, text). The copy is the state the code matches.
   - `{"id", "name", "new": true}`: a **new** screen, made since. Build all of it.
@@ -333,7 +335,7 @@ the user's edits (or "read my Vellum edits"):
 
 ## 9. Before you finish
 Check each screen you wrote:
-- `_doc.json` has the frame for this app (section 2).
+- `_doc.json` has the frame for this design (section 2).
 - Every block has a name the user would say.
 - No text holds two things (a label and its value, a list of entries); no `img` or `rect` stands in for a component.
 - No `row` or `col` inside another.
