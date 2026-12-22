@@ -2588,7 +2588,7 @@ class Editor {
         const acts = foot.createDiv({ cls: "vl-acts" });
         const act = (icon: string, text: string, to: "vault" | "disk" | "copy", tip: string) => { const b = acts.createEl("button", { cls: "vl-act" + (to === "vault" ? " mod-cta" : ""), attr: { "aria-label": tip } }); setIcon(b.createSpan(), icon); b.appendText(text); b.disabled = !n || this.expBusy; b.addEventListener("click", () => { void this.runExport(to); }); };
         act("folder-down", "Save", "vault", `Save in the vault, in ${this.expDir()}. A file of the same name there is replaced`);
-        if (canPick(R.win)) act("hard-drive-download", "Save as…", "disk", "Save on the computer: choose where");
+        if (canPick(R.win)) act("hard-drive-download", "Save as", "disk", "Save on the computer: choose where");
         if (n === 1) act("copy", "Copy", "copy", json ? "Copy the JSON" : "Copy the picture");
         body.scrollTop = keep;
         const btn = this.bar?.querySelector<HTMLElement>(".vl-expbtn");
