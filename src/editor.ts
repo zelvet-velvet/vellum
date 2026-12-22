@@ -409,7 +409,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; noLines?: boolean; zoom?: "fit" | "width" | "full" | number }) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; noLines?: boolean; zoom?: "fit" | "width" | "full" | number; height?: number }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1151,7 +1151,11 @@ class Editor {
         if (this.figW <= 0) return;   // not on show yet (a tab not opened): drawn once it has a width
         const { kind } = deviceOf(p.device ?? this.doc.device), held = kind === "phone" || kind === "tablet", EDGE = held ? 8 : 1;   // the phone's body round the screen; a window or a web page: a thin line
         c.toggleClass("is-flat", !held);
-        view.set(this.draftKey(), { zoom: Math.min(1, (this.figW - 2 * EDGE) / this.screen(p).W), fit: false, show: true, rail: false, map: false, page: p.id });
+        // its zoom: as wide as the note, never past real size; `zoom: fit`: all of it in 70 % of the window's height too;
+        // `zoom: 60%`: that, but never wider than the note
+        const { W, H } = this.screen(p), wide = (this.figW - 2 * EDGE) / W, z = this.fig?.zoom;
+        const zoom = typeof z === "number" ? Math.min(z / 100, wide) : Math.min(1, wide, z === "fit" ? Math.max(320, c.win.innerHeight * 0.7) / H : 1);
+        view.set(this.draftKey(), { zoom, fit: false, show: true, rail: false, map: false, page: p.id });
         this.wall = c;
         this.drawPage(p);
         // the toolbar: a row of its own over the screen, never on it (over, not under: it stays put when the next screen is
@@ -1214,9 +1218,9 @@ class Editor {
         const frame = () => { const f = st.getBoundingClientRect(); return { x: f.left + st.clientLeft + st.clientWidth / 2, y: f.top + st.clientTop + st.clientHeight / 2, top: f.top + st.clientTop }; };
         const fit = () => {
             this.figW = c.clientWidth;
-            // the frame: as tall as Full needs at the note's width, up to 70 % of the window
+            // the frame: `height:`, else as tall as Full needs at the note's width, up to 70 % of the window
             const z = size(100), fw = this.figW - 2 - 2 * EDGE, k = Math.min(fw / z.w, real / 100);
-            st.style.height = `${Math.round(Math.min(Math.max(320, c.win.innerHeight * 0.7), Math.max(240, z.h * k + 2 + 2 * EDGE)))}px`;
+            st.style.height = `${this.fig?.height ?? Math.round(Math.min(Math.max(320, c.win.innerHeight * 0.7), Math.max(240, z.h * k + 2 + 2 * EDGE)))}px`;
             const fh = st.clientHeight - 2 * EDGE;
             room.style.padding = `${Math.round(st.clientHeight / 2)}px ${Math.round(st.clientWidth / 2)}px`;   // so any screen can come to the middle
             if (look.how === "free") put(look.tw);

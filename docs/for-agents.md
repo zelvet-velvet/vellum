@@ -66,7 +66,8 @@ Vellum/
 - To show one screen in a note, read-only and as wide as the note (a figure above its text, one a tab with a tabs plugin),
   add `screen:` with its `id`: it always shows the design as it is now, so don't export or redraw it.
   The reader can step to the other screens with arrows, but the note always opens on this one: name the one the text is about.
-  `toolbar: off` leaves only the picture: no arrows, no Open editor. Without `screen:`,
+  `toolbar: off` leaves only the picture: no arrows, no Open editor. A phone screen at its real size is tall: `zoom: 60%`
+  draws it smaller, `zoom: fit` so that all of it shows at once. Without `screen:`,
   `mode: show` shows the first screen; with neither, the block shows the whole app as a map.
   ````
   ```vellum
@@ -78,7 +79,7 @@ Vellum/
 - To show how screens lead to each other, `mode: map`: the Map as a figure, with `screen:` only the branch that screen is
   in, the screen itself ringed (prefer it over the whole app when the note is about one part). The reader can drag and zoom
   it (Fit and Width: that screen, Full: the branch), and a click on another screen shows that one. `zoom:` sets how it opens: `full` (the default), `fit`, `width`, or a percentage of
-  that screen's real size (`zoom: 60%`). `names: off` leaves the screens' names out, `lines: off` the lines between
+  that screen's real size (`zoom: 60%`); `height: 400` sets the frame's height in px. `names: off` leaves the screens' names out, `lines: off` the lines between
   them and the words on the lines; `toolbar: off` works here too.
 
 ### Rules of the folders
