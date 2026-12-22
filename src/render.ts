@@ -136,7 +136,7 @@ const flow = (el: HTMLElement, it: Item, dir: "row" | "col") => {
 
 // draw an item into its parent (a block, a row / column, a group); every element gets data-id, the top-level one data-top
 // (an item in a group is placed as in a block, in the group's box, but is not top-level: data-in-group)
-export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row" | "col", lineUp: "left" | "center" | "right" = "left", inGroup = false): HTMLElement => {
+export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row" | "col", lineUp: "left" | "center" | "right" = "left", inGroup = false, mid = false): HTMLElement => {
     const el = parent.createDiv({ cls: `vl-it vl-i-${it.type}` + (it.lock ? " is-lock" : ""), attr: { "data-id": it.id } });
     if (inFlow) flow(el, it, inFlow); else { el.addClass("is-abs"); place(el, it); }
     const s = el.style;
@@ -160,6 +160,13 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
                 applyLook(t, s, it);
                 if (it.pad) s.padding = px(it.pad);
                 if (typeof it.h === "number" || it.h === "fill") { s.display = "flex"; s.alignItems = "center"; s.justifyContent = s.textAlign === "center" ? "center" : s.textAlign === "right" ? "flex-end" : "flex-start"; }
+            }
+            // in the middle of a row: centred by its capitals, as an icon beside it is by its drawing (a font's line box has
+            // more room over the letters than under them, or the other way round). Its box keeps its size
+            if (mid && typeof it.h !== "number" && it.h !== "fill") {
+                el.addClass("is-capmid");
+                s.setProperty("--vl-tl", String(it.lh ?? 1.2));
+                if (it.pad) { s.padding = ""; s.paddingInline = px(it.pad); s.setProperty("--vl-tp", px(it.pad)); }   // above and below: the stylesheet's
             }
             break;
         }
@@ -220,7 +227,7 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             if (it.sw) s.border = `${px(it.sw)} solid ${colorOf(t, it.stroke ?? "line")}`;
             if (it.r) s.borderRadius = radiusOf(it.r);
             const up = it.type === "col" ? ({ start: "left", center: "center", end: "right" } as const)[it.cross ?? "start"] : "left";
-            for (const c of it.items ?? []) drawItem(t, el, c, it.type, up);
+            for (const c of it.items ?? []) drawItem(t, el, c, it.type, up, false, it.type === "row" && it.cross === "center");
             break;
         }
         case "group": {
