@@ -14,7 +14,7 @@ description: Vellum's screen format. Use when reading or writing Vellum screen J
 
 ## Rules
 - A block sits at fixed x / y. An item is placed by gravity `g` (`tl`…`br`) with an inward `dx` / `dy`. Sizes are a number, `"hug"` or `"fill"`.
-- A `line` is a thin box coloured by `fill`, or with `from` a line from that corner of its box to the opposite one, `sw` thick. `arrow` and `dash` work on both. A line without any of the three draws as it always has.
+- A `line` is a thin box coloured by `fill`, or with `from` and `to` a line between two ends (an id it stays attached to, or a point), `sw` thick, with no `g dx dy w h`: during an edit its move is in `dx dy`, which `settleLine` puts in its points. `arrow`, `head`, `headSize` and `dash` work on both.
 - `r` is one number or four, `[tl, tr, br, bl]`.
 - Don't draw a frame as a `rect` under content: it is hard to select and hard-coded. Use the block's own look (`fill`, `stroke`, `sw`, `r`, `sides`), or a text's own box (`fill`, `stroke`, `sw`, `r`, `pad`; with a set `h` its text is centred).
 - A text's box has the same padding on every side, so a text off to one side keeps its rect.

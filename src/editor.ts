@@ -1,7 +1,7 @@
 import { addIcon, App, FuzzySuggestModal, getIconIds, ItemView, Menu, MarkdownPostProcessorContext, MarkdownRenderChild, normalizePath, Notice, Platform, Plugin, Scope, setIcon, setTooltip, TFile, TFolder, ViewStateResult, WorkspaceLeaf , ToggleComponent } from "obsidian";
 import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type Device, type DeviceKind } from "./devices";
-import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, lineDown, lineThick, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
-import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
+import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
+import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, endsOf, joinLines, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { figOf, FolderStore, designIn, srcOf } from "./store";
 import { describeEdit, summarise } from "./diff";
@@ -602,7 +602,23 @@ class Editor {
     // a continuous change (typing, dragging, scrubbing): begin once, apply many, end once
     begin() { if (this.pending === null) this.pending = this.snap(); }
     end() { if (this.pending !== null) { const s = this.pending; this.pending = null; this.commit(s, false); } }
+    // lines after an edit: moved points take their move; an end attached to what this edit deleted stays where it was, a point
+    settleLines(before: string) {
+        const each = (items: Item[], fn: (it: Item) => void) => { for (const it of items) { fn(it); if (it.items) each(it.items, fn); } };
+        for (const p of this.doc.pages) for (const land of [false, true]) {
+            const own = land ? p.land : p.blocks; if (!own) continue;
+            let ids: Set<string> | null = null;
+            for (const b of own) each(b.items, (it) => {
+                if (!isWire(it)) return;
+                settleLine(it);
+                if (!ids) { ids = new Set(); for (const o of drawnBlocks(this.doc.pages, p, land)) { ids.add(o.id); each(o.items, (x) => ids!.add(x.id)); } }
+                const was = endsOf(it), keep = (e: End, i: 0 | 1): End => { const a = attached(e); return !a || !was || ids!.has(a.id) || ids!.has(e as string) || !before.includes(`"id":"${a.id}"`) ? e : [tidy(was[i].x), tidy(was[i].y)]; };
+                it.from = keep(it.from, 0); it.to = keep(it.to, 1);
+            });
+        }
+    }
     commit(before: string, panel: boolean, step: Step = "design") {
+        this.settleLines(before);
         const was = serialiseDoc(JSON.parse(before) as Doc) !== this.saved, now = this.snap();
         if (before !== now && step !== "none" && (step === "back" || designOf(before) !== designOf(now))) { this.past.push((step === "back" ? BACK : "") + before); this.future = []; }
         this.draftPut(); this.drawPages(); if (panel) this.drawPanel(); else this.drawBar();
@@ -3543,6 +3559,7 @@ class Editor {
     // with its round corners, so only what is outside it shows. The copy takes the pointer as the block would (choose,
     // drag back in); a block wholly outside is a draft
     spill(scr: HTMLElement, p: Page) {
+        joinLines(scr); this.lineGrips(scr, p);   // every block is drawn: what lines are attached to is there
         const phone = scr.parentElement;
         if (!phone?.hasClass("vl-phone")) return;
         phone.querySelector(":scope > .vl-spill")?.remove();
@@ -3606,7 +3623,7 @@ class Editor {
                 const it = findItem(b.items, id)?.item;
                 // the gravity point the item keeps, on the block
                 if (it && b.items.includes(it)) { const [ax, ay] = axes(it.g); const d = el.createDiv({ cls: "vl-anchor" }); d.style.left = `${(ax + 1) * 50}%`; d.style.top = `${(ay + 1) * 50}%`; }
-                if (it && b.items.includes(it) && (RESIZE.includes(it.type) || it.type === "line")) this.itemGrips(el, b, it);
+                if (it && b.items.includes(it) && RESIZE.includes(it.type)) this.itemGrips(el, b, it);
                 if (it && it.type !== "line" && this.ov.ratio && this.ov.show) { const bx = this.itemBox(el, b, it); if (bx) { const r = el.createDiv({ cls: "vl-ratio is-item", text: ratioText(bx.W, bx.H) }); r.setCssStyles({ left: `${bx.L + bx.W / 2}px`, top: `${bx.T + bx.H}px` }); } }   // right under the item, centred on it
             } else {
                 el.createDiv({ cls: "vl-grip", attr: { "data-grip": "1" } });
@@ -3619,17 +3636,62 @@ class Editor {
     // a chosen picture / shape (placed in its block, not in a row): a handle at both bottom corners to resize it
     itemGrips(bEl: HTMLElement, b: Block, it: Item) {
         const box = this.itemBox(bEl, b, it); if (!box) return;
-        if (it.type === "line") {
-            lineEnds(it, box).forEach((q, i) => {
-                const g = bEl.createDiv({ cls: "vl-igrip is-end", attr: { "data-igrip": i ? "end" : "start", "aria-label": "Move this end (Shift: level, upright or 45°, Alt: 1 px)" } });
-                g.style.left = `${q.x}px`; g.style.top = `${q.y}px`;
-            });
-            return;
-        }
         for (const c of ["bl", "br"] as const) {
             const g = bEl.createDiv({ cls: `vl-igrip is-${c}`, attr: { "data-igrip": c, "aria-label": "Resize (Shift: keep the shape, Alt: 1 px)" } });
             g.style.left = `${c === "bl" ? box.L : box.L + box.W}px`; g.style.top = `${box.T + box.H}px`;
         }
+    }
+    // a chosen line (not one in a row): a ring at each end to drag
+    lineGrips(scr: HTMLElement, p: Page) {
+        scr.querySelectorAll(".vl-igrip.is-end").forEach((g) => g.remove());
+        const it = this.sel?.page === p.id ? this.item()?.item : undefined, b = this.block(), bEl = b && scr.querySelector<HTMLElement>(`:scope > [data-block="${b.id}"]`);
+        if (!it || !b || !bEl || it.type !== "line" || bEl.hasClass("is-inh")) return;
+        const e = this.lineAt(bEl, b, it); if (!e) return;
+        e.ends.forEach((q, i) => {
+            const at = isWire(it) && attached(i ? it.to : it.from);
+            const g = bEl.createDiv({ cls: "vl-igrip is-end" + (at ? " is-at" : ""), attr: { "data-igrip": i ? "end" : "start", "aria-label": at ? "Attached: drag it off, or onto something else" : "Move this end, or drop it on something to attach it (Shift: level, upright or 45°, Alt: free)" } });
+            g.style.left = `${q.x + e.ox}px`; g.style.top = `${q.y + e.oy}px`;
+        });
+    }
+    // a line's ends in what holds it (the block, or a group), where that starts in the block, and its size; none in a row
+    lineAt(bEl: HTMLElement, b: Block, it: Item) {
+        const h = parentOf(b.items, it.id), el = bEl.querySelector<HTMLElement>(`[data-id="${it.id}"]`); if (!el || (h && h.type !== "group")) return null;
+        const o = h ? this.itemBox(bEl, b, h) : { L: 0, T: 0, W: b.w, H: b.h }, r = this.itemBox(bEl, b, it); if (!o || !r) return null;
+        const ends = isWire(it) ? endsOf(it) : lineEnds(it, { ...r, L: r.L - o.L, T: r.T - o.T });
+        return ends ? { ends, ox: o.L, oy: o.T, W: o.W, H: o.H } : null;
+    }
+    // give a line its ends: points or what they are attached to. A plain line that is level or upright between two points is
+    // a divider (a thin box, kept to its anchor)
+    setEnds(it: Item, a: End, c: End, room: { W: number; H: number }, g = it.g) {
+        const thick = lineThick(it);
+        if (typeof a !== "string" && typeof c !== "string" && !it.arrow) {
+            const level = a[1] === c[1], W = Math.abs(a[0] - c[0]), H = Math.abs(a[1] - c[1]);
+            if ((level || a[0] === c[0]) && Math.max(W, H) > thick) {
+                const w = level ? W : thick, h = level ? thick : H, [ax, ay] = axes(g), L = Math.min(a[0], c[0]) - (level ? 0 : thick / 2), T = Math.min(a[1], c[1]) - (level ? thick / 2 : 0);
+                delete it.from; delete it.to; delete it.sw;
+                if (g) it.g = g;
+                it.w = w; it.h = h; it.dx = tidy(ax < 0 ? L : ax > 0 ? room.W - L - w : L + w / 2 - room.W / 2); it.dy = tidy(ay < 0 ? T : ay > 0 ? room.H - T - h : T + h / 2 - room.H / 2);
+                return;
+            }
+        }
+        it.from = a; it.to = c; it.sw = thick;
+        delete it.g; delete it.dx; delete it.dy; delete it.w; delete it.h;
+    }
+    // what a line's end would attach to under the pointer: an item (not a line, nor what holds this one), else another block
+    aimAt(e: PointerEvent, scr: HTMLElement, own: HTMLElement, z: number): { el: HTMLElement; id: string } | null {
+        const reach = 10 / z;
+        for (const x of scr.doc.elementsFromPoint(e.clientX, e.clientY)) {
+            if (!scr.contains(x) || x.closest(".vl-igrip")) continue;
+            const i = x.closest<HTMLElement>(".vl-it"), b = x.closest<HTMLElement>(".vl-block"); if (!b) continue;
+            if (i && (i.hasClass("vl-i-line") || i.contains(own))) continue;
+            if (!i && b.contains(own)) return null;   // its own block's empty space: a point
+            const el = i ?? b, id = el.dataset.id ?? el.dataset.block, r = el.getBoundingClientRect(); if (!id) continue;
+            // close to the middle of a side: that side
+            const k = b.getBoundingClientRect().width / parseFloat(b.style.width) || 1;
+            const side = ([["t", 0.5, 0], ["r", 1, 0.5], ["b", 0.5, 1], ["l", 0, 0.5]] as const).find(([, fx, fy]) => Math.hypot(e.clientX - r.left - r.width * fx, e.clientY - r.top - r.height * fy) / k < Math.min(reach, r.width / k / 4, r.height / k / 4))?.[0];
+            return { el, id: side ? `${id}:${side}` : id };
+        }
+        return null;
     }
     // an item's box in its block's points, as drawn (hug and fill too)
     itemBox(bEl: HTMLElement, b: Block, it: Item) {
@@ -3746,14 +3808,13 @@ class Editor {
         scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
     }
 
-    // drag an end of a line: the other end stays. It snaps to the lines items snap to and to the other end's level, else to
-    // the grid. Level or upright it is a thin box, as a divider is; at an angle (or drawn backwards) a line between two points
+    // drag an end of a line: the other end stays. Over an item or another block it attaches to it (Alt: it does not); else it
+    // snaps to the lines items snap to and to the other end's level, else to the grid
     dragEnd(e: PointerEvent, p: Page, b: Block, scr: HTMLElement, which: "start" | "end") {
-        const it = this.item()?.item, bEl = scr.querySelector<HTMLElement>(`[data-block="${b.id}"]`), box = it && bEl ? this.itemBox(bEl, b, it) : null;
-        if (!it || !box) return;
-        const ends = lineEnds(it, box), i = which === "start" ? 0 : 1, from = ends[i], still = ends[1 - i], thick = lineThick(it);
-        const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, lines = this.itemLines(bEl!, b, it), [ax, ay] = axes(it.g);
-        lines.x.push(still.x); lines.y.push(still.y);
+        const it = this.item()?.item, bEl = scr.querySelector<HTMLElement>(`:scope > [data-block="${b.id}"]`), at = it && bEl ? this.lineAt(bEl, b, it) : null;
+        if (!it || !at) return;
+        const i = which === "start" ? 0 : 1, from = at.ends[i], still = at.ends[1 - i], held: End = isWire(it) ? (i ? it.from : it.to) : [tidy(still.x), tidy(still.y)], g0 = it.g, holder = parentOf(b.items, it.id);
+        const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, bl = this.itemLines(bEl!, b, it), lines = { x: [...bl.x.map((v) => v - at.ox), still.x], y: [...bl.y.map((v) => v - at.oy), still.y] };
         let moved = false;
         scr.setPointerCapture(e.pointerId);
         const move = (m: PointerEvent) => {
@@ -3762,32 +3823,36 @@ class Editor {
             if (!moved) { moved = true; this.begin(); }
             const on = snap.on && !m.altKey, reach = snap.dist / z, gx: number[] = [], gy: number[] = [], raw = { x: from.x + dx, y: from.y + dy };
             const sn = (v: number) => (m.altKey ? Math.round(v) : Math.round(v / grid()) * grid());
+            const own = scr.querySelector<HTMLElement>(`:scope > [data-block="${b.id}"] [data-id="${it.id}"]`), aim = own && !m.altKey && !m.shiftKey ? this.aimAt(m, scr, own, z) : null;
             const q = { x: sn(raw.x), y: sn(raw.y) };
-            if (m.shiftKey) {
-                const vx = raw.x - still.x, vy = raw.y - still.y, turn = Math.round(Math.atan2(vy, vx) / (Math.PI / 4)), len = sn(Math.max(Math.abs(vx), Math.abs(vy)));
-                q.x = still.x + Math.round(Math.cos(turn * Math.PI / 4)) * len; q.y = still.y + Math.round(Math.sin(turn * Math.PI / 4)) * len;
-            } else if (on) {
-                const nx = near([raw.x], lines.x, reach), ny = near([raw.y], lines.y, reach);
-                if (nx) { q.x = nx.at; gx.push(nx.at); }
-                if (ny) { q.y = ny.at; gy.push(ny.at); }
+            let end: End;
+            if (aim && attached(aim.id)?.id !== attached(held)?.id) end = aim.id;
+            else {
+                if (m.shiftKey) {
+                    const vx = raw.x - still.x, vy = raw.y - still.y, turn = Math.round(Math.atan2(vy, vx) / (Math.PI / 4)), len = sn(Math.max(Math.abs(vx), Math.abs(vy)));
+                    q.x = still.x + Math.round(Math.cos(turn * Math.PI / 4)) * len; q.y = still.y + Math.round(Math.sin(turn * Math.PI / 4)) * len;
+                } else if (on) {
+                    const nx = near([raw.x], lines.x, reach), ny = near([raw.y], lines.y, reach);
+                    if (nx) { q.x = nx.at; gx.push(nx.at); }
+                    if (ny) { q.y = ny.at; gy.push(ny.at); }
+                }
+                if (Math.abs(q.x - still.x) < 1) q.x = still.x;   // a thin line's middle can be on a half point
+                if (Math.abs(q.y - still.y) < 1) q.y = still.y;
+                if (Math.hypot(q.x - still.x, q.y - still.y) < 4) return;   // the ends never meet
+                end = [tidy(q.x), tidy(q.y)];
             }
-            if (Math.abs(q.x - still.x) < 1) q.x = still.x;   // a thin line's middle can be on a half point
-            if (Math.abs(q.y - still.y) < 1) q.y = still.y;
-            if (Math.hypot(q.x - still.x, q.y - still.y) < 4) return;   // the ends never meet
-            const a = i ? still : q, c = i ? q : still, level = Math.abs(a.y - c.y) < 0.5, upright = Math.abs(a.x - c.x) < 0.5;
-            let L = Math.min(a.x, c.x), T = Math.min(a.y, c.y), W = Math.abs(a.x - c.x), H = Math.abs(a.y - c.y);
-            if ((level || upright) && Math.max(W, H) > thick && (level ? a.x < c.x : a.y < c.y)) {
-                delete it.from; delete it.sw;
-                if (level) { T -= thick / 2; H = thick; } else { L -= thick / 2; W = thick; }
-            } else { it.from = `${a.y <= c.y ? "t" : "b"}${a.x <= c.x ? "l" : "r"}`; it.sw = thick; if (level) H = 0; if (upright) W = 0; }
-            it.w = tidy(W); it.h = tidy(H);
-            it.dx = tidy(ax < 0 ? L : ax > 0 ? b.w - L - W : L + W / 2 - b.w / 2);
-            it.dy = tidy(ay < 0 ? T : ay > 0 ? b.h - T - H : T + H / 2 - b.h / 2);
+            this.setEnds(it, i ? held : end, i ? end : held, at, g0);
             this.redrawBlock(scr, p, b);
-            this.guides(scr, gx.map((v) => v + b.x), gy.map((v) => v + b.y));
+            scr.querySelectorAll(".is-aim").forEach((x) => x.removeClass("is-aim"));
+            if (typeof end === "string" && aim) { const id = aim.el.dataset.id ?? ""; (id ? scr.querySelector(`[data-id="${id}"]`) : aim.el)?.addClass("is-aim"); }
+            this.guides(scr, gx.map((v) => v + b.x + at.ox), gy.map((v) => v + b.y + at.oy));
             this.livePanel();
         };
-        const up = () => { scr.removeEventListener("pointermove", move); scr.removeEventListener("pointerup", up); scr.removeEventListener("pointercancel", up); this.guides(scr); if (moved) { this.end(); this.drawPanel(); } };
+        const up = () => {
+            scr.removeEventListener("pointermove", move); scr.removeEventListener("pointerup", up); scr.removeEventListener("pointercancel", up);
+            this.guides(scr); scr.querySelectorAll(".is-aim").forEach((x) => x.removeClass("is-aim"));
+            if (moved) { if (holder?.type === "group" && b.items.includes(holder)) this.refit(scr, b, holder); this.end(); this.drawPanel(); }
+        };
         scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
     }
 
@@ -3898,18 +3963,18 @@ class Editor {
             };
             let ox = 0, oy = 0;   // guides in screen points: an item's are in its block
             if (dragItem && istart) {
-                const [ax, ay] = axes(dragItem.g);
+                const [ax, ay] = axes(dragItem.g), wire = isWire(dragItem) && !!ib, bx = wire ? ib!.L - istart.dx : 0, by = wire ? ib!.T - istart.dy : 0;   // a line between two ends: dx dy is how far it moved
                 ox = b.x; oy = b.y;
                 const me: Box | null = ib ? { L: ib.L + dx, T: ib.T + dy, W: ib.W, H: ib.H } : null;
                 if (dragItem.w !== "fill") {
                     const L = (ib?.L ?? 0) + dx, W = ib?.W ?? 0, g = ib ? pick([L, L + W / 2, L + W], lines.x, gx) : null;
                     const s = me ? gap(me, "x", g ? g.d : null) : null;
-                    dragItem.dx = s ? toD(ax, s.at, W, b.w) : g ? toD(ax, L + g.d, W, b.w) : sn(istart.dx + (ax > 0 ? -dx : dx));
+                    dragItem.dx = s ? toD(ax, s.at, W, b.w) - bx : g ? toD(ax, L + g.d, W, b.w) - bx : sn(istart.dx + (ax > 0 ? -dx : dx));
                 }
                 if (dragItem.h !== "fill") {
                     const T = (ib?.T ?? 0) + dy, H = ib?.H ?? 0, g = ib ? pick([T, T + H / 2, T + H], lines.y, gy) : null;
                     const s = me ? gap(me, "y", g ? g.d : null) : null;
-                    dragItem.dy = s ? toD(ay, s.at, H, b.h) : g ? toD(ay, T + g.d, H, b.h) : sn(istart.dy + (ay > 0 ? -dy : dy));
+                    dragItem.dy = s ? toD(ay, s.at, H, b.h) - by : g ? toD(ay, T + g.d, H, b.h) - by : sn(istart.dy + (ay > 0 ? -dy : dy));
                 }
             } else if (grip) {
                 const gR = pick([start.x + start.w + dx], lines.x, gx), gB = pick([start.y + start.h + dy], lines.y, gy);
@@ -4448,7 +4513,7 @@ class Editor {
         if (!kids.length) return;
         const L = Math.min(...kids.map((x) => x.L)), T = Math.min(...kids.map((x) => x.T));
         const W = Math.max(...kids.map((x) => x.L + x.W)) - L, H = Math.max(...kids.map((x) => x.T + x.H)) - T;
-        for (const x of kids) { x.c.g = "tl"; x.c.dx = Math.round(x.L - L); x.c.dy = Math.round(x.T - T); if (x.c.w === "fill") x.c.w = Math.round(x.W); if (x.c.h === "fill") x.c.h = Math.round(x.H); }
+        for (const x of kids) { if (isWire(x.c)) { x.c.dx = (x.c.dx ?? 0) - Math.round(L); x.c.dy = (x.c.dy ?? 0) - Math.round(T); continue; } x.c.g = "tl"; x.c.dx = Math.round(x.L - L); x.c.dy = Math.round(x.T - T); if (x.c.w === "fill") x.c.w = Math.round(x.W); if (x.c.h === "fill") x.c.h = Math.round(x.H); }
         const [ax, ay] = axes(g.g), nW = Math.max(1, Math.round(W)), nH = Math.max(1, Math.round(H));
         g.w = nW; g.h = nH; g.dx = toD(ax, box.L + L, nW, b.w); g.dy = toD(ay, box.T + T, nH, b.h);
     }
@@ -4470,7 +4535,9 @@ class Editor {
         this.edit(() => {
             b.items.splice(b.items.indexOf(boxes[boxes.length - 1].it) + 1, 0, g);   // where the topmost of them was
             for (const x of boxes) {
-                const c = x.it; c.g = "tl"; c.dx = Math.round(x.r.L - L); c.dy = Math.round(x.r.T - T);
+                const c = x.it;
+                if (isWire(c)) { c.dx = (c.dx ?? 0) - Math.round(L); c.dy = (c.dy ?? 0) - Math.round(T); b.items.splice(b.items.indexOf(c), 1); g.items!.push(c); continue; }
+                c.g = "tl"; c.dx = Math.round(x.r.L - L); c.dy = Math.round(x.r.T - T);
                 if (c.w === "fill") c.w = Math.round(x.r.W); if (c.h === "fill") c.h = Math.round(x.r.H);
                 b.items.splice(b.items.indexOf(c), 1); g.items!.push(c);
             }
@@ -4636,12 +4703,12 @@ class Editor {
         if (many.length && p) {
             // the group again, just under itself; the copies are chosen
             const down = Math.max(...many.map((g) => g.y + g.h)) - Math.min(...many.map((g) => g.y)) + 8, ids: string[] = [];
-            this.edit(() => { for (const g of many) { const c: Block = { ...(JSON.parse(JSON.stringify(g)) as Block), id: uid(), y: g.y + down }; c.items = g.items.map(cloneItem); this.blocks(p).push(c); ids.push(c.id); } }, false);
+            this.edit(() => { for (const g of many) { const c: Block = { ...(JSON.parse(JSON.stringify(g)) as Block), id: uid(), y: g.y + down }; c.items = cloneItems(g.items); this.blocks(p).push(c); ids.push(c.id); } }, false);
             this.chooseMany(p, ids); return;
         }
         if (this.sel?.block && !b) return;   // a frame's block: locked here
         if (f) this.edit(() => { const c = cloneItem(f.item); f.list.splice(f.list.indexOf(f.item) + 1, 0, c); this.sel = { ...this.sel!, item: c.id }; });
-        else if (b && p) this.edit(() => { const c: Block = { ...(JSON.parse(JSON.stringify(b)) as Block), id: uid(), y: b.y + b.h + 8 }; c.items = b.items.map(cloneItem); this.blocks(p).push(c); this.sel = { page: p.id, block: c.id }; });
+        else if (b && p) this.edit(() => { const c: Block = { ...(JSON.parse(JSON.stringify(b)) as Block), id: uid(), y: b.y + b.h + 8 }; c.items = cloneItems(b.items); this.blocks(p).push(c); this.sel = { page: p.id, block: c.id }; });
         else if (p) this.edit(() => { const c: Page = { ...(JSON.parse(JSON.stringify(p)) as Page), id: uid(), name: p.name + " copy" }; this.doc.pages.splice(this.doc.pages.indexOf(p) + 1, 0, c); this.sel = { page: c.id }; });
     }
     remove() {
@@ -5731,10 +5798,10 @@ class Editor {
     addButtons(parent: HTMLElement, b: Block, list: Item[], types: ItemType[]) {
         const names: Record<ItemType, string> = { text: "Text", rect: "Shape", ellipse: "Circle", line: "Line", img: "Picture", icon: "Icon", group: "Group", row: "Row", col: "Column" };
         const g = parent.createDiv({ cls: "vl-addgrid is-items" });
-        for (const t of types) {
-            const c = g.createEl("button", { cls: "vl-addt", attr: { "aria-label": `Add a ${names[t].toLowerCase()}` } });
-            setIcon(c.createSpan({ cls: "vl-addi" }), t === "icon" ? "smile-plus" : TYPE_ICON[t]); c.createSpan({ text: names[t] });
-            c.addEventListener("click", () => this.edit(() => { const it = newItem(t); const holder = list === b.items ? null : (function find(xs: Item[]): Item | undefined { for (const x of xs) { if (x.items === list) return x; const f = x.items && find(x.items); if (f) return f; } })(b.items); if (holder && holder.type !== "group") { delete it.g; delete it.dx; delete it.dy; } list.push(it); this.sel = { page: this.sel!.page, block: b.id, item: it.id }; }));
+        for (const t of types.flatMap((x) => (x === "line" ? ["line", "arrow"] as const : [x]))) {
+            const c = g.createEl("button", { cls: "vl-addt", attr: { "aria-label": t === "arrow" ? "Add an arrow" : `Add a ${names[t].toLowerCase()}` } });
+            setIcon(c.createSpan({ cls: "vl-addi" }), t === "icon" ? "smile-plus" : t === "arrow" ? "move-up-right" : TYPE_ICON[t]); c.createSpan({ text: t === "arrow" ? "Arrow" : names[t] });
+            c.addEventListener("click", () => this.edit(() => { const it = t === "arrow" ? newArrow() : newItem(t); const holder = list === b.items ? null : (function find(xs: Item[]): Item | undefined { for (const x of xs) { if (x.items === list) return x; const f = x.items && find(x.items); if (f) return f; } })(b.items); if (holder && holder.type !== "group") { delete it.g; delete it.dx; delete it.dy; } list.push(it); this.sel = { page: this.sel!.page, block: b.id, item: it.id }; }));
         }
     }
     itemPanel(body: HTMLElement, b: Block, it: Item, top: boolean) {
@@ -5784,10 +5851,16 @@ class Editor {
         } else if (it.type === "line") {
             const s = this.section(body, "Line");
             const r = s.createDiv({ cls: "vl-nums" });
-            this.num(r, "Thickness", () => lineThick(it), (v) => { if (it.from) it.sw = v; else if (lineDown(it)) it.w = v; else it.h = v; }, { min: 1, unit: "pt" });
+            this.num(r, "Thickness", () => lineThick(it), (v) => { if (isWire(it)) it.sw = v; else if (lineDown(it)) it.w = v; else it.h = v; }, { min: 1, unit: "pt" });
             this.num(r, "Opacity", () => it.op ?? 100, (v) => { it.op = v >= 100 ? undefined : v; }, { min: 0, max: 100, unit: "%" });
+            this.turnNums(s, b, it);
             this.seg(this.section(body, "Style"), [["", "Solid"], ["dash", "Dashed"], ["dot", "Dotted"]], it.dash ?? "", (v) => { it.dash = (v || undefined) as Item["dash"]; });
             this.seg(this.section(body, "Arrow"), [["", "None"], ["start", "Start"], ["end", "End"], ["both", "Both"]], it.arrow ?? "", (v) => { it.arrow = (v || undefined) as Item["arrow"]; });
+            if (it.arrow) {
+                const hs = this.section(body, "Head");
+                this.seg(hs, [["open", "Open"], ["fill", "Filled"], ["dot", "Dot"], ["bar", "Bar"]], it.head ?? "open", (v) => { it.head = v === "open" ? undefined : v as Item["head"]; });
+                this.num(hs.createDiv({ cls: "vl-nums" }), "Size", () => headLen(it), (v) => { it.headSize = v; }, { min: 2, max: 80, unit: "pt" });
+            }
             this.colors(this.section(body, "Colour"), it.fill ?? "line", (v) => { it.fill = v; });
         } else if (it.type === "img") {
             this.picturePanel(body, b, it);
@@ -5822,7 +5895,7 @@ class Editor {
             this.num(s.createDiv({ cls: "vl-nums" }), "Opacity", () => it.op ?? 100, (v) => { it.op = v >= 100 ? undefined : v; }, { min: 0, max: 100 });
             const c = this.section(body, "Items in it");
             this.itemList(c, b, it.items ?? (it.items = []));
-            this.addButtons(c, b, it.items, ["text", "rect", "ellipse", "img", "icon", "row", "col"]);
+            this.addButtons(c, b, it.items, ["text", "rect", "ellipse", "line", "img", "icon", "row", "col"]);
         } else if (it.type === "row" || it.type === "col") {
             const s = this.section(body, "Layout"), across = it.type === "row";
             this.seg(this.frow(s, "Direction"), [["row", "Across", "arrow-right"], ["col", "Down", "arrow-down"]], it.type, (v) => { it.type = v as ItemType; });
@@ -5981,6 +6054,42 @@ class Editor {
             drop(); this.sel = { page: this.sel!.page, block: b.id, item: t.id };
         })]]);
     }
+    // a line's length and angle as numbers (0: to the right, 90: up): its end moves, or its start when the end is attached
+    turnNums(s: HTMLElement, b: Block, it: Item) {
+        const now = () => { const el = this.wall?.querySelector<HTMLElement>(`.vl-screen .vl-block[data-block="${b.id}"]`); return el ? this.lineAt(el, b, it) : null; };
+        const first = now(); if (!first || (isWire(it) && typeof it.from === "string" && typeof it.to === "string")) return;
+        const i = isWire(it) && typeof it.to === "string" ? 0 : 1, g0 = it.g;
+        // from the ends as they were when the panel was drawn: a drag of the number adds up no rounding
+        const still = first.ends[1 - i], v0 = { x: first.ends[1].x - first.ends[0].x, y: first.ends[1].y - first.ends[0].y };
+        let len = Math.hypot(v0.x, v0.y), ang = Math.atan2(-v0.y, v0.x) * 180 / Math.PI;
+        const put = () => {
+            const a = ang * Math.PI / 180, s2 = i ? 1 : -1, r2 = (v: number) => Math.round(v * 100) / 100, q: End = [r2(still.x + s2 * Math.cos(a) * len), r2(still.y - s2 * Math.sin(a) * len)];
+            const held: End = isWire(it) ? (i ? it.from : it.to) : [tidy(still.x), tidy(still.y)];
+            this.setEnds(it, i ? held : q, i ? q : held, first, g0);
+        };
+        const r = s.createDiv({ cls: "vl-nums" });
+        this.num(r, "Length", () => Math.round(len * 10) / 10, (v) => { len = Math.max(4, v); put(); }, { min: 4, unit: "pt" });
+        this.num(r, "Angle", () => Math.round(ang * 10) / 10, (v) => { ang = v; put(); }, { min: -180, max: 180, unit: "°" });
+    }
+    // where a line's two ends are: a point, or what it is attached to and on which side
+    endsPanel(body: HTMLElement, b: Block, it: Item) {
+        const p = this.page(); if (!isWire(it) || !p) return;
+        const wire = it, named = (id: string) => { for (const l of this.layers(p)) { if (l.block.id === id) return l.block.name; const f = findItem(l.block.items, id); if (f) return label(f.item); } return `${id} (not on this screen)`; };
+        for (const [k, title] of [["from", "Start"], ["to", "End"]] as const) {
+            const s = this.section(body, title), e = wire[k], a = attached(e);
+            if (!a) {
+                const r = s.createDiv({ cls: "vl-nums" }), pt = (i: 0 | 1, v: number) => { const c = wire[k] as [number, number]; wire[k] = i ? [c[0], v] : [v, c[1]]; };
+                this.num(r, "X", () => (wire[k] as [number, number])[0], (v) => pt(0, v)); this.num(r, "Y", () => (wire[k] as [number, number])[1], (v) => pt(1, v));
+                continue;
+            }
+            const row = this.frow(s, named(a.id));
+            this.menu(row, [["", "Nearest side"], ["t", "Top"], ["r", "Right"], ["b", "Bottom"], ["l", "Left"], ["c", "Middle"]], a.side ?? "", (v) => { wire[k] = v ? `${a.id}:${v}` : a.id; }, "Side");
+            const i = k === "from" ? 0 : 1;
+            this.actions(s, [["unlink", "Detach", () => this.edit(() => { const q = endsOf(it); if (q) wire[k] = [tidy(q[i].x), tidy(q[i].y)]; })]]);
+        }
+        if (typeof it.from === "string" || typeof it.to === "string") this.num(this.section(body, "Gap").createDiv({ cls: "vl-nums" }), "Room left", () => it.gap ?? 6, (v) => { it.gap = v; }, { min: 0, max: 80, unit: "pt" });
+        else this.section(body, "Join").createDiv({ cls: "vl-frameinfo", text: "Drop an end on an item or another block to attach it: it follows when that moves." });
+    }
     shapeStyle(body: HTMLElement, it: Item, box: boolean) {
         if (!box) this.seg(this.section(body, "Shape"), [["rect", "Rectangle", "square"], ["ellipse", "Circle", "circle"]], it.type, (v) => { it.type = v as ItemType; });
         this.colors(this.section(body, box ? "Background" : "Fill"), it.fill, (v) => { if (v === "none") delete it.fill; else it.fill = v; }, true);
@@ -5992,6 +6101,7 @@ class Editor {
         if (it.sw) this.colors(o, it.stroke ?? "line", (v) => { it.stroke = v; });
     }
     placePanel(body: HTMLElement, b: Block, it: Item, top: boolean) {
+        if (isWire(it)) { this.endsPanel(body, b, it); return; }
         const s = this.section(body, "Place", true);
         // an item in a group is placed as in a block, in the group's box: the same picture, with the group as the frame
         const holder = top ? null : parentOf(b.items, it.id), grp = holder?.type === "group" ? holder : null;
@@ -6043,7 +6153,7 @@ class Editor {
                 if (v === "fixed") { const el = (this.wall ?? activeDocument).querySelector<HTMLElement>(`.vl-it[data-id="${it.id}"]`); it[axis] = Math.round(el ? (axis === "w" ? el.offsetWidth : el.offsetHeight) : 40); }
                 else it[axis] = v;
             });
-            if (rule === "fixed") this.num(ctl, "pt", () => it[axis] as number, (v) => { it[axis] = v; }, { min: it.from ? 0 : 1 });
+            if (rule === "fixed") this.num(ctl, "pt", () => it[axis] as number, (v) => { it[axis] = v; }, { min: 1 });
             if (rule === "fill" && (top || grp)) this.num(ctl, "Margin", () => Math.abs((axis === "w" ? it.dx : it.dy) ?? 0), (v) => { if (axis === "w") it.dx = v; else it.dy = v; }, { min: 0 });
         }
     }
@@ -6117,10 +6227,9 @@ const lookHint = (o: { fill?: string; sw?: number; sides?: string; r?: number | 
 };
 const RESIZE: ItemType[] = ["img", "rect", "ellipse"];   // items with corner handles
 const tidy = (v: number) => Math.round(v * 2) / 2;   // half points: a 1 pt line's middle is on one
-// a line's start and end, from its box as drawn
+// a thin line's start and end, from its box as drawn
 const lineEnds = (it: Item, r: { L: number; T: number; W: number; H: number }) => {
-    const R = r.L + r.W, B = r.T + r.H, right = it.from?.[1] === "r", low = it.from?.[0] === "b";
-    if (it.from) return [{ x: right ? R : r.L, y: low ? B : r.T }, { x: right ? r.L : R, y: low ? r.T : B }];
+    const R = r.L + r.W, B = r.T + r.H;
     return lineDown(it) ? [{ x: r.L + r.W / 2, y: r.T }, { x: r.L + r.W / 2, y: B }] : [{ x: r.L, y: r.T + r.H / 2 }, { x: R, y: r.T + r.H / 2 }];
 };
 const HOLD = 300;   // ms held still inside a block before a drag draws an area of its items
