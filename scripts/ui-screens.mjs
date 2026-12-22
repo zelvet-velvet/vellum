@@ -171,10 +171,10 @@ const inPage = async (o) => {
             const name = (i) => { const p = b.cols[i], hit = names.find(([, q]) => q.every((x, j) => Math.abs(x - p[j]) < (j < 3 ? 1.5 : 0.02))); if (hit) return hit[0];
                 // a blend: one colour seen through (accent-15), or two mixed (text-7-panels), the same in both readings. Named,
                 // so it is worked out again in every theme
-                const q = a.cols[i], near = (x, y) => [0, 1, 2].every((j) => Math.abs(x[j] - y[j]) < 2), dark = (id) => rgba(o.theme[id]);
+                const q = a.cols[i], near = (x, y) => [0, 1, 2].every((j) => Math.abs(x[j] - y[j]) < 2), dark = (id) => rgba(id === "mark" ? o.mark : o.theme[id]);
                 if (near(p, q)) return hex(q);
                 if (p[3] < 0.99) { const one = names.find(([id, c]) => near(c, p) && near(dark(id), q)); if (one) { const n = Math.round(p[3] * 100), k = `${one[0]}-${n}`; tools.blends[k] = { a: one[0], n }; return k; } return hex(q); }
-                for (const [x, cx] of names) for (const [y, cy] of names) {
+                for (const [x, cx] of [...names, ["mark", rgba(o.mark)]]) for (const [y, cy] of names) {
                     if (x === y || x === "hover" || y === "hover") continue;
                     const d = [0, 1, 2].map((j) => cx[j] - cy[j]), t = d.reduce((m, e, j) => m + e * (p[j] - cy[j]), 0) / d.reduce((m, e) => m + e * e, 0), n = Math.round(t * 100); if (n < 2 || n > 50) continue;
                     const mix = (f, g) => [0, 1, 2].map((j) => f[j] * n / 100 + g[j] * (1 - n / 100)); if (!near(mix(cx, cy), p) || !near(mix(dark(x), dark(y)), q)) continue;
@@ -184,7 +184,9 @@ const inPage = async (o) => {
             const text = JSON.stringify(a.blocks).replace(/"@(\d+)"/g, (_, i) => JSON.stringify(name(Number(i))));
             out.push({ id: s.id, name: s.name, ...(s.parent ? { parent: s.parent, link: s.link } : {}), ...(s.note ? { note: s.note } : {}), device: `custom-${Math.max(100, Math.round(F.width))}x${Math.max(100, Math.round(F.height))}-window`, bg: "panels", blocks: JSON.parse(text) }); done.push(s.id);
         };
-        tools.shoot = shoot;
+        // Obsidian's own window follows Obsidian's theme: here the editor's colours stand in for it
+        const dress = (m) => { m.style.setProperty("background-color", "var(--background-primary)", "important"); m.style.setProperty("border-color", "var(--background-modifier-border)", "important"); m.querySelector(".modal-title")?.style.setProperty("color", "var(--text-normal)", "important"); };
+        Object.assign(tools, { shoot, dress });
         const want = (id) => !o.only || o.only.includes(id);
         // ---- the editor in its own window, by the ribbon button (it opens the design used last: for now the made-up one)
         const ribbon = document.querySelector('.side-dock-ribbon-action[aria-label="Open Vellum"]'); if (!ribbon) return { error: "no ribbon button" };
@@ -232,14 +234,15 @@ const inPage = async (o) => {
             const names = new Set();
             for (const t of m.querySelectorAll(".menu-item")) { const n = t.innerText.trim(); if (!/^(Tea shop|New design)$/.test(n) || names.has(n)) t.style.display = "none"; names.add(n); }
             m.style.setProperty("background-color", "var(--background-primary)", "important"); m.style.setProperty("border-color", "var(--background-modifier-border)", "important");
-            for (const t of m.querySelectorAll(".menu-separator")) t.style.setProperty("border-color", "var(--background-modifier-border)", "important");
+            let last = null;   // the last thing shown: no line after a line
+            for (const t of m.querySelectorAll(".menu-item, .menu-separator")) { if (t.style.display === "none") continue; if (t.matches(".menu-separator")) { t.style.setProperty("border-color", "var(--background-modifier-border)", "important"); if (last?.matches(".menu-separator")) { t.style.display = "none"; continue; } } last = t; }
             await wait(100); await shoot(s, R, at, [...base, ["Designs", "float", m]]); await press(".vl-appbtn");
         });
         await own("new-design", async (s) => {
             app.commands.executeCommandById("vellum:new-design"); await wait(400);
             // Obsidian opens it in the window used last
             const m = [document, host.ownerDocument].map((d) => d.querySelector(".modal:has(.vls-add)")).find(Boolean); if (!m) throw new Error("did not open");
-            await shoot(s, m, m, [["Window", "card", m]]); m.querySelector(".modal-close-button")?.click(); await wait(200);
+            dress(m); await shoot(s, m, m, [["Window", "card", m]]); m.querySelector(".modal-close-button")?.click(); await wait(200);
         });
         // ---- the settings, drawn out of sight: the settings window itself is never opened
         const tab = app.setting.pluginTabs.find((t) => t.id === "vellum"), was = tab?.containerEl.parentElement ?? null;
@@ -285,7 +288,7 @@ const inPage = async (o) => {
                 await app.plugins.disablePlugin("vellum"); await app.plugins.enablePlugin("vellum");
                 let m; for (let i = 0; i < 40 && !(m = document.querySelector(".modal.vl-news")); i++) await wait(100);
                 if (!m) throw new Error("did not open");
-                await wait(200); await tools.shoot(o.scenes.find((x) => x.id === "news"), m, m, [["Window", "card", m]]); m.querySelector(".modal-close-button")?.click();
+                await wait(200); tools.dress(m); await tools.shoot(o.scenes.find((x) => x.id === "news"), m, m, [["Window", "card", m]]); m.querySelector(".modal-close-button")?.click();
             } catch (e) { missed.push(`news: ${e.message}`); } finally {
                 const now = app.plugins.plugins.vellum;
                 if (now) { Object.assign(now.settings, had); await now.save(); } else missed.push("news: Vellum is off in this vault now, turn it on again");
@@ -307,6 +310,7 @@ const SCENES = [
 ];
 // the version before the last one that had news
 const news = newsSince("0.0.0", "999.0.0").sort((a, b) => b.version.localeCompare(a.version, "en", { numeric: true }));
+const MARK = "#F5C84B";   // a note's own yellow, the same in every theme (styles.css)
 const probe = Object.fromEntries(UI_COLORS.map((u, i) => [u.id, `#${[20 + i * 11, 235 - i * 9, 60 + ((i * 53) % 180)].map((n) => n.toString(16).padStart(2, "0")).join("")}${u.id === "hover" ? "14" : ""}`]));
 const full = (t) => ({ ...t, guide: t.guide ?? "#E93147", measure: t.measure ?? t.accent });
 const files = [["_doc.json", JSON.stringify({ id: "tea", device: "iphone-16-pro", build: true, order: DEMO.map((p) => p.id) })], ...DEMO.map((p) => [`${p.name.replace(/[^\w ]/g, "-")}.json`, pageText(p)]), ["_before/Oolong.json", pageText(before)], ["_edited/Basket.json", pageText(edited)]];
@@ -315,7 +319,7 @@ const list = (await (await fetch("http://localhost:9222/json/list")).json()).fil
 if (!t) { console.error("no window with that title:", list.map((x) => x.title)); process.exit(1); }
 const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((ok) => (ws.onopen = ok));
 const answer = new Promise((ok) => (ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === 1) ok(d); }));
-const opts = { dir: `${temp}/Tea shop`, files, W, H, only, scenes: SCENES, seen: news[1]?.version ?? "0.0.0", colors: UI_COLORS, derived: UI_DERIVED, theme: full(EDITOR_THEMES.Dark), probe };
+const opts = { dir: `${temp}/Tea shop`, files, W, H, only, scenes: SCENES, mark: MARK, seen: news[1]?.version ?? "0.0.0", colors: UI_COLORS, derived: UI_DERIVED, theme: full(EDITOR_THEMES.Dark), probe };
 ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: `(${inPage})(${JSON.stringify(opts)})`, awaitPromise: true, returnByValue: true } }));
 const res = await answer, got = res.result?.result?.value; ws.close();
 if (!got?.out || got.error) { console.error(got?.error ? got : JSON.stringify(res.result?.exceptionDetails ?? res).slice(0, 1500)); process.exit(1); }
@@ -334,6 +338,7 @@ if (!doc.themes) doc.themes = Object.fromEntries(Object.entries(EDITOR_THEMES).m
 // the blends, from each theme's colours as they are in the file now (a colour changed there: run this again, or set the blend too)
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), two = (n) => Math.round(n).toString(16).padStart(2, "0").toUpperCase();
 for (const c of Object.values(doc.themes)) for (const [k, { a, n, b }] of Object.entries(got.blends)) {
+    if (a === "mark") c.mark ??= MARK;
     if (!c[a] || (b && !c[b])) continue;
     c[k] = b ? "#" + rgb(c[a]).map((x, j) => two(x * n / 100 + rgb(c[b])[j] * (1 - n / 100))).join("") : c[a].slice(0, 7) + two(n * 2.55);
 }

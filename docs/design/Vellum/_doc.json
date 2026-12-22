@@ -34,7 +34,9 @@
       "accent-30": "#E8461F4D",
       "accent-15": "#E8461F26",
       "border-70": "#D5D1C7B3",
-      "accent-14-panels": "#EBD2C6"
+      "accent-14-panels": "#EBD2C6",
+      "mark": "#F5C84B",
+      "mark-22-panels": "#EEE2C0"
     },
     "Dark": {
       "panels": "#1F1F22",
@@ -67,7 +69,9 @@
       "accent-30": "#FF5C384D",
       "accent-15": "#FF5C3826",
       "border-70": "#36363BB3",
-      "accent-14-panels": "#3E2825"
+      "accent-14-panels": "#3E2825",
+      "mark": "#F5C84B",
+      "mark-22-panels": "#4E442B"
     }
   },
   "order": [
