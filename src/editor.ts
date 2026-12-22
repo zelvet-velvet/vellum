@@ -1471,8 +1471,9 @@ class Editor {
         // the row as it shows (its link label, the screen, its name), fitted: names stop growing past a size, so the
         // row doesn't grow in step with the screen; a few rounds come to it
         for (let i = 0; i < 3; i++) {
-            const sp = this.mapSpan(); if (!sp || sp.h <= 0 || want <= 40 || Math.abs(want - sp.h) <= 1) break;
-            this.setView({ mapTW: this.mapClamp(Math.floor(this.mapW() * (want / sp.h) * 10) / 10) });
+            const sp = this.mapSpan(), pw = w.querySelector<HTMLElement>(".vl-thumb.is-on .vl-tphone")?.getBoundingClientRect().width ?? 0; if (!sp || sp.h <= 0 || want <= 40) break;
+            const f = Math.min(want / sp.h, pw ? (w.clientWidth - 2 * ROOM) / pw : Infinity); if (Math.abs(f - 1) * sp.h <= 1) break;   // a wide screen: inside the window's sides too
+            this.setView({ mapTW: this.mapClamp(Math.floor(this.mapW() * f * 10) / 10) });
             // the thumbnails just drawn, laid out at the new zoom (not built again)
             if (this.mapLay) this.mapLay(this.mapW()); else this.drawPages();
         }
