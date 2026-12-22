@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import { axes, Item } from "./model";
+import { axes, Item, lineDown, lineThick } from "./model";
 
 // The look a doc is drawn in: named colours and fonts (an item's colour / font is one of these names, or a CSS value).
 export interface Theme { colors: Record<string, string>; fonts: Record<string, string> }
@@ -134,6 +134,29 @@ const flow = (el: HTMLElement, it: Item, dir: "row" | "col") => {
     s.flexShrink = main === "fill" ? "1" : "0";
 };
 
+// a line between two points, or one with arrows or dashes: drawn in its box by percentages, so a "fill" size needs no measuring
+let heads = 0;   // each arrow head's id, once in the window
+const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
+    const w = lineThick(it), c = colorOf(t, it.fill ?? "line"), down = !it.from && lineDown(it);
+    // the ends, as shares of the box; a side of 0 has none (the drawing itself is never under 1 px, or nothing would show)
+    const lr = it.from?.[1] === "r" ? [1, 0] : [0, 1], tb = it.from?.[0] === "b" ? [1, 0] : [0, 1], pc = (v: number) => `${v * 100}%`;
+    const xs = (it.from ? (it.w === 0 ? [0, 0] : lr) : down ? [0.5, 0.5] : [0, 1]).map(pc), ys = (it.from ? (it.h === 0 ? [0, 0] : tb) : down ? [0, 1] : [0.5, 0.5]).map(pc);
+    el.addClass("is-drawn");
+    const svg = el.createSvg("svg"), at = { x1: xs[0], y1: ys[0], x2: xs[1], y2: ys[1] };
+    svg.createSvg("line", { cls: "vl-lhit", attr: { ...at, "stroke-width": Math.max(12, w + 8) } });   // unseen: room to click
+    const ln = svg.createSvg("line", { attr: { ...at, "stroke-width": w } });
+    ln.style.stroke = c;
+    if (it.dash === "dash") ln.setAttribute("stroke-dasharray", `${4 * w} ${3 * w}`);
+    if (it.dash === "dot") { ln.setAttribute("stroke-dasharray", `0 ${2.5 * w}`); ln.setAttribute("stroke-linecap", "round"); }
+    if (!it.arrow) return;
+    const id = `vl-head-${heads++}`, a = 4 + 2 * w;   // an open head: its point is the line's end, at any angle
+    const m = svg.createSvg("marker", { attr: { id, orient: "auto-start-reverse", markerUnits: "userSpaceOnUse", markerWidth: a, markerHeight: a * 2, refX: 0, refY: 0, overflow: "visible" } });
+    const p = m.createSvg("path", { attr: { d: `M${-a} ${-a * 0.75}L0 0L${-a} ${a * 0.75}`, fill: "none", "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" } });
+    p.style.stroke = c;
+    if (it.arrow !== "start") ln.setAttribute("marker-end", `url(#${id})`);
+    if (it.arrow !== "end") ln.setAttribute("marker-start", `url(#${id})`);
+};
+
 // draw an item into its parent (a block, a row / column, a group); every element gets data-id, the top-level one data-top
 // (an item in a group is placed as in a block, in the group's box, but is not top-level: data-in-group)
 export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row" | "col", lineUp: "left" | "center" | "right" = "left", inGroup = false, mid = false): HTMLElement => {
@@ -180,7 +203,7 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             break;
         }
         case "line": {
-            s.background = colorOf(t, it.fill ?? "line");
+            if (it.from || it.arrow || it.dash) drawLine(t, el, it); else s.background = colorOf(t, it.fill ?? "line");
             if (it.h === "hug" || it.h === undefined) s.height = "1px";
             if (it.w === "hug" || it.w === undefined) s.width = "40px";
             break;

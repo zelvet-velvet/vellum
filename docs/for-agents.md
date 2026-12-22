@@ -192,6 +192,13 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   `tiles` (a grid), `action` (inputs and buttons), `float` (floating over the rest). Another value shows as `hero`.
 - **A `line` is a thin box**: `w` long and `h: 1` across (or `w: 1`, `h` long down), its colour in `fill`. `h: 0` draws
   nothing.
+- **A line between two points** is a `line` with `from`: it runs from that corner of its `w h` box (`tl tr bl br`) to the
+  opposite one, `sw` thick, `h: 0` for a level one and `w: 0` for an upright one. From (40, 120) to (200, 60) is
+  `{"id": "a-b", "type": "line", "from": "bl", "dx": 40, "dy": 60, "w": 160, "h": 60, "sw": 2, "fill": "accent"}`: `dx dy` the
+  smaller x and y, `w h` the distances, `from` the corner the first point is on.
+- **Arrows and dashes** work on every `line`: `arrow` (`end`, `start`, `both`) and `dash` (`dash`, `dot`). The end is the
+  opposite corner from `from`; on a thin box, its right or its bottom. The arrow's point is exactly on the line's end:
+  stop 4 – 8 pt short of what it points to.
 - **A text lines up by its anchor**: `g` `t c b` centre it, `tr r br` set it right; there is no other alignment field.
   Give it a `w` (or `"fill"`) to centre it across a width. On a centred anchor `dx` moves it from the middle (negative:
   left); on `l` / `r` anchors it is the distance in from that side, as `dy` is for `t` / `b`.
@@ -202,6 +209,7 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 | A card, a bar, a list | A **block**: a box at `x y w h` (points) with a `kind` and its own look: `fill stroke sw r`, `sides` |
 | Words, numbers, a chip or button | A `text` item; its own box (`fill stroke r pad`) makes a chip, tile or button |
 | Shapes and dividers | `rect`, `ellipse`, `line` |
+| An arrow, a connector, a flow between two things, a chart's segment | `line` with `from`, `arrow`, `dash`: one item for each line, never dots, characters (`→`) or thin boxes in a row |
 | Icons | `icon` with a [Lucide](https://lucide.dev/icons) name (`"name": "wallet"`); or an emoji in a `text` |
 | Pictures | `img` with `src`: an `https://` address or a vault path; `fit`, `r` |
 | A flow: a list of rows, chips, a label beside its value | `row` / `col` with `gap pad main cross` (spacing done for you) |

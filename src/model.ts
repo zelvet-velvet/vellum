@@ -19,6 +19,10 @@ export interface Item {
     // shapes (rect, ellipse, line)
     // r: one radius for every corner, or four, clockwise from the top left ([tl, tr, br, bl], as CSS border-radius)
     fill?: string; stroke?: string; sw?: number; r?: number | number[]; op?: number;
+    // line: a thin box in fill's colour (h, or w when it is the longer way down, is its thickness). from: a line between two
+    // points instead, from that corner of its w h box to the opposite one (h 0: level, w 0: upright), sw thick.
+    // arrow and dash work on both; the end is the right or the bottom of a thin box, the corner opposite from
+    from?: "tl" | "tr" | "bl" | "br"; arrow?: "end" | "start" | "both"; dash?: "dash" | "dot";
     // img: a picture by address (https://…) or a vault path; fit as CSS object-fit, pos as CSS object-position
     src?: string; fit?: "cover" | "contain" | "fill"; pos?: string;
     // icon: a Lucide icon by name (Obsidian's set), drawn size × size in color (sw: its stroke width, else the theme's)
@@ -166,6 +170,11 @@ export const parentOf = (items: Item[], id: string, up: Item | null = null): Ite
     return undefined;
 };
 export const cloneItem = (it: Item): Item => ({ ...(JSON.parse(JSON.stringify(it)) as Item), id: uid(), ...(it.items ? { items: it.items.map(cloneItem) } : {}) });
+
+// a thin-box line that runs down, not across
+export const lineDown = (it: Item) => it.w !== "fill" && (it.h === "fill" || (typeof it.h === "number" && it.h > (typeof it.w === "number" ? it.w : 40)));
+// a line's thickness, in either form
+export const lineThick = (it: Item): number => { const v = it.from ? it.sw : lineDown(it) ? it.w : it.h; return typeof v === "number" ? v : 1; };
 
 // new items as the + buttons make them
 export const newItem = (type: ItemType): Item => {

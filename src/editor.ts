@@ -1,6 +1,6 @@
 import { addIcon, App, FuzzySuggestModal, getIconIds, ItemView, Menu, MarkdownPostProcessorContext, MarkdownRenderChild, normalizePath, Notice, Platform, Plugin, Scope, setIcon, setTooltip, TFile, TFolder, ViewStateResult, WorkspaceLeaf , ToggleComponent } from "obsidian";
 import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type Device, type DeviceKind } from "./devices";
-import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
+import { axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, lineDown, lineThick, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
 import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { figOf, FolderStore, designIn, srcOf } from "./store";
@@ -3606,7 +3606,7 @@ class Editor {
                 const it = findItem(b.items, id)?.item;
                 // the gravity point the item keeps, on the block
                 if (it && b.items.includes(it)) { const [ax, ay] = axes(it.g); const d = el.createDiv({ cls: "vl-anchor" }); d.style.left = `${(ax + 1) * 50}%`; d.style.top = `${(ay + 1) * 50}%`; }
-                if (it && b.items.includes(it) && RESIZE.includes(it.type)) this.itemGrips(el, b, it);
+                if (it && b.items.includes(it) && (RESIZE.includes(it.type) || it.type === "line")) this.itemGrips(el, b, it);
                 if (it && this.ov.ratio && this.ov.show) { const bx = this.itemBox(el, b, it); if (bx) { const r = el.createDiv({ cls: "vl-ratio is-item", text: ratioText(bx.W, bx.H) }); r.setCssStyles({ left: `${bx.L + bx.W / 2}px`, top: `${bx.T + bx.H}px` }); } }   // right under the item, centred on it
             } else {
                 el.createDiv({ cls: "vl-grip", attr: { "data-grip": "1" } });
@@ -3619,6 +3619,13 @@ class Editor {
     // a chosen picture / shape (placed in its block, not in a row): a handle at both bottom corners to resize it
     itemGrips(bEl: HTMLElement, b: Block, it: Item) {
         const box = this.itemBox(bEl, b, it); if (!box) return;
+        if (it.type === "line") {
+            lineEnds(it, box).forEach((q, i) => {
+                const g = bEl.createDiv({ cls: "vl-igrip is-end", attr: { "data-igrip": i ? "end" : "start", "aria-label": "Move this end (Shift: level, upright or 45°, Alt: 1 px)" } });
+                g.style.left = `${q.x}px`; g.style.top = `${q.y}px`;
+            });
+            return;
+        }
         for (const c of ["bl", "br"] as const) {
             const g = bEl.createDiv({ cls: `vl-igrip is-${c}`, attr: { "data-igrip": c, "aria-label": "Resize (Shift: keep the shape, Alt: 1 px)" } });
             g.style.left = `${c === "bl" ? box.L : box.L + box.W}px`; g.style.top = `${box.T + box.H}px`;
@@ -3739,6 +3746,49 @@ class Editor {
         scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
     }
 
+    // drag an end of a line: the other end stays. It snaps to the lines items snap to and to the other end's level, else to
+    // the grid. A divider kept level (or upright) stays a thin box; at an angle it becomes a line between two points
+    dragEnd(e: PointerEvent, p: Page, b: Block, scr: HTMLElement, which: "start" | "end") {
+        const it = this.item()?.item, bEl = scr.querySelector<HTMLElement>(`[data-block="${b.id}"]`), box = it && bEl ? this.itemBox(bEl, b, it) : null;
+        if (!it || !box) return;
+        const ends = lineEnds(it, box), i = which === "start" ? 0 : 1, from = ends[i], still = ends[1 - i], thin = !it.from, thick = lineThick(it);
+        const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, lines = this.itemLines(bEl!, b, it), [ax, ay] = axes(it.g);
+        lines.x.push(still.x); lines.y.push(still.y);
+        let moved = false;
+        scr.setPointerCapture(e.pointerId);
+        const move = (m: PointerEvent) => {
+            const dx = (m.clientX - x0) / z, dy = (m.clientY - y0) / z;
+            if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+            if (!moved) { moved = true; this.begin(); }
+            const on = snap.on && !m.altKey, reach = snap.dist / z, gx: number[] = [], gy: number[] = [], raw = { x: from.x + dx, y: from.y + dy };
+            const sn = (v: number) => (m.altKey ? Math.round(v) : Math.round(v / grid()) * grid());
+            const q = { x: sn(raw.x), y: sn(raw.y) };
+            if (m.shiftKey) {
+                const vx = raw.x - still.x, vy = raw.y - still.y, turn = Math.round(Math.atan2(vy, vx) / (Math.PI / 4)), len = sn(Math.max(Math.abs(vx), Math.abs(vy)));
+                q.x = still.x + Math.round(Math.cos(turn * Math.PI / 4)) * len; q.y = still.y + Math.round(Math.sin(turn * Math.PI / 4)) * len;
+            } else if (on) {
+                const nx = near([raw.x], lines.x, reach), ny = near([raw.y], lines.y, reach);
+                if (nx) { q.x = nx.at; gx.push(nx.at); }
+                if (ny) { q.y = ny.at; gy.push(ny.at); }
+            }
+            if (Math.hypot(q.x - still.x, q.y - still.y) < 4) return;   // the ends never meet
+            const a = i ? still : q, c = i ? q : still, level = Math.abs(a.y - c.y) < 0.5, upright = Math.abs(a.x - c.x) < 0.5;
+            let L = Math.min(a.x, c.x), T = Math.min(a.y, c.y), W = Math.abs(a.x - c.x), H = Math.abs(a.y - c.y);
+            if (thin && (level || upright) && (level ? a.x < c.x : a.y < c.y)) {
+                delete it.from; delete it.sw;
+                if (level) { T -= thick / 2; H = thick; } else { L -= thick / 2; W = thick; }
+            } else { it.from = `${a.y <= c.y ? "t" : "b"}${a.x <= c.x ? "l" : "r"}`; it.sw = thick; if (level) H = 0; if (upright) W = 0; }
+            it.w = tidy(W); it.h = tidy(H);
+            it.dx = tidy(ax < 0 ? L : ax > 0 ? b.w - L - W : L + W / 2 - b.w / 2);
+            it.dy = tidy(ay < 0 ? T : ay > 0 ? b.h - T - H : T + H / 2 - b.h / 2);
+            this.redrawBlock(scr, p, b);
+            this.guides(scr, gx.map((v) => v + b.x), gy.map((v) => v + b.y));
+            this.livePanel();
+        };
+        const up = () => { scr.removeEventListener("pointermove", move); scr.removeEventListener("pointerup", up); scr.removeEventListener("pointercancel", up); this.guides(scr); if (moved) { this.end(); this.drawPanel(); } };
+        scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
+    }
+
     // ---- pointer: a tap chooses, a drag moves (snaps to 4 px, Alt for 1 px)
     down(e: PointerEvent, p: Page, scr: HTMLElement) {
         if (e.button !== 0) return;
@@ -3796,7 +3846,7 @@ class Editor {
         }
         if (this.many.includes(b)) { this.dragMany(e, p, scr, b); return; }
         const ig = t.closest<HTMLElement>("[data-igrip]");
-        if (ig && this.sel?.item && this.sel.block === b.id) { this.resizeItem(e, p, b, scr, ig.dataset.igrip as "bl" | "br"); return; }
+        if (ig && this.sel?.item && this.sel.block === b.id) { const c = ig.dataset.igrip; if (c === "start" || c === "end") this.dragEnd(e, p, b, scr, c); else this.resizeItem(e, p, b, scr, c as "bl" | "br"); return; }
         // a click on an item chooses it straight away (a drag moves it); on the block's own space, the block
         const blockChosen = before?.page === p.id && before.block === b.id;
         const target: Sel = pickId && !wholeBlock ? { page: p.id, block: b.id, item: pickId } : { page: p.id, block: b.id };
@@ -5732,8 +5782,10 @@ class Editor {
         } else if (it.type === "line") {
             const s = this.section(body, "Line");
             const r = s.createDiv({ cls: "vl-nums" });
-            this.num(r, "Thickness", () => (typeof it.h === "number" ? it.h : 1), (v) => { it.h = v; }, { min: 1, unit: "pt" });
+            this.num(r, "Thickness", () => lineThick(it), (v) => { if (it.from) it.sw = v; else if (lineDown(it)) it.w = v; else it.h = v; }, { min: 1, unit: "pt" });
             this.num(r, "Opacity", () => it.op ?? 100, (v) => { it.op = v >= 100 ? undefined : v; }, { min: 0, max: 100, unit: "%" });
+            this.seg(this.section(body, "Style"), [["", "Solid"], ["dash", "Dashed"], ["dot", "Dotted"]], it.dash ?? "", (v) => { it.dash = (v || undefined) as Item["dash"]; });
+            this.seg(this.section(body, "Arrow"), [["", "None"], ["start", "Start"], ["end", "End"], ["both", "Both"]], it.arrow ?? "", (v) => { it.arrow = (v || undefined) as Item["arrow"]; });
             this.colors(this.section(body, "Colour"), it.fill ?? "line", (v) => { it.fill = v; });
         } else if (it.type === "img") {
             this.picturePanel(body, b, it);
@@ -5989,7 +6041,7 @@ class Editor {
                 if (v === "fixed") { const el = (this.wall ?? activeDocument).querySelector<HTMLElement>(`.vl-it[data-id="${it.id}"]`); it[axis] = Math.round(el ? (axis === "w" ? el.offsetWidth : el.offsetHeight) : 40); }
                 else it[axis] = v;
             });
-            if (rule === "fixed") this.num(ctl, "pt", () => it[axis] as number, (v) => { it[axis] = v; }, { min: 1 });
+            if (rule === "fixed") this.num(ctl, "pt", () => it[axis] as number, (v) => { it[axis] = v; }, { min: it.from ? 0 : 1 });
             if (rule === "fill" && (top || grp)) this.num(ctl, "Margin", () => Math.abs((axis === "w" ? it.dx : it.dy) ?? 0), (v) => { if (axis === "w") it.dx = v; else it.dy = v; }, { min: 0 });
         }
     }
@@ -6062,6 +6114,13 @@ const lookHint = (o: { fill?: string; sw?: number; sides?: string; r?: number | 
     return [f, line].filter(Boolean).join(" · ") || "none";
 };
 const RESIZE: ItemType[] = ["img", "rect", "ellipse"];   // items with corner handles
+const tidy = (v: number) => Math.round(v * 2) / 2;   // half points: a 1 pt line's middle is on one
+// a line's start and end, from its box as drawn
+const lineEnds = (it: Item, r: { L: number; T: number; W: number; H: number }) => {
+    const R = r.L + r.W, B = r.T + r.H, right = it.from?.[1] === "r", low = it.from?.[0] === "b";
+    if (it.from) return [{ x: right ? R : r.L, y: low ? B : r.T }, { x: right ? r.L : R, y: low ? r.T : B }];
+    return lineDown(it) ? [{ x: r.L + r.W / 2, y: r.T }, { x: r.L + r.W / 2, y: B }] : [{ x: r.L, y: r.T + r.H / 2 }, { x: R, y: r.T + r.H / 2 }];
+};
 const HOLD = 300;   // ms held still inside a block before a drag draws an area of its items
 const WIDE = 44;   // Fit width: the room at each side of the screen
 const ZOOMMAX = 16, MAPMAX = 16;   // 1600 %, for a screen and for the map
