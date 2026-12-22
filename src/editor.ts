@@ -1244,7 +1244,10 @@ class Editor {
         const R = this.root; if (!R) return;
         // the camera: a rebuild (undo, redo, a change from outside, a side folded) keeps the stage scrolled where it was,
         // as long as it still shows the same thing (the same screen and layout, or the map)
-        const was = this.wall?.isConnected ? { key: this.camKey(), l: this.wall.scrollLeft, t: this.wall.scrollTop } : null;
+        // (the Map: by its screens, not its scroll: mapView)
+        const was = this.wall?.isConnected ? { key: this.camKey(), l: this.wall.scrollLeft, t: this.wall.scrollTop } : null, held = this.mapView();
+        // Full, but moved away by hand since: the view stays there, no longer Full
+        if (held?.moved && this.v.map && this.v.mapFit !== false) this.setView({ mapFit: false });
         this.lookCheck();
         this.unInfo(); R.empty(); this.panel = null;
         this.bar = R.createDiv({ cls: "vl-top" });
@@ -1306,8 +1309,8 @@ class Editor {
             this.panelBtn(mid).addClass("vl-bareside", "is-r");
         }
         this.side = Platform.isMobile ? R : body;
-        this.drawPanel(); this.drawPages(); if (this.histOpen) this.drawHistory();
-        if (was && was.key === this.camKey()) { this.wall.scrollLeft = was.l; this.wall.scrollTop = was.t; }
+        this.drawPanel(); this.drawPages(held); if (this.histOpen) this.drawHistory();
+        if (was && !this.v.map && was.key === this.camKey()) { this.wall.scrollLeft = was.l; this.wall.scrollTop = was.t; }
         const a = R.doc.activeElement; if (!a || a === R.doc.body) R.focus({ preventScroll: true });
     }
     // Edit, Show or Map. Show and Map fold the screens list away (a computer: Show is the screen alone, the Map is every
@@ -1379,7 +1382,7 @@ class Editor {
     // so a screen in the top row or at an edge comes to the middle too (Full takes it away)
     mapCentre() {
         const w = this.wall, t = w?.querySelector<HTMLElement>(".vl-thumb.is-on .vl-tphone"); if (!t) return;
-        const m = w.querySelector<HTMLElement>(".vl-map");
+        const m = w.querySelector<HTMLElement>(":scope > .vl-stagemap");
         if (m) m.style.padding = `${Math.round(w.clientHeight / 2)}px ${Math.round(w.clientWidth / 2)}px`;
         const PILL = 64, r = t.getBoundingClientRect(), s = w.getBoundingClientRect(), sp = this.mapSpan() ?? { top: r.top, h: r.height };
         w.scrollLeft += r.left + r.width / 2 - (s.left + s.width / 2);
@@ -1756,7 +1759,30 @@ class Editor {
         x.addEventListener("click", () => { if (!off) act(); });
         return x;
     }
-    drawPages() {
+    // where the Map is looking: its screens, the ones in the window first, then the nearest to its middle, each with its
+    // place in the window; the room round the map; and whether it was moved since Full put it in its place. Null: no Map shown
+    mapFullAt: { l: number; t: number } | null = null;
+    mapView(): { at: { id: string; x: number; y: number; seen: boolean }[]; pad: string; moved: boolean } | null {
+        const w = this.wall, m = w?.isConnected ? w.querySelector<HTMLElement>(":scope > .vl-stagemap") : null; if (!m) return null;
+        const s = w.getBoundingClientRect(), f = this.mapFullAt; if (!s.width || !s.height) return null;
+        const at = Array.from(m.querySelectorAll<HTMLElement>(".vl-tphone")).map((ph) => {
+            const r = ph.getBoundingClientRect(), x = r.left - s.left, y = r.top - s.top;
+            return { id: ph.querySelector<HTMLElement>(":scope > .vl-screen")?.dataset.page ?? "", x, y, seen: r.right > s.left && r.left < s.right && r.bottom > s.top && r.top < s.bottom, d: Math.hypot(x + r.width / 2 - s.width / 2, y + r.height / 2 - s.height / 2) };
+        }).sort((a, b) => Number(b.seen) - Number(a.seen) || a.d - b.d);
+        return { at, pad: m.style.padding, moved: !!f && Math.hypot(w.scrollLeft - f.l, w.scrollTop - f.t) > 2 };
+    }
+    // the Map put back where it was looking after its tree may have changed (an agent added, moved or removed screens):
+    // the screen nearest the middle that is still there stays where it was in the window. All that was in view gone: the
+    // chosen screen in the middle, else the whole Map
+    holdMap(v: NonNullable<ReturnType<Editor["mapView"]>>) {
+        const w = this.wall, s = w.getBoundingClientRect();
+        const now = new Map((this.mapCache?.thumbs ?? []).map((th) => [th.id, th.ph])), a = v.at.find((x) => now.has(x.id));
+        if (a) { const r = now.get(a.id)!.getBoundingClientRect(); w.scrollLeft += r.left - s.left - a.x; w.scrollTop += r.top - s.top - a.y; }
+        if (!v.at.some((x) => x.seen) || this.mapView()?.at.some((x) => x.seen)) return;
+        if (this.current()) this.mapCentre(); else { this.setView({ mapFit: true }); this.drawPages(null); }
+    }
+    // held: where the Map was looking, when the stage itself was built again (draw)
+    drawPages(held = this.mapView()) {
         if (!this.wall?.isConnected) return;
         this.lookCheck();   // the app's colours changed (the picker in the Colours window): the screens take them
         // a redraw keeps where the stage was scrolled (choosing a block or an item does not jump to the top)
@@ -1777,6 +1803,7 @@ class Editor {
             const { lay, size } = c;
             const full = this.v.mapFit !== false;
             if (full) c.el.setCssStyles({ padding: "" });   // Full: the tree in the window, no room round it (Fit adds it: mapCentre)
+            else if (held) c.el.setCssStyles({ padding: held.pad });   // a Map built again keeps the room it had
             if (full) {
                 // Full: the chosen screen's whole tree (every screen with no screen chosen) in the window, inside the
                 // map's padding and clear of the pill, up to 200 px a screen
@@ -1792,11 +1819,13 @@ class Editor {
             lay(this.mapW());
             this.mapLay = lay;
             this.drawZoom(); keep();
+            if (!full && held) this.holdMap(held);
             if (full && cur) {
                 // the tree centred (as far as the map's edges let it)
                 const b = c.el.querySelector<HTMLElement>(".vl-mapbox")?.getBoundingClientRect(), s = this.wall.getBoundingClientRect(), z = size(this.mapW(), cur.id);
                 if (b) { this.wall.scrollLeft += b.left + z.x + z.w / 2 - (s.left + s.width / 2); this.wall.scrollTop += b.top + z.h / 2 - (s.top + (s.height - 64) / 2); }
             }
+            this.mapFullAt = this.v.mapFit !== false ? { l: this.wall.scrollLeft, t: this.wall.scrollTop } : null;
             this.fillMap(c, false);
             return;
         }
@@ -2879,6 +2908,7 @@ class Editor {
         }
         if (!to) return;
         this.setView({ page: to.id });
+        this.mapFullAt = null;   // (moved by hand or not)
         this.draw();   // Full: fitted to its tree again
         this.mapCentre();
     }
