@@ -1101,7 +1101,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vlsd-saves { display: flex; gap: 6px; }
 .vlsd-save { padding: 4px 12px; border-radius: 6px; font-weight: 600; background: var(--interactive-accent); color: var(--text-on-accent); }
 .vlsd-save.is-state { background: var(--interactive-accent-hover); }
-.vlsd-body { display: grid; grid-template-columns: 140px minmax(0, 1fr) 170px; height: 272px; }
+.vlsd-body { display: grid; grid-template-columns: 140px minmax(0, 1fr) 170px; min-height: 272px; }
 .vlsd-rail { padding: 10px 8px; border-right: 1px solid var(--background-modifier-border); display: flex; flex-direction: column; gap: 2px; }
 .vlsd-h { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); padding: 2px 6px 6px; }
 .vlsd-r { padding: 5px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
