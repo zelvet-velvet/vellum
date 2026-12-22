@@ -1142,7 +1142,7 @@ class Editor {
         this.lookCheck();
         const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty(); this.figFit = null;
         this.figW = c.clientWidth;
-        if (this.fig?.map && p) { if (this.figW > 0) this.drawFigMap(this.fig.screen ? p : undefined); return; }
+        if (this.fig?.map && p) { if (this.figW > 0) this.drawFigMap(this.fig.screen ? this.figOwn() : undefined); return; }
         if (!p) {
             const dir = this.store?.dir ?? "", s = this.fig?.screen;
             c.createDiv({ cls: "vl-figno", text: !this.doc.pages.length ? `No screens in ${dir}` : `No screen "${s}" in ${dir}. It has: ${this.doc.pages.map((q) => q.id).join(", ")}` });
@@ -1157,7 +1157,7 @@ class Editor {
         // the toolbar: a row of its own over the screen, never on it (over, not under: it stays put when the next screen is
         // taller), its room always kept, seen on hover: Open editor, the arrows, back to the note's own screen
         if (this.fig?.bare) return;
-        const bar = this.figBar(p), order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
+        const bar = this.figBar(() => p), order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
         if (order.length > 1) {
             const go = (q: Page, which: string) => { this.figAt = q.id === own?.id ? "" : q.id; this.drawFig(); (c.querySelector<HTMLElement>(`.vl-figbar button.${which}:enabled`) ?? c.querySelector<HTMLElement>(".vl-figbar button.is-step:enabled"))?.focus({ preventScroll: true }); };
             const step = (d: number, icon: string, which: string) => {
@@ -1175,20 +1175,20 @@ class Editor {
             });
         }
     }
-    private figBar(p?: Page) {
+    private figBar(of: () => Page | undefined) {
         const bar = createDiv({ cls: "vl-figbar" }); this.card.prepend(bar);
-        const o = bar.createEl("button", { attr: { "aria-label": p ? `Open ${p.name} in the editor` : "Open the editor" } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
-        o.addEventListener("click", () => { void openVellum(this.store!.dir, p?.id); });
+        const p = of(), o = bar.createEl("button", { cls: "is-open", attr: { "aria-label": p ? `Open ${p.name} in the editor` : "Open the editor" } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
+        o.addEventListener("click", () => { void openVellum(this.store!.dir, of()?.id); });
         return bar;
     }
     // ---- the block with mode: map: the editor's Map to look around in, of the whole app, or of the branch `screen:` is in,
     // that screen chosen. A drag moves it, Ctrl (Cmd) + wheel zooms at the pointer (the wheel alone scrolls the note), a click
-    // on a screen opens it. A finger scrolls the note, two move and zoom the Map. Full, Fit and Width as in the editor; it
+    // on a screen chooses it and shows it (figAt: not kept, the note opens on its own). A finger scrolls the note, two move and zoom the Map. Full, Fit and Width as in the editor; it
     // opens in Full, and where it was moved is not kept
     private figLook: { how: "fit" | "width" | "full" | "free"; tw: number; l: number; t: number } = { how: "full", tw: 0, l: 0, t: 0 };
     private figFit: (() => void) | null = null;   // fitted again to the note's width, without drawing its screens again
     drawFigMap(own?: Page) {
-        const c = this.card, look = this.figLook, all = this.doc.pages, cur = own ?? all[0];
+        const c = this.card, look = this.figLook, all = this.doc.pages;
         let pages = all;
         if (own) {   // its branch: from the main screen it is under, all the way down
             let top = own; const up = new Set([own]);
@@ -1196,10 +1196,11 @@ class Editor {
             const seen = new Set<Page>(), walk = (p: Page) => { if (seen.has(p)) return; seen.add(p); for (const k of childrenOf(all, p.id)) walk(k); };
             walk(top); pages = [...seen];
         }
-        const bar = this.fig?.bare ? null : this.figBar(own), st = c.createDiv({ cls: "vl-figmap" }), room = st.createDiv({ cls: "vl-figroom" });
-        const { lay, size, thumbs } = this.drawMap(room, 76, (p) => { void openVellum(this.store!.dir, p.id); }, false, pages);
-        const sizer = room.querySelector<HTMLElement>(".vl-mapsizer")!, real = this.screen(cur).W, EDGE = 12, now = thumbs.find((t) => t.id === cur.id)!;
-        if (own) now.t.addClass("is-on");
+        const home = own ?? all[0]; let cur = pages.find((p) => p.id === this.figAt) ?? home;
+        const bar = this.fig?.bare ? null : this.figBar(() => own || this.figAt ? cur : undefined), st = c.createDiv({ cls: "vl-figmap" }), room = st.createDiv({ cls: "vl-figroom" });
+        const { lay, size, thumbs } = this.drawMap(room, 76, (p) => choose(p), false, pages);
+        const sizer = room.querySelector<HTMLElement>(".vl-mapsizer")!, EDGE = 12;
+        let real = this.screen(cur).W, now = thumbs.find((t) => t.id === cur.id)!;
         let pct: HTMLElement | null = null;
         const put = (tw: number) => { look.tw = Math.min(MAPMAX * real, Math.max(2, tw)); lay(look.tw); pct?.setText(`${Math.round(look.tw / real * 100)}%`); };
         const btns: Partial<Record<typeof look.how, HTMLElement>> = {}, mark = () => { for (const k of ["fit", "width", "full"] as const) btns[k]?.toggleClass("is-on", look.how === k); };
@@ -1237,6 +1238,16 @@ class Editor {
             put(look.tw * f); look.how = "free"; mark();
             const b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + u * b.width - x; st.scrollTop += b.top + v * b.height - y; keep();
         };
+        let back: HTMLElement | null = null;
+        // the chosen screen: ringed, and what the toolbar is about
+        const sign = () => {
+            now = thumbs.find((t) => t.id === cur.id)!; real = this.screen(cur).W;
+            for (const t of thumbs) t.t.toggleClass("is-on", t === now && (!!own || !!this.figAt));
+            bar?.querySelector(".is-open")?.setAttr("aria-label", own || this.figAt ? `Open ${cur.name} in the editor` : "Open the editor");
+            btns.fit?.setAttr("aria-label", `${cur.name}, all of it`); btns.width?.setAttr("aria-label", `${cur.name}, as wide as the frame`);
+            back?.toggle(!!this.figAt);
+        };
+        const choose = (p: Page) => { cur = p; this.figAt = own && p.id === home.id ? "" : p.id; sign(); if (look.how !== "width") look.how = "fit"; fit(); };
         const go = (how: "fit" | "width" | "full") => { look.how = how; fit(); }, step = (f: number) => { const r = st.getBoundingClientRect(); zoom(f, r.left + r.width / 2, r.top + r.height / 2); };
         if (bar) {
             const b = (text: string, label: string, act: () => void) => { const x = bar.createEl("button", { text, attr: { "aria-label": label } }); x.addEventListener("click", act); return x; };
@@ -1244,6 +1255,7 @@ class Editor {
             z("minus", "Zoom out", 1 / 1.25); pct = bar.createSpan({ cls: "vl-zoom" }); z("plus", "Zoom in", 1.25);
             btns.fit = b("Fit", `${cur.name}, all of it`, () => go("fit")); btns.width = b("Width", `${cur.name}, as wide as the frame`, () => go("width"));
             btns.full = b("Full", own ? "The whole branch it is in" : "The whole app", () => go("full"));
+            back = b("", own ? `Back to ${own.name}` : "Back to the whole app", () => { cur = home; this.figAt = ""; sign(); go("full"); (btns.full as HTMLElement).focus({ preventScroll: true }); }); setIcon(back, "rotate-ccw");
         }
         let wf = 1, wx = 0, wy = 0, raf = 0;   // a frame's wheel steps as one zoom
         st.addEventListener("wheel", (e) => {
@@ -1275,7 +1287,7 @@ class Editor {
             const n = touches(e); st.scrollLeft -= n.x - two.x; st.scrollTop -= n.y - two.y; zoom(n.d / two.d, n.x, n.y); two = n;
         }, { passive: false });
         for (const t of ["touchend", "touchcancel"] as const) st.addEventListener(t, (e) => { if (e.touches.length < 2) two = null; });
-        this.figFit = fit; fit();
+        this.figFit = fit; sign(); fit();
         if (look.how === "free") { st.scrollLeft = look.l; st.scrollTop = look.t; }
     }
     // drawn again when its width changes: the pane resized, a tab holding it opened (hidden, it stays as drawn). The observer is the block's own window's
