@@ -3004,6 +3004,9 @@ class Editor {
         const named = !this.fig?.noNames, GAP = 80, LABEL = named ? 46 : 0;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
         const dims = (p: Page, TW: number) => { const { d, sc } = devs.get(p.id)!, k = TW / Math.max(sc.W, d.w); return { k, w: sc.W * k, h: sc.H * k, d, sc }; };
+        // laid out on whole pixels of the monitor: the browser draws a box on them before the Map's scale, and its ring, dashes
+        // and name must agree on where it ends
+        const dpr = m.win.devicePixelRatio || 1, px = (v: number) => Math.round(v * dpr) / dpr, whole = (p: Page) => { const q = dims(p, REF); return { ...q, w: px(q.w), h: px(q.h) }; };
         // a tidy tree: each leaf a slot, a parent centred over its children
         const pos = new Map<string, { x: number; y: number }>();
         let depthMax = 0;
@@ -3050,6 +3053,7 @@ class Editor {
             const ph = t.createDiv({ cls: "vl-tphone" });
             const scr = ph.createDiv({ cls: "vl-screen is-show", attr: { "data-page": p.id } });
             Object.assign(scr.style, { width: `${sc.W}px`, height: `${sc.H}px` });
+            if (s.mock) t.createDiv({ cls: "vl-tdash" });
             if (named) t.createDiv({ cls: "vl-tname", text: p.name });
             // words on its top right corner, side by side (a state never relies on colour alone): the agent's change, the
             // user's edit, a mock
@@ -3072,7 +3076,7 @@ class Editor {
         // is laid out wrong), so a top row's tags stay in the window. Too small to read, all of them hide
         const REF = 144, TINY = 6.5, NAMEMAX = 1.6;
         const natural = (TW: number) => {
-            const slotW = TW + GAP, rowH = Math.max(...pages.map((p) => dims(p, TW).h)) + LABEL + GAP;
+            const slotW = px(TW + GAP), rowH = px(Math.max(...pages.map((p) => dims(p, TW).h)) + LABEL + GAP);
             return { slotW, rowH, W: x * slotW, H: (depthMax + 1) * rowH - GAP + 4 };
         };
         // the map's size at a screen width; with an id, that screen's tree only (x: where it starts in the map)
@@ -3085,20 +3089,20 @@ class Editor {
         const { slotW, rowH, W, H } = natural(REF);
         box.style.width = `${W}px`; box.style.height = `${H}px`;
         svg.setAttribute("width", String(W)); svg.setAttribute("height", String(H));
-        const at = (p: Page) => { const q = pos.get(p.id)!; return { cx: q.x * slotW + slotW / 2, top: q.y * rowH, h: dims(p, REF).h }; };
+        const at = (p: Page) => { const q = pos.get(p.id)!; return { cx: q.x * slotW + slotW / 2, top: q.y * rowH, h: whole(p).h }; };
         for (const { p, label } of links) {
             // the line itself: drawn by lay (below), as it starts under the parent's name, which stops growing
             const b = at(p);
             if (label) { label.style.left = `${b.cx}px`; label.style.maxWidth = `${slotW}px`; label.style.top = `${b.top}px`; }   // its foot just over the sub page (the gap: CSS, so it stops growing with the names)
         }
         thumbs.forEach(({ t, ph, scr }, i) => {
-            const p = pages[i], q = pos.get(p.id)!, d = dims(p, REF);
-            t.style.left = `${q.x * slotW + (slotW - d.w) / 2}px`; t.style.top = `${q.y * rowH}px`; t.style.width = `${d.w}px`;
+            const p = pages[i], q = pos.get(p.id)!, d = whole(p);
+            t.style.left = `${px(q.x * slotW + (slotW - d.w) / 2)}px`; t.style.top = `${q.y * rowH}px`; t.style.width = `${d.w}px`;
             ph.style.height = `${d.h}px`; ph.style.borderRadius = `${d.d.radius * d.k}px`;
             // the tags start where the rounded corner ends: set on the tags themselves (a variable on the thumbnail would
             // pass down to every element of its screen)
             const rc = `${d.d.radius * d.k}px`;
-            for (const g of Array.from(t.children) as HTMLElement[]) if (g.hasClass("vl-ttags")) g.style.right = rc;
+            for (const g of Array.from(t.children) as HTMLElement[]) if (g.hasClass("vl-ttags")) g.style.right = rc; else if (g.hasClass("vl-tdash")) g.setCssProps({ "--vl-dh": `${d.h}px`, "--vl-dr": rc });
             scr.style.transform = `scale(${d.k})`; scr.style.setProperty("--vl-iz", String(1 / d.k));   // outlines keep their size
         });
         box.style.setProperty("--vl-ls", String(editCfg.labelSize));   // the tags: Label size (Settings → General → Editing)
@@ -3170,7 +3174,7 @@ class Editor {
         if (this.v.mapHow === "width" && this.v.mapFit === false) this.mapToWidth(); else this.mapCentre();
     }
     getMap() {
-        const skey = JSON.stringify([this.land, this.doc.device ?? "", this.doc.radius ?? "", this.doc.pages.map((p) => [p.id, p.parent ?? "", p.name, p.link ?? "", !!p.mock, p.device ?? "", this.changed(p), this.edited(p)])]);
+        const skey = JSON.stringify([this.wall.win.devicePixelRatio, this.land, this.doc.device ?? "", this.doc.radius ?? "", this.doc.pages.map((p) => [p.id, p.parent ?? "", p.name, p.link ?? "", !!p.mock, p.device ?? "", this.changed(p), this.edited(p)])]);
         const c = this.mapCache;
         if (c && c.skey === skey && c.theme === this.theme) return c;
         const el = this.wall.createDiv({ cls: "vl-stagemap" }); el.detach();   // made in this window's document, kept apart until shown
