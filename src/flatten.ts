@@ -1,4 +1,4 @@
-import { axes, Block, gravityOf, Item } from "./model";
+import { axes, Block, gravityOf, isWire, Item } from "./model";
 import { drawItem, Theme } from "./render";
 
 // Ungroup: a row's, a column's or a group's items become items of what holds it (the block, or a group), each where it
@@ -58,6 +58,8 @@ const spread = (list: Item[], box: HTMLElement, W: number, H: number, pick: (it:
             // a text's lines line up with its gravity: keep the side they lined up on (in a column, its Line up)
             let [ax, ay] = c.type === "group" ? axes(k.g) : [-1, -1];
             if (k.type === "text" && c.type === "col") ax = c.cross === "center" ? 0 : c.cross === "end" ? 1 : -1;
+            // a line between two ends: its points move by where its holder was
+            if (isWire(k)) { const h = at(cEl); k.dx = (k.dx ?? 0) + h.L; k.dy = (k.dy ?? 0) + h.T; if (c.op !== undefined) k.op = Math.round(((k.op ?? 100) * c.op) / 100); out.push(k); continue; }
             k.g = gravityOf(ax, ay); k.dx = off(ax, r.L, r.W, W); k.dy = off(ay, r.T, r.H, H);
             if (k.w === "fill") k.w = r2(r.W);
             if (k.h === "fill") k.h = r2(r.H);

@@ -7,6 +7,7 @@ export type Gravity = "tl" | "t" | "tr" | "l" | "c" | "r" | "bl" | "b" | "br";
 export type Size = number | "hug" | "fill";
 export type ItemType = "text" | "rect" | "ellipse" | "line" | "row" | "col" | "group" | "img" | "icon";
 
+export type End = [number, number] | string;
 export interface Item {
     id: string; type: ItemType; note?: string;
     lock?: boolean;         // drawn, but a click on the screen goes through it (chosen from the panel's lists)
@@ -19,6 +20,11 @@ export interface Item {
     // shapes (rect, ellipse, line)
     // r: one radius for every corner, or four, clockwise from the top left ([tl, tr, br, bl], as CSS border-radius)
     fill?: string; stroke?: string; sw?: number; r?: number | number[]; op?: number;
+    // line: a thin box in fill's colour (h, or w when it is the longer way down, is its thickness). from and to: a line
+    // between two ends instead, sw thick; it has no g dx dy w h. An end is a point [x, y] in what holds it (its block or
+    // group), or the id of an item or a block on the screen, which it stays attached to: "phone", or "phone:r" for one
+    // side; gap: the room left there. arrow, head, headSize and dash work on both forms; a thin box ends at its right or bottom
+    from?: End; to?: End; arrow?: "end" | "start" | "both"; head?: "open" | "fill" | "dot" | "bar"; headSize?: number; dash?: "dash" | "dot";
     // img: a picture by address (https://…) or a vault path; fit as CSS object-fit, pos as CSS object-position
     src?: string; fit?: "cover" | "contain" | "fill"; pos?: string;
     // icon: a Lucide icon by name (Obsidian's set), drawn size × size in color (sw: its stroke width, else the theme's)
@@ -78,6 +84,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
         // op is 0 – 100; one under 1 was written as a fraction (as CSS does): 0.4 is 40 %, never 0.4 % (#177)
         const fixOp = (items: Item[]) => { for (const it of items) { if (!it || typeof it !== "object") continue;
             if (typeof it.op === "number" && it.op > 0 && it.op < 1) it.op = Math.round(it.op * 100);
+            if (it.type === "line") { if (isEnd(it.from) && isEnd(it.to)) settleLine(it); else { delete it.from; delete it.to; } }
             if (Array.isArray(it.items)) fixOp(it.items); } };
         const ok = (list: Block[]) => list.filter((b) => b && typeof b.x === "number").map((b) => { const items = Array.isArray(b.items) ? b.items : []; fixOp(items); return { ...b, items }; });
         const pages = v.pages.filter((p) => p && typeof p.id === "string" && Array.isArray(p.blocks)).map((p) => {
@@ -165,7 +172,42 @@ export const parentOf = (items: Item[], id: string, up: Item | null = null): Ite
     }
     return undefined;
 };
-export const cloneItem = (it: Item): Item => ({ ...(JSON.parse(JSON.stringify(it)) as Item), id: uid(), ...(it.items ? { items: it.items.map(cloneItem) } : {}) });
+// copies with new ids; a line attached to an item copied with it is attached to the copy
+export const cloneItems = (list: Item[]): Item[] => {
+    const ids = new Map<string, string>(), out = JSON.parse(JSON.stringify(list)) as Item[];
+    const each = (items: Item[], fn: (it: Item) => void) => { for (const it of items) { fn(it); if (it.items) each(it.items, fn); } };
+    each(out, (it) => { const id = uid(); ids.set(it.id, id); it.id = id; });
+    const move = (e: End): End => { const a = attached(e), id = a && ids.get(a.id); return a && id ? id + (a.side ? `:${a.side}` : "") : e; };
+    each(out, (it) => { if (isWire(it)) { it.from = move(it.from); it.to = move(it.to); } });
+    return out;
+};
+export const cloneItem = (it: Item): Item => cloneItems([it])[0];
+
+// a line between two ends (from, to), not a thin box
+export const isWire = (it: Item): it is Item & { from: End; to: End } => it.type === "line" && it.from !== undefined && it.to !== undefined;
+// an attached end's item or block, and the side it keeps to (none: the side that faces the other end)
+export const attached = (e: End): { id: string; side?: Gravity } | null => {
+    if (typeof e !== "string") return null;
+    const m = /^(.+):(tl|t|tr|l|c|r|bl|b|br)$/.exec(e);
+    return m ? { id: m[1], side: m[2] as Gravity } : { id: e };
+};
+const half = (v: number) => Math.round(v * 2) / 2;
+// a line's move is in its dx dy, as any item's, until the edit is done: then its points take it (an attached end stays)
+export const settleLine = (it: Item) => {
+    if (!isWire(it)) return;
+    const mx = it.dx ?? 0, my = it.dy ?? 0;
+    if (typeof it.from !== "string") it.from = [half(it.from[0] + mx), half(it.from[1] + my)];
+    if (typeof it.to !== "string") it.to = [half(it.to[0] + mx), half(it.to[1] + my)];
+    delete it.g; delete it.dx; delete it.dy; delete it.w; delete it.h;
+};
+const isEnd = (e: unknown) => (typeof e === "string" && !!e) || (Array.isArray(e) && e.length === 2 && e.every((v) => typeof v === "number" && isFinite(v)));
+// a thin-box line that runs down, not across
+export const lineDown = (it: Item) => it.w !== "fill" && (it.h === "fill" || (typeof it.h === "number" && it.h > (typeof it.w === "number" ? it.w : 40)));
+// a line's thickness, in either form
+export const lineThick = (it: Item): number => { const v = isWire(it) ? it.sw : lineDown(it) ? it.w : it.h; return typeof v === "number" ? v : 1; };
+
+// an arrow head's length: its own, else by the line's thickness (a solid one is a little longer, to look as large)
+export const headLen = (it: Item) => it.headSize ?? (it.head === "fill" || it.head === "dot" ? 6 + 2.5 * lineThick(it) : 4 + 2 * lineThick(it));
 
 // new items as the + buttons make them
 export const newItem = (type: ItemType): Item => {
@@ -182,6 +224,9 @@ export const newItem = (type: ItemType): Item => {
         case "group": return { id, type, g: "tl", dx: 16, dy: 16, w: 80, h: 48, items: [] };
     }
 };
+
+// an arrow, as the + button makes it
+export const newArrow = (): Item => ({ id: uid(), type: "line", from: [24, 56], to: [104, 24], sw: 2, fill: "text", arrow: "end" });
 
 // the app's structure as a tree: main pages (no parent, or a parent that is gone) and each page's sub pages, in doc order
 export const childrenOf = (pages: Page[], id?: string) => pages.filter((p) => (id ? p.parent === id : !p.parent || !pages.some((q) => q.id === p.parent)));

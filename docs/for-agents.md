@@ -192,6 +192,16 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   `tiles` (a grid), `action` (inputs and buttons), `float` (floating over the rest). Another value shows as `hero`.
 - **A `line` is a thin box**: `w` long and `h: 1` across (or `w: 1`, `h` long down), its colour in `fill`. `h: 0` draws
   nothing.
+- **An arrow or a connector** is a `line` with `from` and `to`, `sw` thick. Name what it joins, by the item's or the
+  block's `id`: `{"id": "ask", "type": "line", "from": "phone", "to": "server", "arrow": "end", "sw": 2, "fill": "text"}`. Vellum
+  works out where it touches (level or upright when the two face each other), leaves `gap` (6 pt) at each end, and it
+  follows when they move or change size. `"phone:r"` keeps it to one side (`t r b l`, a corner, or `c` the middle). An
+  end can also be a point, `[x, y]` from the top left of its block (or group). No `g dx dy w h` on it.
+  - It can join items in rows and groups, and items or whole blocks elsewhere on the screen: put it in the block that is
+    later in the list, which is drawn over the other. It isn't put in a `row` itself.
+  - An id that is not on the screen draws a short stub: check for one after you rename or remove an item.
+- **On every `line`**, thin boxes too: `arrow` (`end`, `start`, `both`), `head` (`open`, `fill`, `dot`, `bar`), `headSize` (pt; by
+  the thickness if left out), `dash` (`dash`, `dot`). A thin box ends at its right or its bottom.
 - **A text lines up by its anchor**: `g` `t c b` centre it, `tr r br` set it right; there is no other alignment field.
   Give it a `w` (or `"fill"`) to centre it across a width. On a centred anchor `dx` moves it from the middle (negative:
   left); on `l` / `r` anchors it is the distance in from that side, as `dy` is for `t` / `b`.
@@ -202,6 +212,7 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 | A card, a bar, a list | A **block**: a box at `x y w h` (points) with a `kind` and its own look: `fill stroke sw r`, `sides` |
 | Words, numbers, a chip or button | A `text` item; its own box (`fill stroke r pad`) makes a chip, tile or button |
 | Shapes and dividers | `rect`, `ellipse`, `line` |
+| An arrow, a connector, a flow between two things, a chart's segment | `line` with `from`, `to`, `arrow`, `dash`: one item for each line, joined by `id`, never dots, characters (`→`) or thin boxes in a row |
 | Icons | `icon` with a [Lucide](https://lucide.dev/icons) name (`"name": "wallet"`); or an emoji in a `text` |
 | Pictures | `img` with `src`: an `https://` address or a vault path; `fit`, `r` |
 | A flow: a list of rows, chips, a label beside its value | `row` / `col` with `gap pad main cross` (spacing done for you) |

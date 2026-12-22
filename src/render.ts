@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import { axes, Item } from "./model";
+import { attached, axes, End, headLen, isWire, Item, lineDown, lineThick } from "./model";
 
 // The look a doc is drawn in: named colours and fonts (an item's colour / font is one of these names, or a CSS value).
 export interface Theme { colors: Record<string, string>; fonts: Record<string, string> }
@@ -134,11 +134,109 @@ const flow = (el: HTMLElement, it: Item, dir: "row" | "col") => {
     s.flexShrink = main === "fill" ? "1" : "0";
 };
 
+// ---- a line between two ends, or with an arrow or dashes: drawn from what it measures, once its block is laid out, and
+// again when that or what it is attached to changes size
+type Pt = { x: number; y: number };
+type Rect = { L: number; T: number; W: number; H: number; round?: boolean };
+const lines = new WeakMap<Element, () => void>();
+const drawnEnds = new WeakMap<Item, [Pt, Pt]>();
+// where a drawn line's two ends are, in what holds it
+export const endsOf = (it: Item) => drawnEnds.get(it);
+// draw the lines in root now (after a change, before anything measures them)
+export const joinLines = (root: HTMLElement) => root.querySelectorAll(".is-drawn").forEach((el) => lines.get(el)?.());
+
+const mid = (r: Rect): Pt => ({ x: r.L + r.W / 2, y: r.T + r.H / 2 });
+// how far a box reaches from its middle towards a direction; for an ellipse, its edge
+const reachOf = (r: Rect, ux: number, uy: number) => {
+    const a = r.W / 2, b = r.H / 2;
+    if (!a && !b) return 0;
+    if (r.round) return 1 / Math.hypot(ux / (a || 1e-6), uy / (b || 1e-6));
+    return Math.min(ux ? a / Math.abs(ux) : Infinity, uy ? b / Math.abs(uy) : Infinity);
+};
+// the two ends between two boxes (a point is a box of no size): straight across or down where they face each other, else
+// from middle to middle, each stopping its gap short of the edge
+const between = (a: Rect, b: Rect, ga: number, gb: number): [Pt, Pt] => {
+    const run = (ka: number, kb: number): [Pt, Pt] => {
+        const top = Math.max(a.T, b.T), low = Math.min(a.T + a.H, b.T + b.H), left = Math.max(a.L, b.L), right = Math.min(a.L + a.W, b.L + b.W);
+        const at = (r: Rect, v: number, across: boolean) => { const c = mid(r), h = across ? r.H / 2 : r.W / 2, w = across ? r.W / 2 : r.H / 2; return r.round && h ? w * Math.sqrt(Math.max(0, 1 - ((v - (across ? c.y : c.x)) / h) ** 2)) : w; };
+        if (low >= top && right < left) { const y = (top + low) / 2, s = mid(b).x > mid(a).x ? 1 : -1; return [{ x: mid(a).x + s * (at(a, y, true) + ka), y }, { x: mid(b).x - s * (at(b, y, true) + kb), y }]; }
+        if (right >= left && low < top) { const x = (left + right) / 2, s = mid(b).y > mid(a).y ? 1 : -1; return [{ x, y: mid(a).y + s * (at(a, x, false) + ka) }, { x, y: mid(b).y - s * (at(b, x, false) + kb) }]; }
+        const p = mid(a), q = mid(b), d = Math.hypot(q.x - p.x, q.y - p.y) || 1, ux = (q.x - p.x) / d, uy = (q.y - p.y) / d, ra = reachOf(a, ux, uy) + ka, rb = reachOf(b, ux, uy) + kb;
+        return ra + rb < d ? [{ x: p.x + ux * ra, y: p.y + uy * ra }, { x: q.x - ux * rb, y: q.y - uy * rb }] : [p, q];
+    };
+    const out = run(ga, gb), c = mid(a), d = mid(b);
+    // no room for the gaps: edge to edge
+    return (out[1].x - out[0].x) * (d.x - c.x) + (out[1].y - out[0].y) * (d.y - c.y) > 16 || (!ga && !gb) ? out : run(0, 0);
+};
+
+const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
+    const w = lineThick(it), c = colorOf(t, it.fill ?? "line"), wire = isWire(it);
+    el.addClass("is-drawn"); if (wire) el.addClass("is-wire");
+    const svg = el.createSvg("svg"), hit = svg.createSvg("path", { cls: "vl-lhit", attr: { fill: "none", "stroke-width": Math.max(12, w + 8) } });   // unseen: room to click
+    const ln = svg.createSvg("path", { attr: { fill: "none", "stroke-width": w } }); ln.style.stroke = c;
+    if (it.dash === "dash") ln.setAttribute("stroke-dasharray", `${4 * w} ${3 * w}`);
+    if (it.dash === "dot") { ln.setAttribute("stroke-dasharray", `0 ${2.5 * w}`); ln.setAttribute("stroke-linecap", "round"); }
+    const tip = () => { const p = svg.createSvg("path", { attr: { "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" } }), solid = it.head === "fill" || it.head === "dot"; p.style.stroke = solid ? "none" : c; p.style.fill = solid ? c : "none"; return p; };
+    const h0 = it.arrow === "start" || it.arrow === "both" ? tip() : null, h1 = it.arrow === "end" || it.arrow === "both" ? tip() : null;
+    const seen = new Set<Element>(); let eye: ResizeObserver | null = null;
+    const watch = (x: Element | null) => { if (x && !seen.has(x)) { seen.add(x); eye?.observe(x); } };
+    const n2 = (v: number) => String(Math.round(v * 100) / 100), at = (p: Pt) => `${n2(p.x)} ${n2(p.y)}`;
+    const draw = () => {
+        const block = el.closest<HTMLElement>(".vl-block"), box = el.parentElement; if (!block || !box) return;
+        const bw = block.getBoundingClientRect().width, k = bw / parseFloat(block.style.width); if (!bw || !k) return;
+        const o = box.getBoundingClientRect(), rect = (x: Element): Rect => { const r = x.getBoundingClientRect(); return { L: (r.left - o.left) / k, T: (r.top - o.top) / k, W: r.width / k, H: r.height / k, round: x.hasClass("vl-i-ellipse") }; };
+        let A: Pt, B: Pt;
+        if (wire) {
+            let out = false;
+            const end = (e: End): { r: Rect; gap: number } | null => {
+                const a = attached(e);
+                if (!a) { const p = e as [number, number]; return { r: { L: p[0] + (it.dx ?? 0), T: p[1] + (it.dy ?? 0), W: 0, H: 0 }, gap: 0 }; }
+                const find = (id: string) => { const q = CSS.escape(id), own = block.querySelector(`[data-id="${q}"]`); if (own) return own; const x = block.parentElement?.querySelector(`:scope > .vl-block [data-id="${q}"], :scope > .vl-block[data-block="${q}"]`) ?? null; if (x && x !== block) out = true; return x; };
+                const whole = find(e as string), x = whole ?? find(a.id); if (!x) return null;
+                watch(x); watch(x.parentElement);
+                const r = rect(x), gap = it.gap ?? 6; if (whole && whole.getAttribute("data-id") !== a.id && whole.getAttribute("data-block") !== a.id) return { r, gap };
+                if (!a.side) return { r, gap };
+                const [sx, sy] = axes(a.side), d = Math.hypot(sx, sy) || 1;
+                return { r: { L: r.L + r.W * (sx + 1) / 2 + sx / d * gap, T: r.T + r.H * (sy + 1) / 2 + sy / d * gap, W: 0, H: 0 }, gap: 0 };
+            };
+            let a = end(it.from), b = end(it.to);
+            el.toggleClass("is-reach", out); block.toggleClass("has-reach", !!block.querySelector(".is-reach"));
+            svg.toggleClass("is-off", !a && !b); if (!a && !b) return;
+            // attached to what is not there: a short piece at the end that is
+            const stub = (r: Rect, s: number): Rect => ({ L: mid(r).x + s * (r.W / 2 + 40), T: mid(r).y, W: 0, H: 0 });
+            a ??= { r: stub(b!.r, -1), gap: 0 }; b ??= { r: stub(a.r, 1), gap: 0 };
+            [A, B] = between(a.r, b.r, a.gap, b.gap);
+            const L = Math.min(A.x, B.x), T = Math.min(A.y, B.y);
+            drawnEnds.set(it, [A, B]);
+            el.setCssStyles({ left: px(L), top: px(T), width: px(Math.abs(A.x - B.x)), height: px(Math.abs(A.y - B.y)) });
+            A = { x: A.x - L, y: A.y - T }; B = { x: B.x - L, y: B.y - T };
+        } else {
+            const r = rect(el); watch(el);
+            [A, B] = lineDown(it) ? [{ x: r.W / 2, y: 0 }, { x: r.W / 2, y: r.H }] : [{ x: 0, y: r.H / 2 }, { x: r.W, y: r.H / 2 }];
+        }
+        hit.setAttribute("d", `M${at(A)}L${at(B)}`);
+        const len = Math.hypot(B.x - A.x, B.y - A.y) || 1, u = { x: (B.x - A.x) / len, y: (B.y - A.y) / len }, s = Math.min(headLen(it), len);
+        // a head at p, pointing along d; answers where the line stops for it
+        const put = (h: SVGPathElement, p: Pt, d: Pt): Pt => {
+            const q = (back: number, side: number): Pt => ({ x: p.x - d.x * back - d.y * side, y: p.y - d.y * back + d.x * side });
+            if (it.head === "fill") { h.setAttribute("d", `M${at(p)}L${at(q(s, s * 0.45))}L${at(q(s, -s * 0.45))}Z`); return q(s * 0.8, 0); }
+            if (it.head === "dot") { const r = n2(s * 0.4); h.setAttribute("d", `M${at(p)}A${r} ${r} 0 1 0 ${at(q(s * 0.8, 0))}A${r} ${r} 0 1 0 ${at(p)}Z`); return q(s * 0.4, 0); }
+            if (it.head === "bar") { h.setAttribute("d", `M${at(q(0, s * 0.6))}L${at(q(0, -s * 0.6))}`); return p; }
+            h.setAttribute("d", `M${at(q(s, s * 0.75))}L${at(p)}L${at(q(s, -s * 0.75))}`); return p;
+        };
+        const a2 = h0 ? put(h0, A, { x: -u.x, y: -u.y }) : A, b2 = h1 ? put(h1, B, u) : B;
+        ln.setAttribute("d", `M${at(a2)}L${at(b2)}`);
+    };
+    lines.set(el, draw);
+    const win = el.ownerDocument.defaultView;
+    if (win) { eye = new win.ResizeObserver(draw); watch(el.parentElement); }
+};
+
 // draw an item into its parent (a block, a row / column, a group); every element gets data-id, the top-level one data-top
 // (an item in a group is placed as in a block, in the group's box, but is not top-level: data-in-group)
 export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row" | "col", lineUp: "left" | "center" | "right" = "left", inGroup = false, mid = false): HTMLElement => {
     const el = parent.createDiv({ cls: `vl-it vl-i-${it.type}` + (it.lock ? " is-lock" : ""), attr: { "data-id": it.id } });
-    if (inFlow) flow(el, it, inFlow); else { el.addClass("is-abs"); place(el, it); }
+    if (isWire(it)) el.addClass("is-abs"); else if (inFlow) flow(el, it, inFlow); else { el.addClass("is-abs"); place(el, it); }
     const s = el.style;
     if (it.op !== undefined && it.op < 100) s.opacity = String(it.op / 100);
     switch (it.type) {
@@ -180,7 +278,7 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             break;
         }
         case "line": {
-            s.background = colorOf(t, it.fill ?? "line");
+            if (isWire(it) || it.arrow || it.dash) drawLine(t, el, it); else s.background = colorOf(t, it.fill ?? "line");
             if (it.h === "hug" || it.h === undefined) s.height = "1px";
             if (it.w === "hug" || it.w === undefined) s.width = "40px";
             break;
