@@ -3607,7 +3607,7 @@ class Editor {
                 // the gravity point the item keeps, on the block
                 if (it && b.items.includes(it)) { const [ax, ay] = axes(it.g); const d = el.createDiv({ cls: "vl-anchor" }); d.style.left = `${(ax + 1) * 50}%`; d.style.top = `${(ay + 1) * 50}%`; }
                 if (it && b.items.includes(it) && (RESIZE.includes(it.type) || it.type === "line")) this.itemGrips(el, b, it);
-                if (it && this.ov.ratio && this.ov.show) { const bx = this.itemBox(el, b, it); if (bx) { const r = el.createDiv({ cls: "vl-ratio is-item", text: ratioText(bx.W, bx.H) }); r.setCssStyles({ left: `${bx.L + bx.W / 2}px`, top: `${bx.T + bx.H}px` }); } }   // right under the item, centred on it
+                if (it && it.type !== "line" && this.ov.ratio && this.ov.show) { const bx = this.itemBox(el, b, it); if (bx) { const r = el.createDiv({ cls: "vl-ratio is-item", text: ratioText(bx.W, bx.H) }); r.setCssStyles({ left: `${bx.L + bx.W / 2}px`, top: `${bx.T + bx.H}px` }); } }   // right under the item, centred on it
             } else {
                 el.createDiv({ cls: "vl-grip", attr: { "data-grip": "1" } });
                 if (this.ov.ratio && this.ov.show) { const r = el.createDiv({ cls: "vl-ratio", text: ratioText(b.w, b.h) }); r.addClass("is-under"); }
@@ -3747,11 +3747,11 @@ class Editor {
     }
 
     // drag an end of a line: the other end stays. It snaps to the lines items snap to and to the other end's level, else to
-    // the grid. A divider kept level (or upright) stays a thin box; at an angle it becomes a line between two points
+    // the grid. Level or upright it is a thin box, as a divider is; at an angle (or drawn backwards) a line between two points
     dragEnd(e: PointerEvent, p: Page, b: Block, scr: HTMLElement, which: "start" | "end") {
         const it = this.item()?.item, bEl = scr.querySelector<HTMLElement>(`[data-block="${b.id}"]`), box = it && bEl ? this.itemBox(bEl, b, it) : null;
         if (!it || !box) return;
-        const ends = lineEnds(it, box), i = which === "start" ? 0 : 1, from = ends[i], still = ends[1 - i], thin = !it.from, thick = lineThick(it);
+        const ends = lineEnds(it, box), i = which === "start" ? 0 : 1, from = ends[i], still = ends[1 - i], thick = lineThick(it);
         const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, lines = this.itemLines(bEl!, b, it), [ax, ay] = axes(it.g);
         lines.x.push(still.x); lines.y.push(still.y);
         let moved = false;
@@ -3771,10 +3771,12 @@ class Editor {
                 if (nx) { q.x = nx.at; gx.push(nx.at); }
                 if (ny) { q.y = ny.at; gy.push(ny.at); }
             }
+            if (Math.abs(q.x - still.x) < 1) q.x = still.x;   // a thin line's middle can be on a half point
+            if (Math.abs(q.y - still.y) < 1) q.y = still.y;
             if (Math.hypot(q.x - still.x, q.y - still.y) < 4) return;   // the ends never meet
             const a = i ? still : q, c = i ? q : still, level = Math.abs(a.y - c.y) < 0.5, upright = Math.abs(a.x - c.x) < 0.5;
             let L = Math.min(a.x, c.x), T = Math.min(a.y, c.y), W = Math.abs(a.x - c.x), H = Math.abs(a.y - c.y);
-            if (thin && (level || upright) && (level ? a.x < c.x : a.y < c.y)) {
+            if ((level || upright) && Math.max(W, H) > thick && (level ? a.x < c.x : a.y < c.y)) {
                 delete it.from; delete it.sw;
                 if (level) { T -= thick / 2; H = thick; } else { L -= thick / 2; W = thick; }
             } else { it.from = `${a.y <= c.y ? "t" : "b"}${a.x <= c.x ? "l" : "r"}`; it.sw = thick; if (level) H = 0; if (upright) W = 0; }

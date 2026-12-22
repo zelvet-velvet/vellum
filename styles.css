@@ -456,7 +456,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-frameinfo { font-size: var(--font-ui-smaller); line-height: 1.4; color: var(--text-muted); }
 /* a chosen picture / shape: resize handles at its bottom corners */
 .vl-igrip { position: absolute; width: calc(12px * var(--vl-iz, 1)); height: calc(12px * var(--vl-iz, 1)); margin: calc(-6px * var(--vl-iz, 1)) 0 0 calc(-6px * var(--vl-iz, 1)); border-radius: calc(3px * var(--vl-iz, 1)); background: var(--vl-sel, var(--interactive-accent)); box-shadow: 0 0 0 calc(1.5px * var(--vl-iz, 1)) var(--background-primary), 0 0 0 calc(2.5px * var(--vl-iz, 1)) rgba(0, 0, 0, 0.5); z-index: 6; touch-action: none; }
-.vl-igrip.is-end { cursor: move; border-radius: 50%; }
+.vl-igrip.is-end { box-sizing: border-box; cursor: move; border-radius: 50%; background: transparent; border: calc(2px * var(--vl-iz, 1)) solid var(--vl-sel, var(--interactive-accent)); }   /* a ring: the arrow's point shows in it */
 .vl-igrip.is-br { cursor: nwse-resize; }
 .vl-igrip.is-bl { cursor: nesw-resize; }
 /* the picture's settings: the whole picture, the part the box shows framed (click or drag to move it) */
