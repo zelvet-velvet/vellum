@@ -20,7 +20,7 @@ Every panel uses one system. Reuse these before adding a control:
 For anything new, and for any part you change. Parts older than these rules are brought in line when they are next worked on.
 
 **Before and after**
-- A new panel or window, or a new layout for one, is mocked first and picked by the user. A small fix goes straight to code.
+- A new panel or window, or a new layout for one, is mocked first, in Vellum's own design (`docs/design/Vellum/`, skill `vl-design`), and picked by the user. A small fix goes straight to code.
 - Afterwards, look at the real window in Obsidian (skill `vl-test`): at the user's window size, in a dark and a light editor theme.
 
 **Room**
@@ -39,7 +39,8 @@ For anything new, and for any part you change. Parts older than these rules are 
 
 **Words**
 - `--font-ui-smaller` for controls and labels, `--font-ui-small` for lists, `--font-ui-medium` for a window's title. No sizes of your own, except labels drawn on the stage.
-- A button names what it does in one or two words (Save, Copy, Revert), never "OK". The rest goes in its tooltip.
+- A button names what it does in one or two words (Save, Copy, Revert), never "OK". The rest goes in its tooltip. No "…" at the end: it looks like words cut off.
+- No words cut off or hidden in a button or a choice: shorten them, or give them room.
 - A note in a window is one short line. If it needs more, the control is unclear.
 - What happened is a small toast by its button (`hint`). An Obsidian notice only when something was left out or failed; it says what, and what to do.
 
