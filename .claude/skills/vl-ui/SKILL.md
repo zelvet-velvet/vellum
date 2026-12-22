@@ -43,9 +43,11 @@ For anything new, and for any part you change. Parts older than these rules are 
 - Controls down a page share one column: the same left edge, the same right edge.
 - Cards side by side have as many rows, so both end level. A long list is split into even groups by what it is for.
 - An icon before every setting and action, the same one everywhere it appears.
+- A bar of options has no outline: a quiet track (7% of the text colour over the panel), the chosen option clearly lighter in a dark theme, darker in a light one (26%), its words bold. 4 px between the track's edge and the options, 2 px between options.
 
 **Words**
 - `--font-ui-smaller` for controls and labels, `--font-ui-small` for lists, `--font-ui-medium` for a window's title. No sizes of your own, except labels drawn on the stage.
+- Titles have a capital on every word (Snap Distance, Hide The Bars): windows, groups, tabs, settings, actions, buttons and choices. Short enough to be a name, not a sentence. Descriptions, tooltips and notes are plain sentences; names the user or a maker gave stay as written (iOS, Weekly plan).
 - A button names what it does in one or two words (Save, Copy, Revert), never "OK". The rest goes in its tooltip. No "…" at the end: it looks like words cut off.
 - No words cut off or hidden in a button or a choice: shorten them, or give them room.
 - A note in a window is one short line. If it needs more, the control is unclear.
