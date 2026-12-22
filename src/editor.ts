@@ -409,7 +409,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean }) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean; noNames?: boolean; zoom?: "fit" | "width" | "full" | number }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1184,11 +1184,11 @@ class Editor {
     // ---- the block with mode: map: the editor's Map to look around in, of the whole app, or of the branch `screen:` is in,
     // that screen chosen. A drag moves it, Ctrl (Cmd) + wheel zooms at the pointer (the wheel alone scrolls the note), a click
     // on a screen chooses it and shows it (figAt: not kept, the note opens on its own). A finger scrolls the note, two move and zoom the Map. Full, Fit and Width as in the editor; it
-    // opens in Full, and where it was moved is not kept
-    private figLook: { how: "fit" | "width" | "full" | "free"; tw: number; l: number; t: number } = { how: "full", tw: 0, l: 0, t: 0 };
+    // opens as `zoom:` says (set: at that percentage), else in Full, and where it was moved is not kept
+    private figLook: { how: "fit" | "width" | "full" | "set" | "free"; tw: number; l: number; t: number } | null = null;
     private figFit: (() => void) | null = null;   // fitted again to the note's width, without drawing its screens again
     drawFigMap(own?: Page) {
-        const c = this.card, look = this.figLook, all = this.doc.pages;
+        const c = this.card, z0 = this.fig?.zoom, first = typeof z0 === "number" ? "set" as const : z0 ?? "full", look = (this.figLook ??= { how: first, tw: 0, l: 0, t: 0 }), all = this.doc.pages;
         let pages = all;
         if (own) {   // its branch: from the main screen it is under, all the way down
             let top = own; const up = new Set([own]);
@@ -1224,8 +1224,9 @@ class Editor {
                 put(Math.min(fw / z.w, fh / z.h, real / 100) * 100);
                 const f = frame(), b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + b.width / 2 - f.x; st.scrollTop += b.top + b.height / 2 - f.y;
             } else {
+                if (look.how === "set") put(real * Number(z0) / 100);
                 // a few rounds: names stop growing past a size, so the row doesn't grow in step with the screen
-                for (let i = 0; i < 4; i++) { const q = row(); put(look.tw * Math.min(fw / q.w, look.how === "fit" ? fh / q.h : Infinity)); }
+                else for (let i = 0; i < 4; i++) { const q = row(); put(look.tw * Math.min(fw / q.w, look.how === "fit" ? fh / q.h : Infinity)); }
                 const f = frame(), q = row(); st.scrollLeft += q.x - f.x;
                 st.scrollTop += q.h > st.clientHeight ? q.top - f.top - EDGE : q.top + q.h / 2 - f.y;   // Width, taller than the frame: from its top
             }
@@ -1247,15 +1248,15 @@ class Editor {
             btns.fit?.setAttr("aria-label", `${cur.name}, all of it`); btns.width?.setAttr("aria-label", `${cur.name}, as wide as the frame`);
             back?.toggle(!!this.figAt);
         };
-        const choose = (p: Page) => { cur = p; this.figAt = own && p.id === home.id ? "" : p.id; sign(); if (look.how !== "width") look.how = "fit"; fit(); };
-        const go = (how: "fit" | "width" | "full") => { look.how = how; fit(); }, step = (f: number) => { const r = st.getBoundingClientRect(); zoom(f, r.left + r.width / 2, r.top + r.height / 2); };
+        const choose = (p: Page) => { cur = p; this.figAt = own && p.id === home.id ? "" : p.id; sign(); if (look.how !== "width" && look.how !== "set") look.how = "fit"; fit(); };
+        const go = (how: typeof look.how) => { look.how = how; fit(); }, step = (f: number) => { const r = st.getBoundingClientRect(); zoom(f, r.left + r.width / 2, r.top + r.height / 2); };
         if (bar) {
             const b = (text: string, label: string, act: () => void) => { const x = bar.createEl("button", { text, attr: { "aria-label": label } }); x.addEventListener("click", act); return x; };
             const z = (icon: string, label: string, f: number) => setIcon(b("", `${label} (${keyText("Mod")}+wheel)`, () => step(f)), icon);
             z("minus", "Zoom out", 1 / 1.25); pct = bar.createSpan({ cls: "vl-zoom" }); z("plus", "Zoom in", 1.25);
             btns.fit = b("Fit", `${cur.name}, all of it`, () => go("fit")); btns.width = b("Width", `${cur.name}, as wide as the frame`, () => go("width"));
             btns.full = b("Full", own ? "The whole branch it is in" : "The whole app", () => go("full"));
-            back = b("", own ? `Back to ${own.name}` : "Back to the whole app", () => { cur = home; this.figAt = ""; sign(); go("full"); (btns.full as HTMLElement).focus({ preventScroll: true }); }); setIcon(back, "rotate-ccw");
+            back = b("", own ? `Back to ${own.name}` : "Back to the whole app", () => { cur = home; this.figAt = ""; sign(); go(first); (btns.full as HTMLElement).focus({ preventScroll: true }); }); setIcon(back, "rotate-ccw");
         }
         let wf = 1, wx = 0, wy = 0, raf = 0;   // a frame's wheel steps as one zoom
         st.addEventListener("wheel", (e) => {
