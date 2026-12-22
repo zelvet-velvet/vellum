@@ -37,6 +37,13 @@ For anything new, and for any part you change. Parts older than these rules are 
 | A finger's target on a phone | 44 px |
 | A section | 8 px over its title, 6 px under it |
 
+**In line**
+- Things of one kind are one size: every key, number box, choice or button in a list is as wide as the widest needs, never as wide as its own words.
+- Words and icons sit in the middle of a key, button, tab, number box or choice. Only running text, names in a list and a field to type in start at the left.
+- Controls down a page share one column: the same left edge, the same right edge.
+- Cards side by side have as many rows, so both end level. A long list is split into even groups by what it is for.
+- An icon before every setting and action, the same one everywhere it appears.
+
 **Words**
 - `--font-ui-smaller` for controls and labels, `--font-ui-small` for lists, `--font-ui-medium` for a window's title. No sizes of your own, except labels drawn on the stage.
 - A button names what it does in one or two words (Save, Copy, Revert), never "OK". The rest goes in its tooltip. No "…" at the end: it looks like words cut off.
