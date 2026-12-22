@@ -2991,6 +2991,7 @@ class Editor {
             const ph = t.createDiv({ cls: "vl-tphone" });
             const scr = ph.createDiv({ cls: "vl-screen is-show", attr: { "data-page": p.id } });
             Object.assign(scr.style, { width: `${sc.W}px`, height: `${sc.H}px` });
+            if (s.mock) t.createDiv({ cls: "vl-tdash" });
             if (named) t.createDiv({ cls: "vl-tname", text: p.name });
             // words on its top right corner, side by side (a state never relies on colour alone): the agent's change, the
             // user's edit, a mock
@@ -3039,7 +3040,7 @@ class Editor {
             // the tags start where the rounded corner ends: set on the tags themselves (a variable on the thumbnail would
             // pass down to every element of its screen)
             const rc = `${d.d.radius * d.k}px`;
-            for (const g of Array.from(t.children) as HTMLElement[]) if (g.hasClass("vl-ttags")) g.style.right = rc;
+            for (const g of Array.from(t.children) as HTMLElement[]) if (g.hasClass("vl-ttags")) g.style.right = rc; else if (g.hasClass("vl-tdash")) g.setCssProps({ "--vl-dh": `${d.h}px`, "--vl-dr": rc });
             scr.style.transform = `scale(${d.k})`; scr.style.setProperty("--vl-iz", String(1 / d.k));   // outlines keep their size
         });
         box.style.setProperty("--vl-ls", String(editCfg.labelSize));   // the tags: Label size (Settings → General → Editing)

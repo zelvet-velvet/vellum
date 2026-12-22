@@ -166,7 +166,7 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 .vl-thumb .vl-tphone { --vl-st: 0 0 0 0 transparent; --vl-so: 0px; box-shadow: var(--vl-st); }   /* --vl-st: its state's rings (changed, edited), --vl-so how far out they reach; hover and the chosen one draw theirs just outside, past a 1 px gap, so a state's ring (and a mock's dashes) still shows */
 .vl-thumb:hover .vl-tphone { box-shadow: var(--vl-st), 0 0 0 calc(var(--vl-so) + calc(1px * var(--vl-nk, 1))) var(--background-primary), 0 0 0 calc(var(--vl-so) + calc(3px * var(--vl-nk, 1))) var(--text-faint); }
 .vl-thumb.is-on .vl-tphone { box-shadow: var(--vl-st), 0 0 0 calc(var(--vl-so) + calc(1px * var(--vl-nk, 1))) var(--background-primary), 0 0 0 calc(var(--vl-so) + calc(3px * var(--vl-nk, 1))) var(--interactive-accent); }
-.vl-thumb.is-mock .vl-tphone { outline: calc(2px * var(--vl-nk, 1)) dashed var(--vlu-mock, var(--color-orange, #ec7500)); outline-offset: calc(3px * var(--vl-nk, 1)); }   /* rings, dashes and lines stop growing with the names (--vl-nk) */
+.vl-tdash { position: absolute; left: calc(-5px * var(--vl-nk, 1)); top: calc(-5px * var(--vl-nk, 1)); width: calc((100% + 10px * var(--vl-nk, 1)) / var(--vl-nk, 1)); height: calc((var(--vl-dh) + 10px * var(--vl-nk, 1)) / var(--vl-nk, 1)); transform: scale(var(--vl-nk, 1)); transform-origin: 0 0; box-sizing: border-box; border: 2px dashed var(--vlu-mock, var(--color-orange, #ec7500)); border-radius: calc(var(--vl-dr) / var(--vl-nk, 1) + 5px); pointer-events: none; }   /* a mock's dashes: drawn full size and scaled down, as the names are. As an outline they were never under 1 px before the Map's scale, so on a wide screen they grew thick and ran into the name. Rings, dashes and lines stop growing with the names (--vl-nk) */
 .vl-ttag { padding: 0 0.45em; border-radius: 4px 4px 0 0; font: 600 calc(var(--vl-ls, 11) * 1px)/1.5 var(--font-interface); white-space: nowrap; color: #111; background: var(--vlu-mock, var(--color-orange, #ec7500)); pointer-events: none; }   /* Label size */
 .vl-ttag.is-changed { background: var(--vlu-changed, var(--color-yellow, #e0ac00)); color: #111; }
 .vl-ttag.is-edited { background: var(--vlu-edited, var(--color-green, #08b94e)); color: #111; }
@@ -185,7 +185,8 @@ textarea.vl-text { resize: vertical; min-height: 44px; font-family: inherit; }
 .vl.is-light .vl-thumb.is-changed .vl-tphone { --vl-st: 0 0 0 calc(2px * var(--vl-nk, 1)) var(--vl-changed-ink); }
 .vl.is-light .vl-thumb.is-edited .vl-tphone { --vl-st: 0 0 0 calc(2px * var(--vl-nk, 1)) var(--vl-edited-ink); }
 .vl.is-light .vl-thumb.is-changed.is-edited .vl-tphone { --vl-st: 0 0 0 calc(2px * var(--vl-nk, 1)) var(--vl-changed-ink), 0 0 0 calc(4px * var(--vl-nk, 1)) var(--vl-edited-ink); }
-.vl.is-light :is(.vl-thumb.is-mock .vl-tphone, .vl-page.is-mock .vl-phone) { outline-color: var(--vl-mock-ink); }
+.vl.is-light .vl-page.is-mock .vl-phone { outline-color: var(--vl-mock-ink); }
+.vl.is-light .vl-tdash { border-color: var(--vl-mock-ink); }
 .vl.is-light .vl-page.is-changed .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e, 0 0 0 10px var(--vl-changed-ink), 0 12px 30px rgba(0, 0, 0, 0.35); }
 .vl-tphone .vl-screen { pointer-events: none; }
 .vl-tname { font-size: 11px; line-height: 1.25; margin-top: calc(9px * var(--vl-nk, 1)); transform: scale(var(--vl-nk, 1)); transform-origin: 50% 0; color: var(--text-muted); text-align: center; overflow-wrap: anywhere; max-height: 2.5em; overflow: hidden; }
