@@ -199,7 +199,7 @@ Vellum/
 ]}
 ```
 
-於筆記中以 `vellum` 程式碼區塊加上 `src: Vellum/Remote` 顯示畫面；再加一行 `screen: home`（`id` 或名稱）則只顯示該畫面，唯讀並符合筆記寬度，滑鼠移入時上方顯示工具列，可開啟編輯器或切換其他畫面（`toolbar: off` 可關閉）。所有欄位列於下方；agent 另有[專用說明](docs/for-agents.md)。
+於筆記中以 `vellum` 程式碼區塊加上 `src: Vellum/Remote` 顯示畫面；再加一行 `screen: home`（`id` 或名稱）則只顯示該畫面，唯讀並符合筆記寬度，滑鼠移入時上方顯示工具列，可開啟編輯器或切換其他畫面（`toolbar: off` 可關閉）。加上 `mode: map` 則顯示 Map，可為整個 app，或搭配 `screen:` 只顯示該畫面及其下層畫面：可拖曳移動，<kbd>Ctrl</kbd> + 滾輪縮放，工具列有 **Fit width** 與 **Full**。所有欄位列於下方；agent 另有[專用說明](docs/for-agents.md)。
 
 <details>
 <summary><b>欄位說明</b></summary>

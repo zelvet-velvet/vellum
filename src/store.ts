@@ -9,11 +9,12 @@ export const srcOf = (source: string): string | null => {
     return m && !source.trim().startsWith("{") ? normalizePath(m[1].replace(/^["']|["']$/g, "")) : null;
 };
 // the block shows one screen, as Show does: `mode: show`, and which one with `screen: <id or name>` (alone, it means the same;
-// none: the first); `toolbar: off`: the picture alone, no Open editor or arrows. null: the whole app, as a map
-export const figOf = (source: string): { screen?: string; bare?: boolean } | null => {
+// none: the first). `mode: map`: the Map to look around in, of the whole app, or of `screen:` and the screens under it.
+// `toolbar: off`: the picture alone, no buttons over it. null: the whole app, as a small map with its title
+export const figOf = (source: string): { screen?: string; bare?: boolean; map?: boolean } | null => {
     const line = (k: string) => new RegExp(`^[ \\t]*${k}:[ \\t]*(.+?)[ \\t]*$`, "m").exec(source)?.[1].replace(/^["']|["']$/g, "");
-    const screen = line("screen");
-    return screen || line("mode")?.toLowerCase() === "show" ? { screen, bare: /^(off|no|false|hide)$/i.test(line("toolbar") ?? "") } : null;
+    const screen = line("screen"), mode = line("mode")?.toLowerCase();
+    return screen || mode === "show" || mode === "map" ? { screen, map: mode === "map", bare: /^(off|no|false|hide)$/i.test(line("toolbar") ?? "") } : null;
 };
 const DOC = "_doc.json";
 // _before/: an agent's copy of a screen as it was before it changed it (the version the user last approved), waiting for

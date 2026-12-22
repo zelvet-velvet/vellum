@@ -409,7 +409,7 @@ class Editor {
     // store: the folder the doc is kept in (src: in the block), with the doc as read; none = the JSON in the block itself
     // el / ctx: the ```vellum block it is drawn in; none = opened straight on a folder (the ribbon, a command)
     // fig: the block shows one screen, read-only (mode: show): never the app's editor, no draft, no state shared with it
-    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean }) {
+    constructor(readonly plugin: Plugin, host: VellumHost, source: string, readonly el: HTMLElement | undefined, readonly ctx: MarkdownPostProcessorContext | undefined, readonly store?: FolderStore, loaded?: { doc: Doc; error?: string }, readonly fig?: { screen?: string; bare?: boolean; map?: boolean }) {
         this.kinds = host.kinds ?? BASE_KINDS;
         const { doc, error } = loaded ?? parseDoc(source);
         this.doc = doc;
@@ -1140,8 +1140,9 @@ class Editor {
     }
     drawFig() {
         this.lookCheck();
-        const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty();
+        const c = this.card, p = this.figPage(); c.addClass("vl-fig"); c.empty(); this.figFit = null;
         this.figW = c.clientWidth;
+        if (this.fig?.map && p) { if (this.figW > 0) this.drawFigMap(this.fig.screen ? p : undefined); return; }
         if (!p) {
             const dir = this.store?.dir ?? "", s = this.fig?.screen;
             c.createDiv({ cls: "vl-figno", text: !this.doc.pages.length ? `No screens in ${dir}` : `No screen "${s}" in ${dir}. It has: ${this.doc.pages.map((q) => q.id).join(", ")}` });
@@ -1156,10 +1157,7 @@ class Editor {
         // the toolbar: a row of its own over the screen, never on it (over, not under: it stays put when the next screen is
         // taller), its room always kept, seen on hover: Open editor, the arrows, back to the note's own screen
         if (this.fig?.bare) return;
-        const bar = createDiv({ cls: "vl-figbar" }); c.prepend(bar);
-        const order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
-        const o = bar.createEl("button", { attr: { "aria-label": `Open ${p.name} in the editor` } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
-        o.addEventListener("click", () => { void openVellum(this.store!.dir, p.id); });
+        const bar = this.figBar(p), order = this.order(), i = order.findIndex((q) => q.id === p.id), own = this.figOwn();
         if (order.length > 1) {
             const go = (q: Page, which: string) => { this.figAt = q.id === own?.id ? "" : q.id; this.drawFig(); (c.querySelector<HTMLElement>(`.vl-figbar button.${which}:enabled`) ?? c.querySelector<HTMLElement>(".vl-figbar button.is-step:enabled"))?.focus({ preventScroll: true }); };
             const step = (d: number, icon: string, which: string) => {
@@ -1177,6 +1175,85 @@ class Editor {
             });
         }
     }
+    private figBar(p?: Page) {
+        const bar = createDiv({ cls: "vl-figbar" }); this.card.prepend(bar);
+        const o = bar.createEl("button", { attr: { "aria-label": p ? `Open ${p.name} in the editor` : "Open the editor" } }); setIcon(o.createSpan(), "pencil-ruler"); o.appendText("Open editor");
+        o.addEventListener("click", () => { void openVellum(this.store!.dir, p?.id); });
+        return bar;
+    }
+    // ---- the block with mode: map: the Map to look around in, of the whole app, or of one screen and the screens under it.
+    // A drag moves it, Ctrl (Cmd) + wheel zooms at the pointer (the wheel alone scrolls the note), a click on a screen opens
+    // it. A finger scrolls the note, two move and zoom the Map. It opens at Fit width; where it was moved is not kept
+    private figLook: { how: "width" | "full" | "free"; tw: number; l: number; t: number } = { how: "width", tw: 0, l: 0, t: 0 };
+    private figFit: (() => void) | null = null;   // fitted again to the note's width, without drawing its screens again
+    drawFigMap(root?: Page) {
+        const c = this.card, look = this.figLook, all = this.doc.pages;
+        let pages = all;
+        if (root) {   // root first: the tree is laid out from it, whatever it opens from
+            const seen = new Set<Page>(), walk = (p: Page) => { if (seen.has(p)) return; seen.add(p); for (const k of childrenOf(all, p.id)) walk(k); };
+            walk(root); pages = [...seen];
+        }
+        const bar = this.fig?.bare ? null : this.figBar(root), st = c.createDiv({ cls: "vl-figmap" });
+        const { lay, size } = this.drawMap(st, 76, (p) => { void openVellum(this.store!.dir, p.id); }, false, pages);
+        const sizer = st.querySelector<HTMLElement>(".vl-mapsizer")!, real = Math.max(...pages.map((p) => this.screen(p).W)), ROOM = 18;   // its padding and line, both sides
+        const least = (w: number, h: number) => { const z = size(100); return Math.min(w / z.w, h / z.h) * 100; };   // the whole Map in w × h
+        const put = (tw: number) => { look.tw = Math.min(2 * real, Math.max(2, tw)); lay(look.tw); };
+        const btns: Partial<Record<"width" | "full", HTMLElement>> = {}, mark = () => { for (const k of ["width", "full"] as const) btns[k]?.toggleClass("is-on", look.how === k); };
+        const fit = () => {
+            this.figW = c.clientWidth;
+            // as wide as the note, never past real size, nor so big that a row of screens is taller than the figure
+            const tall = Math.max(320, Math.round(c.win.innerHeight * 0.7)), w = this.figW - ROOM, z = size(100), wide = Math.min(w / z.w, (tall - ROOM) / z.row, real / 100) * 100;
+            const h = Math.min(tall, Math.ceil(z.h * wide / 100) + ROOM); st.style.height = `${h}px`;
+            if (look.how === "free") lay(look.tw);
+            else { put(look.how === "full" ? Math.min(wide, least(w, h - ROOM)) : wide); st.scrollLeft = (st.scrollWidth - st.clientWidth) / 2; st.scrollTop = 0; }
+            mark();
+        };
+        const keep = () => { look.l = st.scrollLeft; look.t = st.scrollTop; };
+        const zoom = (f: number, x: number, y: number) => {   // the point at x, y stays under it
+            const a = sizer.getBoundingClientRect(); if (!a.width || !a.height) return;
+            const u = (x - a.left) / a.width, v = (y - a.top) / a.height;
+            put(look.tw * f); look.how = "free"; mark();
+            const b = sizer.getBoundingClientRect(); st.scrollLeft += b.left + u * b.width - x; st.scrollTop += b.top + v * b.height - y; keep();
+        };
+        const go = (how: "width" | "full") => { look.how = how; fit(); }, step = (f: number) => { const r = st.getBoundingClientRect(); zoom(f, r.left + r.width / 2, r.top + r.height / 2); };
+        if (bar) {
+            const b = (text: string, label: string, act: () => void) => { const x = bar.createEl("button", { text, attr: { "aria-label": label } }); x.addEventListener("click", act); return x; };
+            btns.width = b("Fit width", "As wide as the note", () => go("width")); btns.full = b("Full", "All of it in the figure", () => go("full"));
+            for (const [icon, label, f] of [["minus", "Zoom out (Ctrl+wheel)", 1 / 1.25], ["plus", "Zoom in (Ctrl+wheel)", 1.25]] as const) setIcon(b("", label.replace("Ctrl", keyText("Mod")), () => step(f)), icon);
+        }
+        let wf = 1, wx = 0, wy = 0, raf = 0;   // a frame's wheel steps as one zoom
+        st.addEventListener("wheel", (e) => {
+            if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); e.stopPropagation();
+            wf *= e.deltaY < 0 ? 1.1 : 1 / 1.1; wx = e.clientX; wy = e.clientY;
+            if (!raf) raf = st.win.requestAnimationFrame(() => { raf = 0; const f = wf; wf = 1; zoom(f, wx, wy); });
+        }, { passive: false });
+        let dragged = false;   // the click that ends a drag opens nothing
+        st.addEventListener("click", (e) => { if (dragged) { dragged = false; e.preventDefault(); e.stopPropagation(); } }, true);
+        st.addEventListener("pointerdown", (e) => {
+            dragged = false; if (e.pointerType === "touch" || e.button > 1) return;
+            if (e.button === 1) e.preventDefault();   // the middle button too, as in the editor
+            const x0 = e.clientX, y0 = e.clientY, l0 = st.scrollLeft, t0 = st.scrollTop;
+            const move = (m: PointerEvent) => {
+                if (m.pointerId !== e.pointerId) return;
+                if (!dragged) { if (Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return; dragged = true; st.setPointerCapture(e.pointerId); st.addClass("is-dragging"); }
+                st.scrollLeft = l0 - (m.clientX - x0); st.scrollTop = t0 - (m.clientY - y0);
+                look.how = "free"; keep(); mark();
+            };
+            const win = st.win, up = () => { win.removeEventListener("pointermove", move); win.removeEventListener("pointerup", up); win.removeEventListener("pointercancel", up); st.removeClass("is-dragging"); };
+            win.addEventListener("pointermove", move); win.addEventListener("pointerup", up); win.addEventListener("pointercancel", up);
+        });
+        st.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+        let two: { x: number; y: number; d: number } | null = null;
+        const touches = (e: TouchEvent) => { const a = e.touches[0], b = e.touches[1]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 }; };
+        st.addEventListener("touchstart", (e) => { two = e.touches.length === 2 ? touches(e) : null; if (two) e.preventDefault(); }, { passive: false });
+        st.addEventListener("touchmove", (e) => {
+            if (!two || e.touches.length !== 2) return; e.preventDefault(); e.stopPropagation();
+            const n = touches(e); st.scrollLeft -= n.x - two.x; st.scrollTop -= n.y - two.y; zoom(n.d / two.d, n.x, n.y); two = n;
+        }, { passive: false });
+        for (const t of ["touchend", "touchcancel"] as const) st.addEventListener(t, (e) => { if (e.touches.length < 2) two = null; });
+        this.figFit = fit; fit();
+        if (look.how === "free") { st.scrollLeft = look.l; st.scrollTop = look.t; }
+    }
     // drawn again when its width changes: the pane resized, a tab holding it opened (hidden, it stays as drawn). The observer is the block's own window's
     // (one from the main window never hears an element in a pop-out), so it is made again when the block moves to another
     private figWatch(): () => void {
@@ -1184,7 +1261,7 @@ class Editor {
         const watch = () => {
             ro?.disconnect();
             const win = c.win as Window & typeof globalThis;
-            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) this.drawFig(); }); });
+            ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) { if (this.figFit) this.figFit(); else this.drawFig(); } }); });
             ro.observe(c);
         };
         const offs = [c.onNodeInserted(watch), c.onWindowMigrated(watch)];
@@ -2819,10 +2896,11 @@ class Editor {
     // TW: a screen's width in the map; pick: what a click does (the card: open the editor there); returns the slots across
     // the tree is built once; lay(TW) sizes and places it for a thumbnail width (the wheel zoom calls it again)
     // lazy: the thumbnails are left empty, for fillMap to draw a few at a time (the stage's Map); otherwise all at once
-    drawMap(m: HTMLElement, TW = 76, pick: (p: Page) => void = (p) => this.openWs(p.id), lazy = false): { slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number }; thumbs: Thumb[] } {
+    drawMap(m: HTMLElement, TW = 76, pick: (p: Page) => void = (p) => this.openWs(p.id), lazy = false, pages = this.doc.pages): { slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number; row: number }; thumbs: Thumb[] } {
         m.empty();
-        if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0 }), thumbs: [] }; }
-        const pages = this.doc.pages, cur = this.root?.isConnected ? this.current() : undefined;
+        if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0, row: 0 }), thumbs: [] }; }
+        const plain = !!this.fig, stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock };   // in a note: the screens alone, without their state
+        const cur = this.root?.isConnected ? this.current() : undefined;
         const GAP = 80, LABEL = 46;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
         const dims = (p: Page, TW: number) => { const { d, sc } = devs.get(p.id)!, k = TW / Math.max(sc.W, d.w); return { k, w: sc.W * k, h: sc.H * k, d, sc }; };
@@ -2860,25 +2938,26 @@ class Editor {
         for (const p of pages) {
             const par = pages.find((q) => q.id === p.parent);
             if (!par || !pos.has(par.id)) continue;
+            const s = stateOf(p);
             const path = m.doc.createElementNS(NS, "path");
             svg.appendChild(path);
-            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink" + (this.changed(p) || this.edited(p) || p.mock ? " is-tagged" : ""), text: p.link, attr: { "data-page": p.id } }) : undefined });
+            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink" + (s.ch || s.ed || s.mock ? " is-tagged" : ""), text: p.link, attr: { "data-page": p.id } }) : undefined });
         }
         const thumbs: Thumb[] = [];
         for (const p of pages) {
-            const { sc } = devs.get(p.id)!;
-            const t = box.createDiv({ cls: "vl-thumb" + (p.mock ? " is-mock" : "") + (this.changed(p) ? " is-changed" : "") + (this.edited(p) ? " is-edited" : "") + (p.parent ? "" : " is-main") });
+            const { sc } = devs.get(p.id)!, s = stateOf(p);
+            const t = box.createDiv({ cls: "vl-thumb" + (s.mock ? " is-mock" : "") + (s.ch ? " is-changed" : "") + (s.ed ? " is-edited" : "") + (p.parent && pages.some((q) => q.id === p.parent) ? "" : " is-main") });
             const ph = t.createDiv({ cls: "vl-tphone" });
             const scr = ph.createDiv({ cls: "vl-screen is-show", attr: { "data-page": p.id } });
             Object.assign(scr.style, { width: `${sc.W}px`, height: `${sc.H}px` });
             t.createDiv({ cls: "vl-tname", text: p.name });
             // words on its top right corner, side by side (a state never relies on colour alone): the agent's change, the
             // user's edit, a mock
-            if (this.changed(p) || this.edited(p) || p.mock) {
+            if (s.ch || s.ed || s.mock) {
                 const tg = t.createDiv({ cls: "vl-ttags" });
-                if (this.changed(p)) tg.createDiv({ cls: "vl-ttag is-changed", text: "From the agent" });
-                if (this.edited(p)) tg.createDiv({ cls: "vl-ttag is-edited", text: "Not built" });
-                if (p.mock) tg.createDiv({ cls: "vl-ttag", text: "Mock" });
+                if (s.ch) tg.createDiv({ cls: "vl-ttag is-changed", text: "From the agent" });
+                if (s.ed) tg.createDiv({ cls: "vl-ttag is-edited", text: "Not built" });
+                if (s.mock) tg.createDiv({ cls: "vl-ttag", text: "Mock" });
             }
             t.addEventListener("click", () => pick(p));
             if (p.id === cur?.id) t.addClass("is-on");
@@ -2899,8 +2978,9 @@ class Editor {
         // the map's size at a screen width; with an id, that screen's tree only (x: where it starts in the map)
         const size = (TW0: number, id?: string) => {
             const k = TW0 / REF, n = natural(REF), t = id ? trees.find((r) => r.ids.has(id)) : undefined;
-            if (!t) return { x: 0, w: n.W * k, h: n.H * k };
-            return { x: t.x0 * n.slotW * k, w: t.n * n.slotW * k, h: (t.rows * n.rowH - GAP + 4) * k };
+            const row = (n.rowH - GAP + 4) * k;   // one row of screens
+            if (!t) return { x: 0, w: n.W * k, h: n.H * k, row };
+            return { x: t.x0 * n.slotW * k, w: t.n * n.slotW * k, h: (t.rows * n.rowH - GAP + 4) * k, row };
         };
         const { slotW, rowH, W, H } = natural(REF);
         box.style.width = `${W}px`; box.style.height = `${H}px`;
