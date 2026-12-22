@@ -210,7 +210,7 @@ Vellum/
 | **Page** | `id`（App 內唯一，不更改；`_doc.json` 的 `order` 依此排列）、`name`、`note`、`parent`、`link`（進入方式）、`inherit`（`true`：以上層畫面為版型）、`device`、`bg`、`mock`、`blocks`、`land`（橫向排版）、`marks` |
 | **Block** | `id`（畫面內唯一，不更改）、`name`、`kind`（`hero nav card list tiles action float`）、`note`、`x y w h`（螢幕 pt）、`bleed`（`true`：可延伸至安全區域；整個在螢幕外的 block 為**草稿**，只在編輯器中顯示於螢幕旁，不實作）、本身外觀：`fill stroke sw r` 與 `sides`（僅部分邊的外框：`"b"`、`"tb"`…）、`lock`（`true`：照常繪製，但在螢幕上點擊會穿透至下層；由 Blocks 清單選取）、`items` |
 | **所有 item** | `id`（畫面內唯一，不更改）、`type`（`text rect ellipse line img icon row col group`）、`g`（錨點：`tl t tr l c r bl b br`）、`dx dy`、`w h`（數字、`"hug"` 或 `"fill"`；`"fill"` 時 `dx` / `dy` 為兩端邊距，該方向不看錨點）、`op`、`note`、`lock`（同 block） |
-| `text` | `v size wt font color ls lh upper`，以及本身外框：`fill stroke sw r pad`（標籤、磚塊、按鈕；設定 `h` 時文字垂直置中） |
+| `text` | `v size wt font color ls lh upper`；`align`（`left center right`）與 `valign`（`top middle bottom`）決定文字在其 `w h` 中的位置，與錨點分開；以及本身外框：`fill stroke sw r pad`（標籤、磚塊、按鈕；設定 `h` 時文字垂直置中） |
 | `rect` `ellipse` `line` | `fill stroke sw r`（`r`：單一半徑，或四個：`[tl, tr, br, bl]`）；`line` 為細長方塊，`h: 1`（或 `w: 1`），顏色取自 `fill`；加上 `from` 與 `to` 則連接兩端，粗細為 `sw`：一端可為項目或區塊的 `id`，移動時會跟著（`"phone"`，或以 `"phone:r"` 指定一側；`gap` 為留白），或區塊內的一點 `[x, y]`；兩者皆可加 `arrow`（`end start both`）、`head`（`open fill dot bar`）、`headSize` 與 `dash`（`dash dot`）|
 | `img` | `src`（`https://…` 或儲存庫路徑）、`fit`（`cover` · `contain` · `fill`）、`pos`（CSS object-position）、`r` |
 | `icon` | `name`（Lucide）、`color size sw` |

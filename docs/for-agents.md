@@ -202,9 +202,12 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   - An id that is not on the screen draws a short stub: check for one after you rename or remove an item.
 - **On every `line`**, thin boxes too: `arrow` (`end`, `start`, `both`), `head` (`open`, `fill`, `dot`, `bar`), `headSize` (pt; by
   the thickness if left out), `dash` (`dash`, `dot`). A thin box ends at its right or its bottom.
-- **A text lines up by its anchor**: `g` `t c b` centre it, `tr r br` set it right; there is no other alignment field.
-  Give it a `w` (or `"fill"`) to centre it across a width. On a centred anchor `dx` moves it from the middle (negative:
-  left); on `l` / `r` anchors it is the distance in from that side, as `dy` is for `t` / `b`.
+- **A text lines up by its anchor**: `g` `t c b` centre it, `tr r br` set it right. Give it a `w` (or `"fill"`) to centre it
+  across a width. On a centred anchor `dx` moves it from the middle (negative: left); on `l` / `r` anchors it is the
+  distance in from that side, as `dy` is for `t` / `b`.
+- **`align` and `valign` place the words apart from the anchor**, inside the text's own `w` and `h`: `align` `left center
+  right`, `valign` `top middle bottom`. A box held at the top left with its words centred is `"g": "tl", "w": 120, "align":
+  "center"`. Left out, the anchor decides across, and a box with a look and an `h` has its words in the middle.
 - **Marks** are in screen points, anywhere on the screen.
 
 | Want | Use |
@@ -234,6 +237,10 @@ chevron or a switch at the right edge takes `r` (or `tr` / `br`), a centred titl
 (SwiftUI `alignment`, Compose `Alignment`, CSS `justify-self` / `align-self`), and `dx dy` are the padding inward from
 that edge or corner, not coordinates. An item the user moved to the far side while its anchor stayed `tl` is still
 meant to sit where it is drawn: ask, or set the anchor that matches before you build.
+
+**Check the anchors before you finish.** For every item right in a block: in the middle across, it has `t c b` with `dx: 0`;
+at the right edge `tr r br`; alone at the bottom `bl b br`. Never `tl` with a `dx` worked out to look centred or right
+aligned: it is off as soon as a word or a size changes. The editor points these out to the user (**Match their anchors**).
 
 **A `"fill"` size ignores the anchor on that side**: the item stretches across the block (or its group), and `dx`
 (for `w`) or `dy` (for `h`) is the margin kept at both ends, as the Place panel's **Margin** shows it. A divider across

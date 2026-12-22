@@ -246,9 +246,9 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             s.fontSize = px(it.size ?? 15);
             if (it.wt) s.fontWeight = String(it.wt);
             s.color = colorOf(t, it.color ?? "text");
-            // wrapped lines line up with the item's gravity (in a column: with the column's alignment); no separate setting
+            // the words line up by align, else with the item's gravity (in a column: with the column's alignment)
             const ax = axes(it.g)[0];
-            s.textAlign = inFlow ? lineUp : ax < 0 ? "left" : ax > 0 ? "right" : "center";
+            s.textAlign = it.align ?? (inFlow ? lineUp : ax < 0 ? "left" : ax > 0 ? "right" : "center");
             if (it.ls) s.letterSpacing = `${it.ls}em`;
             s.lineHeight = String(it.lh ?? 1.2);
             if (it.upper) s.textTransform = "uppercase";
@@ -257,7 +257,11 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             if (it.fill || it.sw || it.pad) {
                 applyLook(t, s, it);
                 if (it.pad) s.padding = px(it.pad);
-                if (typeof it.h === "number" || it.h === "fill") { el.addClass("is-capbox"); s.justifyContent = s.textAlign === "center" ? "center" : s.textAlign === "right" ? "flex-end" : "flex-start"; }
+                if ((typeof it.h === "number" || it.h === "fill") && !it.valign) { el.addClass("is-capbox"); s.justifyContent = s.textAlign === "center" ? "center" : s.textAlign === "right" ? "flex-end" : "flex-start"; }
+            }
+            if (it.valign && (typeof it.h === "number" || it.h === "fill")) {
+                el.addClass("is-capbox"); s.setProperty("--vl-va", { top: "start", middle: "center", bottom: "end" }[it.valign]);
+                s.justifyContent = s.textAlign === "center" ? "center" : s.textAlign === "right" ? "flex-end" : "flex-start";
             }
             // in the middle of a row, or anchored to the middle (a number on a circle): centred by its capitals, as an icon is
             // by its drawing (a font's line box has more room over the letters than under them, or the other way round).
