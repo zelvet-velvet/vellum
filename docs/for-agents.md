@@ -87,6 +87,18 @@ Vellum/
   the zoom (a drag and a click still move the Map; the reader can unlock it in the toolbar). `names: off` leaves the screens' names out, `lines: off` the lines between
   them and the words on the lines; `toolbar: off` works here too.
 
+### Exports: a copy the user hands you
+The user can export screens from the editor (the download icon in its top bar), into `Exports/<design>/` beside the
+designs or anywhere on their computer. An export is a copy from that moment: change the screens' own files, never an export.
+- **PNG**: a screen (`Home.png`, `Home@2x.png` at twice its size) or the whole Map (`Remote map.png`), in the theme that was
+  on show, with or without the device's frame, status bar and notes. Read positions and sizes from the JSON, not from the picture.
+- **JSON**: the design, or some of its screens, in one file: what `_doc.json` holds, then `pages`, each a screen as in its own
+  file (with the screens they are framed on). `shown` has the colours and fonts it was drawn in, worked out (`"text":
+  "rgb(…)"`), for use without Obsidian; Vellum doesn't read it. Notes, mocks and parked blocks are left out unless
+  the user asked for them, so a screen may name a `parent` that isn't there. To bring one back into Vellum, write each page
+  as a file of its own in a design's folder and the rest as its `_doc.json`.
+- Need a picture of a screen yourself? You can't export: ask the user to.
+
 ### Rules of the folders
 - Each design has its **own frame**: set up each `_doc.json` on its own (section 2). A phone app and a desktop window never
   share one folder.

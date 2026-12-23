@@ -1647,3 +1647,33 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl.is-light .vl-chtag.is-edited { border-color: var(--vl-edited-ink); }
 .vl.is-light .vl-mocktag { border-color: var(--vl-mock-ink); }
 .vls-iconpv { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; color: var(--text-muted); } .vls-iconpv svg { width: 16px; height: 16px; } .vls-iconpv img { width: 18px; height: 18px; object-fit: contain; }
+
+/* Export: its window, and the place a picture is drawn in (out of sight, at its real size) */
+.vl-expwin { width: 320px; }
+.vl-expwin .vl-devwinb { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 12px; }
+.vl .vl-expwin .vl-frow { grid-template-columns: 16px 64px minmax(0, 1fr); min-height: 28px; }
+.vl-expi { display: flex; order: -1; color: var(--text-muted); --icon-size: 15px; } .vl-expwin .vl-frowl { color: var(--text-normal); }
+.vl .vl-expwin .vl-seg2 { height: 28px; box-sizing: border-box; border-radius: 7px; } .vl .vl-expwin .vl-seg2 > button { height: 22px; padding: 0 2px; border-radius: 5px; }
+.vl-expwith { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 4px; }
+.vl .vl-expwith > button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 4px; min-width: 0; border: 1px solid var(--background-modifier-border); border-radius: 7px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); --icon-size: 13px; }
+.vl .vl-expwith > button:hover { color: var(--text-normal); border-color: var(--background-modifier-border-hover); }
+.vl .vl-expwith > button.is-on { border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); color: var(--text-normal); }
+.vl-expwith span { display: flex; white-space: nowrap; }
+.vl-explist { flex: none; max-height: 180px; overflow-y: auto; }
+.vl .vl-exprow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vl .vl-exprow:hover { background: var(--background-modifier-hover); }
+.vl .vl-exprow.is-on { color: var(--text-normal); }
+.vl-expck { display: flex; flex: none; --icon-size: 15px; }
+.vl-exprow.is-on .vl-expck { color: var(--interactive-accent); }
+.vl-expfoot { padding: 8px 14px 12px; border-top: 1px solid var(--background-modifier-border); }
+.vl-expfoot .vl-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.vl .vl-expfoot .vl-acts > .vl-act { justify-content: center; white-space: nowrap; }
+.vl .vl-expfoot .vl-act.mod-cta { font-weight: 700; }   /* dark words on the accent: thin ones are hard to read */
+.vl .vl-expfoot .vl-act.mod-cta svg { stroke-width: 2.5px; }
+.vl-exporting { position: fixed; left: -100000px; top: 0; width: max-content; pointer-events: none; }
+.vl-expshot { position: relative; width: max-content; }
+.vl-exporting .vl-phone { box-shadow: 0 0 0 6px #1b1b1d, 0 0 0 7px #3a3a3e; }
+.vl-exporting .vl-phone.is-flat { box-shadow: 0 0 0 1px var(--background-modifier-border); }
+.vl-exporting .vl-phone.is-bare { box-shadow: none; }
+.vl-exporting .vl-thumb .vl-tphone { contain: none; content-visibility: visible; transition: none; }
+.vl-exporting .vl-mapsizer.vl-mapsizer { margin: 0; }
