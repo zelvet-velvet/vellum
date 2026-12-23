@@ -58,34 +58,29 @@ export function describeEdit(was: Page, now: Page): string[] {
     return out;
 }
 
-// the same change for people, as History shows it: part by part (the screen itself, each block, the notes), each a few
-// labelled lines in one order (Place, Size, Text, Look, Items), with the numbers before and after. Items are counted in
-// their block. state: a block that is new or gone
+// the same change for people, as History shows it: part by part (the screen itself, each block, the notes). Place and size
+// are drawn (History has both screens); a tag says what a picture cannot: a look, words, items counted in their block
 export type Tone = "add" | "rem" | "";
-// a line is a pair of numbers before and after (each in a column of its own), words before and after, or plain bits
-export interface Line { label: string; nums?: { was: [string, string]; now: [string, string]; sep: string }; words?: [string, string]; bits?: { text: string; tone?: Tone }[] }
-export interface Change { name: string; state?: "New" | "Removed"; rows: Line[] }
-const LOOK: Record<string, string> = { fill: "colour", stroke: "colour", color: "colour", bg: "background", sw: "outline", sides: "outline", dash: "outline", r: "corners", size: "font", wt: "font", font: "font", ls: "font", lh: "font", upper: "font", align: "alignment", valign: "alignment", src: "picture", fit: "picture", pos: "picture", op: "opacity" };
-const LOOKS = ["colour", "background", "outline", "corners", "font", "alignment", "picture", "opacity"];
+export interface Tag { text: string; tone?: Tone; dots?: [string, string]; words?: [string, string] }   // dots: a colour before and after
+export interface Change { name: string; id?: string; land?: boolean; state?: "New" | "Removed"; tags: Tag[] }   // id: the block
+const LOOK: Record<string, string> = { fill: "Colour", stroke: "Colour", color: "Colour", bg: "Background", sw: "Outline", sides: "Outline", dash: "Outline", r: "Corners", size: "Font", wt: "Font", font: "Font", ls: "Font", lh: "Font", upper: "Font", align: "Alignment", valign: "Alignment", src: "Picture", fit: "Picture", pos: "Picture", op: "Opacity" };
+const LOOKS = ["Colour", "Background", "Outline", "Corners", "Font", "Alignment", "Picture", "Opacity"];
 const PLACED = ["x", "y", "dx", "dy", "g", "w", "h", "rot"];
-const round = (v: unknown) => (typeof v === "number" ? String(Math.round(v)) : typeof v === "string" ? v : "auto");
-// two pairs as they read: whole numbers, with one decimal when whole ones would look the same; null: too small to show
-const pairs = (label: string, sep: string, was: [unknown, unknown], now: [unknown, unknown]): Line => {
-    const of = (f: (v: unknown) => string) => ({ was: was.map(f) as [string, string], now: now.map(f) as [string, string], sep });
-    const same = (n: { was: string[]; now: string[] }) => n.was.join() === n.now.join();
-    let nums = of(round); if (same(nums)) nums = of((v) => (typeof v === "number" ? v.toFixed(1) : round(v)));
-    return same(nums) ? { label, bits: [{ text: "By less than 0.1" }] } : { label, nums };
-};
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const short = (s: string) => { const t = s.split("\n")[0]; return t.length > 28 ? `${t.slice(0, 27)}…` : t; };
+const short = (s: string) => { const t = s.split("\n")[0]; return !t ? "Empty" : t.length > 24 ? `${t.slice(0, 23)}…` : t; };
 type Obj = Record<string, unknown>;
 const differ = (a: Obj, b: Obj, skip: string[]) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !skip.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
-interface Tally { look: Set<string>; texts: [string, string][]; add: number; rem: number; moved: number; other: number }
+interface Tally { look: Set<string>; colours: Map<string, [string, string]>; texts: [string, string][]; add: number; rem: number; moved: number; other: number }
+// the colours that changed on one thing, each pair once
+const colours = (a: Obj, b: Obj, f: string[], into: Map<string, [string, string]>) => {
+    for (const k of f) if (LOOK[k] === "Colour") { const c: [string, string] = [a[k], b[k]].map((v) => (typeof v === "string" ? v : "")) as [string, string]; into.set(c.join(">"), c); }
+};
 function tally(was: Item[] = [], now: Item[] = [], t: Tally) {
     const old = new Map(was.map((x, i) => [keyOf(x, i), x])), cur = new Map(now.map((x, i) => [keyOf(x, i), x]));
     for (const [k, it] of cur) {
         const o = old.get(k); if (!o) { t.add++; continue; }
         const f = differ(o as unknown as Obj, it as unknown as Obj, ["items", "id"]);
+        colours(o as unknown as Obj, it as unknown as Obj, f, t.colours);
         if (f.includes("v")) t.texts.push([o.v ?? "", it.v ?? ""]);
         for (const x of f) if (LOOK[x]) t.look.add(LOOK[x]);
         if (f.some((x) => PLACED.includes(x))) t.moved++; else if (f.some((x) => x !== "v" && !LOOK[x])) t.other++;
@@ -93,52 +88,44 @@ function tally(was: Item[] = [], now: Item[] = [], t: Tally) {
     }
     for (const k of old.keys()) if (!cur.has(k)) t.rem++;
 }
-const lookBits = (l: Set<string>) => [{ text: cap(LOOKS.filter((x) => l.has(x)).join(", ")) }];
-const countBits = (add: number, rem: number, more: [number, string][] = []) => {
-    const bits: { text: string; tone?: Tone }[] = [];
-    if (add) bits.push({ text: `${add} added`, tone: "add" });
-    if (rem) bits.push({ text: `${rem} removed`, tone: "rem" });
-    for (const [n, w] of more) if (n) bits.push({ text: `${n} ${w}` });
-    return bits;
-};
-function blockChange(o: Block, b: Block, name: string): Change | null {
-    const a = o as unknown as Obj, c = b as unknown as Obj, f = differ(a, c, ["items", "id"]), rows: Change["rows"] = [];
-    const t: Tally = { look: new Set(f.map((k) => LOOK[k]).filter(Boolean)), texts: [], add: 0, rem: 0, moved: 0, other: 0 }; tally(o.items, b.items, t);
-    if (f.includes("name")) rows.push({ label: "Name", words: [short(o.name), short(b.name)] });
-    if (f.includes("x") || f.includes("y")) rows.push(pairs("Place", ",", [o.x, o.y], [b.x, b.y]));
-    if (f.includes("w") || f.includes("h")) rows.push(pairs("Size", "×", [o.w, o.h], [b.w, b.h]));
-    if (t.texts.length === 1) rows.push({ label: "Text", words: [short(t.texts[0][0]) || "Empty", short(t.texts[0][1]) || "Empty"] });
-    else if (t.texts.length) rows.push({ label: "Text", bits: [{ text: `${t.texts.length} reworded` }] });
-    if (t.look.size) rows.push({ label: "Look", bits: lookBits(t.look) });
-    const n = countBits(t.add, t.rem, [[t.moved, "moved"], [t.other, "changed"]]); if (n.length) rows.push({ label: "Items", bits: n });
-    if (f.some((k) => !LOOK[k] && !["x", "y", "w", "h", "name"].includes(k))) rows.push({ label: "Other", bits: [{ text: "Settings" }] });
-    return rows.length ? { name, rows } : null;
+const counted = (add: number, rem: number, more: [number, string][] = []): Tag[] => [
+    ...(add ? [{ text: `${add} added`, tone: "add" as Tone }] : []), ...(rem ? [{ text: `${rem} removed`, tone: "rem" as Tone }] : []),
+    ...more.filter(([n]) => n).map(([n, w]) => ({ text: `${n} ${w}` })),
+];
+function blockTags(o: Block, b: Block): Tag[] | null {
+    const a = o as unknown as Obj, c = b as unknown as Obj, f = differ(a, c, ["items", "id"]);
+    const t: Tally = { look: new Set(f.map((k) => LOOK[k]).filter(Boolean)), colours: new Map(), texts: [], add: 0, rem: 0, moved: 0, other: 0 };
+    colours(a, c, f, t.colours); const own = [...t.colours.values()]; tally(o.items, b.items, t);
+    const all = [...t.colours.values()], dots = own.length === 1 ? own[0] : all.length === 1 ? all[0] : undefined, tags: Tag[] = [];
+    if (f.includes("name")) tags.push({ text: "Name", words: [short(o.name), short(b.name)] });
+    if (t.texts.length === 1) tags.push({ text: "Text", words: [short(t.texts[0][0]), short(t.texts[0][1])] });
+    else if (t.texts.length) tags.push({ text: `${t.texts.length} texts reworded` });
+    for (const l of LOOKS) if (t.look.has(l)) tags.push(l === "Colour" && dots ? { text: l, dots } : { text: l });
+    tags.push(...counted(t.add, t.rem, [[t.moved, "moved"], [t.other, "changed"]]));
+    if (f.some((k) => !LOOK[k] && !["x", "y", "w", "h", "name"].includes(k))) tags.push({ text: "Other settings" });
+    return f.length || tags.length ? tags : null;
 }
-// size: a screen's device
-export function changesOf(was: Page, now: Page, size: (p: Page) => { name: string; w: number; h: number }): Change[] {
-    const out: Change[] = [], rows: Change["rows"] = [], a = was as unknown as Obj, b = now as unknown as Obj;
-    const f = differ(a, b, ["blocks", "land", "marks", "id"]), row = (label: string, text: string) => rows.push({ label, bits: [{ text }] });
-    if (f.includes("name")) rows.push({ label: "Name", words: [short(was.name), short(now.name)] });
-    if (f.includes("device")) { const x = size(was), y = size(now); rows.push(x.w === y.w && x.h === y.h ? { label: "Device", words: [short(x.name), short(y.name)] } : pairs("Size", "×", [x.w, x.h], [y.w, y.h])); }
-    if (f.includes("bg")) row("Look", "Background");
-    if (f.includes("note")) row("Note", now.note ? (was.note ? "Reworded" : "Added") : "Removed");
-    if (f.includes("parent") || f.includes("link")) row("Opens", "From another place");
-    if (f.includes("mock")) row("Status", now.mock ? "Mock" : "Real");
-    if (f.some((k) => !["name", "device", "bg", "note", "parent", "link", "mock"].includes(k))) row("Other", "Settings");
+export function changesOf(was: Page, now: Page): Change[] {
+    const out: Change[] = [], tags: Tag[] = [], f = differ(was as unknown as Obj, now as unknown as Obj, ["blocks", "land", "marks", "id"]);
+    if (f.includes("name")) tags.push({ text: "Name", words: [short(was.name), short(now.name)] });
+    if (f.includes("bg")) tags.push({ text: "Background", dots: [was.bg ?? "", now.bg ?? ""] });
+    if (f.includes("note")) tags.push({ text: now.note ? (was.note ? "Note reworded" : "Note added") : "Note removed" });
+    if (f.includes("parent") || f.includes("link")) tags.push({ text: "Opens from another place" });
+    if (f.includes("mock")) tags.push({ text: now.mock ? "Now a mock" : "Now a real screen" });
+    if (f.some((k) => !["name", "device", "bg", "note", "parent", "link", "mock"].includes(k))) tags.push({ text: "Other settings" });
     const order = (x: Block[] | undefined, y: Block[] | undefined) => { const has = new Set((y ?? []).map((q) => q.id)); return (x ?? []).map((q) => q.id).filter((q) => has.has(q)).join(); };
-    if (order(was.blocks, now.blocks) !== order(now.blocks, was.blocks) || order(was.land, now.land) !== order(now.land, was.land)) row("Order", "Blocks in a new order");
-    if (rows.length) out.push({ name: "Screen", rows });
-    for (const [layout, x, y] of [["", was.blocks, now.blocks], ["Landscape, ", was.land, now.land]] as const) {
-        const old = new Map((x ?? []).map((q) => [q.id, q])), cur = new Set((y ?? []).map((q) => q.id));
+    if (order(was.blocks, now.blocks) !== order(now.blocks, was.blocks) || order(was.land, now.land) !== order(now.land, was.land)) tags.push({ text: "Blocks in a new order" });
+    for (const [land, x, y] of [[false, was.blocks, now.blocks], [true, was.land, now.land]] as const) {
+        const old = new Map((x ?? []).map((q) => [q.id, q])), cur = new Set((y ?? []).map((q) => q.id)), at = (b: Block) => ({ name: cap(b.name) + (land ? " (landscape)" : ""), id: b.id, land });
         for (const bl of y ?? []) {
-            const o = old.get(bl.id), name = cap(layout + bl.name);
-            if (!o) { out.push({ name, state: "New", rows: [] }); continue; }
-            const c = blockChange(o, bl, name); if (c) out.push(c);
+            const o = old.get(bl.id); if (!o) { out.push({ ...at(bl), state: "New", tags: [] }); continue; }
+            const t = blockTags(o, bl); if (t) out.push({ ...at(bl), tags: t });
         }
-        for (const o of x ?? []) if (!cur.has(o.id)) out.push({ name: cap(layout + o.name), state: "Removed", rows: [] });
+        for (const o of x ?? []) if (!cur.has(o.id)) out.push({ ...at(o), state: "Removed", tags: [] });
     }
+    if (tags.length || f.includes("device")) out.push({ name: "The screen itself", tags });
     const mo = new Map((was.marks ?? []).map((m) => [m.id, JSON.stringify(m)])), mn = new Map((now.marks ?? []).map((m) => [m.id, JSON.stringify(m)]));
-    const bits = countBits([...mn.keys()].filter((k) => !mo.has(k)).length, [...mo.keys()].filter((k) => !mn.has(k)).length, [[[...mn].filter(([k, v]) => mo.has(k) && mo.get(k) !== v).length, "changed"]]);
-    if (bits.length) out.push({ name: "Notes and areas", rows: [{ label: "Marks", bits }] });
+    const n = counted([...mn.keys()].filter((k) => !mo.has(k)).length, [...mo.keys()].filter((k) => !mn.has(k)).length, [[[...mn].filter(([k, v]) => mo.has(k) && mo.get(k) !== v).length, "changed"]]);
+    if (n.length) out.push({ name: "Notes and areas", tags: n });
     return out;
 }

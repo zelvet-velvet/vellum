@@ -778,16 +778,20 @@ class Editor {
     }
     async markBuilt(ids: string[]) {
         if (!this.store) return;
-        await this.store.built(ids);
+        const st = this.store;
+        await st.recorded(this.histDone(ids, "built"), ids, ids.map((id) => st.edits.get(id)?.path), () => st.built(ids));
         this.dropMap(); this.draw();
         this.hint(ids.length > 1 ? `${ids.length} screens marked as built` : "Marked as built");
     }
     holdBefore = false;   // the Before key is held: the changed screen drawn as it was
     // the screen as drawn: its copy from before the change while the Before key is held (a copy: nothing edits it)
-    shown(p: Page): Page { const b = this.holdBefore ? this.store?.befores.get(p.id) : undefined; return b ? (JSON.parse(JSON.stringify(b.page)) as Page) : p; }
+    shown(p: Page): Page { const b = this.oldOf(p); return b ? (JSON.parse(JSON.stringify(b)) as Page) : p; }
+    // also while Before is chosen in History (histOld)
+    oldOf(p: Page): Page | undefined { return this.holdBefore ? this.store?.befores.get(p.id)?.page : this.histOld === p.id ? this.histWas(this.histTab, p.id) : undefined; }
     async keepChange(ids: string[]) {
         if (!this.store) return;
-        for (const id of ids) await this.store.keep(id);
+        const st = this.store;
+        await st.recorded(this.histDone(ids, "accepted"), ids, ids.map((id) => st.befores.get(id)?.path), async () => { for (const id of ids) await st.keep(id); });
         this.dropMap(); this.draw();
         this.hint(ids.length > 1 ? `Accepted ${ids.length} changes` : "Accepted");
     }
@@ -796,7 +800,8 @@ class Editor {
     async undoChange(p: Page) {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
-        await this.store.restore(p.id);
+        const st = this.store;
+        await st.recorded(this.histDone([p.id], "reverted"), [p.id], [st.befores.get(p.id)?.path, st.files.get(p.id)], () => st.restore(p.id));
         this.dropMap();
         await this.outside(); this.draw();
         this.hint(`${p.name}: reverted`);
@@ -1502,7 +1507,12 @@ class Editor {
         const unhold = () => { if (!R.isConnected) { R.win.removeEventListener("keyup", unhold, true); R.win.removeEventListener("blur", unhold); return; } if (this.measuring) { this.measuring = false; R.removeClass("is-measuring"); R.querySelectorAll(".vl-meas-hint").forEach((h) => h.remove()); } if (this.holdBefore) { this.holdBefore = false; this.drawPages(); } };
         R.win.addEventListener("keyup", unhold, true); R.win.addEventListener("blur", unhold);
         // a button held (a drag running): Alt then turns snapping off, it doesn't start a measure
-        R.win.addEventListener("pointerdown", () => { this.ptrDown = true; }, true);
+        R.win.addEventListener("pointerdown", (e) => {
+            this.ptrDown = true;
+            // Before on show is a copy, not to be edited: a press on the screen or its panel brings the real one back first
+            const t = e.target as Node; if (!this.histOld || e.button !== 0 || !(this.wall?.contains(t) || this.panel?.contains(t))) return;
+            e.preventDefault(); e.stopPropagation(); this.histSee(false);
+        }, true);
         R.win.addEventListener("pointerup", () => { this.ptrDown = false; }, true);
         R.addEventListener("pointermove", (e) => {
             this.ptr = { x: e.clientX, y: e.clientY };
@@ -2257,25 +2267,28 @@ class Editor {
     // Each says when, and what changed (as the agent reads it)
     // ---- History: what waits on someone, in three tabs: the screens the agent changed (yours to accept or revert), the
     // screens you changed since the app was last built (an app built into code: the agent's to build), and the mocks (yours
-    // to choose from). A tab is a list and its review in one: the chosen screen says what changed, open in the stage its
-    // changed blocks are ringed, and the buttons at the foot are for it, always in reach. Only the list scrolls.
-    // The chosen screen is always the one on show: a tab opens its screen, and a screen that is not in the list chooses none.
+    // to choose from). Every tab is one layout: pictures at the left (a change: before and after; a mock: the options side
+    // by side), the list at the right, and at the foot what the buttons act on, and the buttons. A click on a picture
+    // shows it on the screen. The chosen screen is always the one on show: a tab opens its screen, and a screen that is
+    // not in the list chooses none.
     // A window of its own over the stage: dragged by its title row, kept where it was put; Tab or Esc closes it
     histOpen = false; histWin: HTMLElement | null = null; histOff: (() => void) | null = null;
     histTab: HistTab = "agent";
     histLast: Partial<Record<HistTab, string>> = {};   // each tab's screen shown last
+    histPart: { id: string; at: string } | null = null;   // the changed block chosen in a screen
+    histOld = "";    // the screen shown as it was (Before chosen); empty: as it is
     histGone = "";   // a deleted screen chosen in My Edits: nothing to show
     openHistory(on: boolean) {
-        this.histOpen = on;
+        this.histOpen = on; const old = this.histOld; this.histOld = "";
         if (on) {
             this.openDevice(false); if (this.lookOpen) this.openLooks(false);
             this.histLast = {}; this.histPick(HIST_TABS.find((t) => this.histList(t).length) ?? "agent");
-        } else this.drawHistory();
+        } else { this.drawHistory(); if (old) this.drawPages(); }
         this.drawBar(); this.ringChanged();
     }
     // a tab, with its screen on show: the one there already when the tab lists it, else the last one, else the first
     histPick(t: HistTab) {
-        this.histTab = t; this.histGone = "";
+        this.histSee(false); this.histTab = t; this.histGone = "";
         const l = this.histList(t), last = this.histLast[t] ?? "";
         if (l.length && !this.histId(t, l)) this.histShow(l.includes(last) ? last : l[0]);
         this.drawHistory(true); this.ringChanged();
@@ -2288,7 +2301,7 @@ class Editor {
         const out: { name: string; pages: Page[] }[] = [];
         for (const p of this.doc.pages.filter((q) => q.mock)) {
             let up = this.page(p.parent ?? ""); for (let n = 0; up?.mock && n < 50; n++) up = this.page(up.parent ?? "");
-            const name = up && !up.mock ? up.name : "On their own", g = out.find((x) => x.name === name);
+            const name = up && !up.mock ? up.name : "On Their Own", g = out.find((x) => x.name === name);
             if (g) g.pages.push(p); else out.push({ name, pages: [p] });
         }
         return out;
@@ -2298,7 +2311,7 @@ class Editor {
         if (this.histGone && l.includes(this.histGone)) return this.histGone;
         const cur = this.current()?.id; return cur && l.includes(cur) ? cur : undefined;
     }
-    histFollow(id: string) { this.histGone = ""; if (this.histOpen) for (const t of HIST_TABS) if (this.histList(t).includes(id)) this.histLast[t] = id; }
+    histFollow(id: string) { this.histGone = ""; if (this.histOld !== id) this.histOld = ""; if (this.histOpen) for (const t of HIST_TABS) if (this.histList(t).includes(id)) this.histLast[t] = id; }
     // on show: in Edit and Show the screen itself, in the Map its place there
     histShow(id: string) {
         const p = this.page(id), had = this.histHas();
@@ -2310,10 +2323,23 @@ class Editor {
     // a click on its row: from the Map, opened
     histGo(id: string) { if (this.v.map && this.page(id)) { this.setView({ page: id }); this.setMode("edit"); } this.histShow(id); }
     histHas() { return !!this.histWin?.contains(this.root?.doc.activeElement ?? null); }
-    histStep(n: number) { const l = this.histList(this.histTab), i = l.indexOf(this.histId() ?? ""), to = i < 0 ? l[0] : l[i + n]; if (to) this.histShow(to); }
+    // the arrows: the next changed block, then the next screen; the next mock
+    histStep(n: number) {
+        const l = this.histList(this.histTab), id = this.histId(), i = l.indexOf(id ?? "");
+        if (id && this.histTab !== "mock") {
+            const parts = this.histChanges(this.histTab, id), k = parts.indexOf(this.histChosen(id, parts)!) + n;
+            if (parts[k]) { this.histPart = { id, at: this.partKey(parts[k]) }; this.drawHistory(); return; }
+        }
+        const to = i < 0 ? l[0] : l[i + n]; if (!to) return;
+        this.histShow(to);
+        if (n < 0 && this.histTab !== "mock") { const z = this.histChanges(this.histTab, to).pop(); if (z) { this.histPart = { id: to, at: this.partKey(z) }; this.drawHistory(); } }
+    }
+    partKey(c: Change) { return `${c.id ?? c.name}${c.land ? " land" : ""}`; }
+    histChosen(id: string, parts: Change[]): Change | undefined { return parts.find((c) => this.histPart?.id === id && this.partKey(c) === this.histPart.at) ?? parts[0]; }
     // Accept, Revert or Built on the chosen screen, then the next one: open in its place 
     async histAct(what: "keep" | "undo" | "built") {
         const t = this.histTab, l = this.histList(t), id = this.histId(t, l); if (!id) return;
+        this.histOld = "";
         const p = this.page(id), next = l[l.indexOf(id) + 1] ?? l[l.indexOf(id) - 1];
         if (what === "undo" && (this.dirty || !p)) { if (p) await this.undoChange(p); return; }   // unsaved work: it says so
         const had = this.histHas();
@@ -2321,13 +2347,12 @@ class Editor {
         if (next && this.histOpen) this.histShow(next);
         if (had) this.histWin?.focus({ preventScroll: true });
     }
-    // the chosen screen as it was, while the button is held (the Before key does the same)
-    histBefore() {
-        const id = this.histId(), R = this.root; if (!id || !R || !this.store?.befores.has(id)) return;
-        if (this.v.map) this.histGo(id);
-        this.holdBefore = true; this.drawPages();
-        const off = () => { for (const e of ["pointerup", "pointercancel"]) R.win.removeEventListener(e, off, true); if (this.holdBefore) { this.holdBefore = false; this.drawPages(); } };
-        for (const e of ["pointerup", "pointercancel"]) R.win.addEventListener(e, off, true);
+    // a click on Before: the screen on show as it was, until After, another screen or a press on it (the Before key: held)
+    histSee(old: boolean) {
+        const id = this.histId() ?? ""; if (old ? !id || !this.page(id) : !this.histOld) return;
+        if (old && this.v.map) this.histGo(id);
+        this.histOld = old ? id : "";
+        if (this.sel) { this.sel = null; this.draw(); } else { this.drawPages(); this.drawHistory(); }
     }
     // A and R while History is open: from the window itself, or from the stage in Edit and Show with nothing chosen on the
     // screen (A also moves what is chosen, and walks the Map); the up and down arrows only in the window
@@ -2355,23 +2380,20 @@ class Editor {
         const yo = group("you", this.edits().map((e) => ({ id: e.id, at: st.since(e.path) })));
         return [...ag, ...yo].sort((a, b) => b.at - a.at);
     }
-    // a screen's change part by part: the agent's against its copy from before, yours against its copy from the last build
-    histChanges(who: "agent" | "you", id: string): Change[] {
-        const st = this.store, p = this.page(id); if (!st) return [];
-        const size = (q: Page) => deviceOf(q.device ?? this.doc.device);
-        if (who === "agent") { const b = st.befores.get(id); return b && p ? changesOf(b.page, p, size) : []; }
-        const e = st.edits.get(id); if (!e) return [];
-        if (e.kind !== "edited") return [{ name: e.kind === "new" ? "New screen" : "Deleted screen", rows: [] }];
-        const was = parseDoc(`{"pages": [${e.text}]}`).doc.pages[0];
-        return was && p ? changesOf(was, p, size) : [];
+    // a screen as it was: the agent's change, its copy from before; yours, its copy from the last build (new since: none)
+    histWas(who: HistTab, id: string): Page | undefined {
+        if (who === "agent") return this.store?.befores.get(id)?.page;
+        const e = who === "you" ? this.store?.edits.get(id) : undefined;
+        return e && e.kind !== "new" ? parseDoc(`{"pages": [${e.text}]}`).doc.pages[0] : undefined;
     }
+    histChanges(who: HistTab, id: string): Change[] { const was = this.histWas(who, id), p = this.page(id); return was && p ? changesOf(was, p) : []; }
     histName(id: string) { return this.doc.pages.find((q) => q.id === id)?.name ?? this.store?.edits.get(id)?.name ?? id; }
     // the blocks a screen's change touched, ringed in the stage while History has it chosen
     ringChanged() {
         this.wall?.querySelectorAll(".vl-block.is-chg").forEach((e) => e.removeClass("is-chg", "is-you"));
         const st = this.store, who = this.histTab; if (!st || !this.histOpen || this.v.map || who === "mock") return;
         const id = this.histId(), p = this.page(id ?? ""); if (!id || !p || this.current()?.id !== id) return;
-        const was = who === "agent" ? st.befores.get(id)?.page : (() => { const e = st.edits.get(id); return e?.kind === "edited" ? parseDoc(`{"pages": [${e.text}]}`).doc.pages[0] : undefined; })();
+        const was = this.histWas(who, id);
         if (!was) return;
         const old = new Map([...was.blocks, ...(was.land ?? [])].map((b) => [b.id, JSON.stringify(b)]));
         for (const b of [...p.blocks, ...(p.land ?? [])]) if (old.get(b.id) !== JSON.stringify(b)) this.wall?.querySelectorAll(`.vl-screen .vl-block[data-block="${b.id}"]`).forEach((e) => e.addClass("is-chg", ...(who === "you" ? ["is-you"] : [])));
@@ -2400,147 +2422,132 @@ class Editor {
             const b = bar.createEl("button", { cls: "vl-htab" + (on ? " is-on" : ""), attr: { role: "tab", "aria-selected": String(on) } });
             const ic = b.createSpan({ cls: "vl-htabi" }); if (t === "mock") setIcon(ic, "git-fork"); else this.whoIcon(ic, t);
             b.createSpan({ cls: "vl-htabt", text: t === "agent" ? editCfg.agentName.trim() || "Agent" : t === "you" ? "My Edits" : "Mocks" });
-            b.createSpan({ cls: "vl-htabn is-" + t + (n ? "" : " is-none"), text: String(n) });
+            if (n) b.createSpan({ cls: "vl-htabn is-" + t, text: String(n) });
             b.addEventListener("click", () => this.histPick(t));
         }
-        // several: what is for all of them, asked once more before it is done
-        const all = (el: HTMLElement, text: string, act: () => void) => {
-            const b = el.createEl("button", { cls: "vl-hall", text }); let sure = false;
-            b.addEventListener("click", () => {
-                if (sure) { act(); return; }
-                sure = true; b.setText(`${text} ${list.length}?`); b.addClass("is-sure");
-                window.setTimeout(() => { sure = false; b.setText(text); b.removeClass("is-sure"); }, 3000);
-            });
+        const main = w.createDiv({ cls: "vl-hmain" }), pics = main.createDiv({ cls: "vl-hpics" });
+        const again: (() => void)[] = [];   // what is drawn to the window's size: drawn again as it changes
+        const track = (el: HTMLElement) => {   // track my edits (an app built into code)
+            const ft = el.createDiv({ cls: "vl-hfoot" }), lb = ft.createSpan({ text: "Track My Edits" });
+            setTooltip(lb, "On once the agent builds the app from these screens: from then on, every screen that changes waits here until the agent builds it. Switching it on or off starts the record again.", { placement: "top" });
+            new ToggleComponent(ft).setValue(!!this.doc.build).onChange((on) => { void this.setBuild(on); });
         };
-        if (tab !== "mock" && list.length > 1) {
-            const h = w.createDiv({ cls: "vl-hallrow" });
-            h.createSpan({ text: `${list.length} screens ${tab === "agent" ? "waiting" : "not built"}` });
-            if (tab === "agent") {
-                all(h, "Accept All", () => { void this.keepChange(list); });
-                all(h, "Revert All", () => { void this.undoChanges(list); });
-            } else {
-                const c = h.createEl("button", { cls: "vl-hall", text: "Copy All" }); c.addEventListener("click", () => this.copyEdits(c));
-                all(h, "All Built", () => { void this.markBuilt(list); });
-            }
-        }
-        const body = w.createDiv({ cls: "vl-histb" });
-        const none = (icon: string, text: string) => { const n = body.createDiv({ cls: "vl-histnone" }); setIcon(n.createSpan(), icon); n.createDiv({ text }); };
-        // a row, the same in every tab: a name and, for a change, a quiet line; the chosen one says it all instead
-        const row = (pid: string, name: string) => {
-            const b = body.createEl("button", { cls: "vl-hrow" + (pid === id ? " is-on is-" + tab : ""), attr: pid === id ? { "aria-current": "true" } : {} });
-            const t = b.createSpan({ cls: "vl-hrt" }); t.createSpan({ cls: "vl-hrn", text: name });
-            b.addEventListener("click", () => { this.histGo(pid); this.histWin?.focus({ preventScroll: true }); });
-            return { b, t };
+        const f = w.createDiv({ cls: "vl-histf" }), on = this.page(id ?? "");
+        const foot = (name: string, sub: string) => { const d = f.createDiv({ cls: "vl-hwho" }); d.createDiv({ cls: "vl-hwhon", text: name }); if (sub) d.createDiv({ cls: "vl-hwhos", text: sub }); };
+        const act = (icon: string, text: string, tip: string, cta: boolean, go: (b: HTMLElement) => void) => {
+            const b = f.createEl("button", { cls: cta ? "mod-cta" : "" }); setIcon(b.createSpan(), icon); b.createSpan({ text });
+            setTooltip(b, tip, { placement: "top" }); b.addEventListener("click", () => go(b));
         };
-        if (tab === "mock") {
-            for (const g of this.histMocks()) {
-                body.createDiv({ cls: "vl-hgrp", text: g.name });
-                for (const p of g.pages) row(p.id, p.name.replace(/\s*·\s*mock$/i, ""));
-            }
-            if (!list.length) none("git-fork", "No mocks. Ask the agent for two or three options of a screen: they show here to choose from.");
-        } else {
-            for (const pid of list) {
-                const parts = this.histChanges(tab, pid), { b, t } = row(pid, this.histName(pid));
-                t.createSpan({ cls: "vl-hrw", text: ago(st.since((tab === "agent" ? st.befores.get(pid)?.path : st.edits.get(pid)?.path) ?? "")) });
-                if (pid !== id || !parts.length) { b.createSpan({ cls: "vl-hsum", text: parts.map((c) => c.name).join(", ") || "No change to the design" }); continue; }
-                // the chosen one: each part by its name, then its labelled lines, the labels in one column all the way down
-                for (const c of parts) {
-                    const h = b.createSpan({ cls: "vl-hpart" }), n = h.createSpan({ cls: "vl-hpn" }); n.createSpan({ text: c.name });
-                    if (c.state) n.createSpan({ cls: "vl-hbit is-" + (c.state === "New" ? "add" : "rem"), text: c.state });
-                    for (const l of c.rows) {
-                        const v = h.createSpan({ cls: "vl-hline" }); v.createSpan({ cls: "vl-hlab", text: l.label });
-                        if (l.nums) {
-                            // every number in a column of its own, so the arrows stand under each other; one that stayed is dimmed
-                            const { was, now, sep } = l.nums, g = v.createSpan({ cls: "vl-hnums" }), put = (cls: string, text: string) => g.createSpan({ cls, text });
-                            put("is-was", was[0]); put(sep === "," ? "is-sep is-comma" : "is-sep", sep); put("is-was", was[1]); put("is-to", "→");
-                            put(was[0] === now[0] ? "is-was" : "is-now", now[0]); put(sep === "," ? "is-sep is-comma" : "is-sep", sep); put(was[1] === now[1] ? "is-was" : "is-now", now[1]);
-                        } else if (l.words) {
-                            const g = v.createSpan({ cls: l.words.every((t) => t.length < 11) ? "vl-hnums is-words" : "vl-hlong" });
-                            g.createSpan({ cls: "is-was", text: l.words[0] }); g.createSpan({ cls: "is-to", text: "→" }); g.createSpan({ cls: "is-now", text: l.words[1] });
-                        } else { const x = v.createSpan({ cls: "vl-hval" }); for (const q of l.bits ?? []) x.createSpan({ cls: "vl-hbit" + (q.tone ? " is-" + q.tone : ""), text: q.text }); }
-                    }
-                }
-            }
-            if (!list.length) none("circle-check", tab === "agent" ? "Nothing waiting. When the agent changes screens, they show here to accept or revert." : this.doc.build ? "Nothing to build. A screen you change waits here until the agent builds it." : "Your edits are not tracked. Switch it on once the agent builds the app from these screens.");
-            if (tab === "you") {
-                // track my edits (an app built into code)
-                const ft = body.createDiv({ cls: "vl-hfoot" });
-                const lb = ft.createSpan({ text: "Track My Edits" });
-                setTooltip(lb, "On once the agent builds the app from these screens: from then on, every screen that changes waits here until the agent builds it. Switching it on or off starts the record again.", { placement: "top" });
-                new ToggleComponent(ft).setValue(!!this.doc.build).onChange((on) => { void this.setBuild(on); });
-                const old = st.edits.size;
-                if (!this.doc.build && old) {
-                    const o = body.createDiv({ cls: "vl-hold", text: `${old} earlier ${old === 1 ? "edit is" : "edits are"} no longer tracked.` });
-                    o.createEl("button", { cls: "vl-hlink", text: "Clear" }).addEventListener("click", () => { void st.built([...st.edits.keys()]).then(() => { this.drawHistory(); this.hint("Cleared"); }); });
-                }
-            }
-        }
-        // the foot: the buttons for the chosen screen, in one place from screen to screen
+        // a letter that works here, said only in the button's hint
+        const keyed = (k: string, text: string) => (Platform.isMobile || KEY_ACTIONS.some((a) => keyOf(a.id) === k) ? text : `${text} (${k})`);
+        const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+        let list0: HTMLElement | null = null;
         if (list.length) {
-            const last = this.histLast[tab] ?? "", to = list.includes(last) ? last : list[0];
-            const f = w.createDiv({ cls: "vl-histacts" }), name = this.histName(id ?? to);
-            const act = (icon: string, text: string, tip: string, key = "", cls = "") => {
-                const b = f.createEl("button", { cls }); setIcon(b.createSpan(), icon); if (text) b.createSpan({ text }); if (key) b.createSpan({ cls: "vl-hkey", text: key });
-                setTooltip(b, tip, { placement: "top" }); return b;
+            const side = main.createDiv({ cls: "vl-hside" }), sh = side.createDiv({ cls: "vl-hsh" }), groups = tab === "mock" ? this.histMocks() : [];
+            sh.createSpan({ text: tab === "agent" ? `${plural(list.length, "screen")} to review` : tab === "you" ? `${plural(list.length, "screen")} not built` : `${plural(list.length, "option")} for ${plural(groups.length, "screen")}` });
+            if (tab !== "mock") {
+                const more = this.btn(sh, "ellipsis", "For all of them", () => {
+                    const m = new Menu(), r = more.getBoundingClientRect(), add = (t: string, i: string, go: () => void) => m.addItem((x) => x.setTitle(t).setIcon(i).onClick(go));
+                    if (tab === "agent") { add("Accept All", "check-check", () => { void this.keepChange(list); }); add("Revert All", "undo-2", () => { void this.undoChanges(list); }); }
+                    else { add("Copy All For Agent", "clipboard-copy", () => this.copyEdits()); add("Mark All Built", "check-check", () => { void this.markBuilt(list); }); }
+                    if (st.last) { m.addSeparator(); add(`Undo: ${st.last.text}`, "rotate-ccw", () => { void this.undoLast(); }); }
+                    m.showAtPosition({ x: r.left, y: r.bottom + 4 }, more.doc);
+                });
+            }
+            const body = (list0 = side.createDiv({ cls: "vl-histb" }));
+            const row = (el: HTMLElement, cls: string, name: string, right: string, tone: string, go: () => void) => {
+                const b = el.createEl("button", { cls }); b.createSpan({ cls: "vl-hrn", text: name }); if (right) b.createSpan({ cls: "vl-hrw" + tone, text: right });
+                b.addEventListener("click", () => { go(); this.histWin?.focus({ preventScroll: true }); });
+                return b;
             };
-            const free = (k: string) => (Platform.isMobile || KEY_ACTIONS.some((a) => keyOf(a.id) === k) ? "" : k);
-            if (!id) act("arrow-right", `Open ${name}`, "The screen on show is not in this list", "", "mod-cta").addEventListener("click", () => this.histGo(to));
-            else if (tab === "agent") {
-                act("check", "Accept", `Keep the agent's version of ${name}`, free("A"), "mod-cta").addEventListener("click", () => { void this.histAct("keep"); });
-                act("undo-2", "Revert", `Put ${name} back as it was before the agent changed it`, free("R")).addEventListener("click", () => { void this.histAct("undo"); });
-                const see = act("eye", "", "Hold to see it as it was", Platform.isMobile ? "" : keyText(keyOf("before")), "is-hold");
-                see.addEventListener("pointerdown", (e) => { if (e.button === 0) { e.preventDefault(); this.histBefore(); } });
-                see.addEventListener("contextmenu", (e) => e.preventDefault());
-            } else if (tab === "you") {
-                const c = act("clipboard-copy", "Copy For Agent", "Copy what changed, to paste to the agent with \"build it\"", "", "mod-cta"); c.addEventListener("click", () => this.copyEdits(c, [id]));
-                act("check", "Built", "The agent has built it: stop tracking these edits").addEventListener("click", () => { void this.histAct("built"); });
+            if (tab === "mock") for (const g of groups) {
+                const has = g.pages.some((p) => p.id === id), last = this.histLast.mock ?? "";
+                const b = row(body.createDiv({ cls: "vl-hset is-mock" + (has ? " is-on" : "") }), "vl-hrow", g.name, plural(g.pages.length, "option"), "", () => { if (!has) this.histShow(g.pages.find((p) => p.id === last)?.id ?? g.pages[0].id); });
+                if (has) b.setAttr("aria-current", "true");
+            }
+            else for (const pid of list) {
+                const parts = this.histChanges(tab, pid), kind = tab === "you" ? st.edits.get(pid)?.kind : undefined, mine = pid === id;
+                const set = body.createDiv({ cls: `vl-hset is-${tab}` + (mine ? " is-on" : "") }), n = parts.filter((c) => c.id).length;
+                const b = row(set, "vl-hrow", this.histName(pid), kind === "removed" ? "Deleted" : kind === "new" ? "New" : mine ? "" : n ? plural(n, "block") : "", kind === "removed" ? " is-rem" : kind === "new" ? " is-add" : "", () => this.histGo(pid));
+                if (!mine) continue;
+                b.setAttr("aria-current", "true"); const cur = this.histChosen(pid, parts);
+                for (const c of parts) row(set, "vl-hpart" + (c === cur ? " is-on" : ""), c.name, c.state ?? "", c.state === "New" ? " is-add" : " is-rem", () => { this.histPart = { id: pid, at: this.partKey(c) }; this.drawHistory(); });
+            }
+            if (tab === "you") track(side);
+            const to = list.includes(this.histLast[tab] ?? "") ? this.histLast[tab]! : list[0], name = this.histName(id ?? to).replace(/\s*·\s*mock$/i, "");
+            if (tab === "mock") {
+                const g = groups.find((x) => x.pages.some((p) => p.id === (id ?? to)))!;
+                this.histOptions(pics, g.pages, id, again);
+                foot(id ? name : g.name, id ? `Option ${g.pages.findIndex((p) => p.id === id) + 1} of ${g.pages.length}${g.name === "On Their Own" ? "" : ` for ${g.name}`}` : "Choose an option to see it on the screen");
+            } else if (!id) {
+                const n = pics.createDiv({ cls: "vl-histnone" }); n.createDiv({ cls: "vl-hnt", text: "The screen on show is not in this list" }); n.createDiv({ text: "Choose one at the right." });
+                foot(name, "Not on show");
             } else {
-                const c = act("clipboard-copy", "Copy \u201cKeep This One\u201d", `Copy a message for the agent: keep ${name}`, "", "mod-cta");
-                c.addEventListener("click", () => {
-                    const text = `Keep this mock: ${name} (${st.files.get(id) ?? st.dir})\n`;
+                const parts = this.histChanges(tab, id), kind = tab === "you" ? st.edits.get(id)?.kind : undefined, n = parts.filter((c) => c.id).length;
+                this.histPair(pics, tab, id, this.histChosen(id, parts), again);
+                const at = ago(st.since((tab === "agent" ? st.befores.get(id)?.path : st.edits.get(id)?.path) ?? ""));
+                foot(name, `${kind === "removed" ? "Deleted" : kind === "new" ? "A new screen" : n ? `The whole screen, ${plural(n, "block")} changed` : parts.length ? "The whole screen" : "No change to the design"} · ${at}`);
+            }
+            if (!id) act("arrow-right", "Open", `Open ${name}`, true, () => this.histGo(to));
+            else if (tab === "agent") {
+                act("undo-2", "Revert", keyed("R", "Revert"), false, () => { void this.histAct("undo"); });
+                act("check", "Accept", keyed("A", "Accept"), true, () => { void this.histAct("keep"); });
+            } else if (tab === "you") {
+                act("check", "Mark Built", "The agent has built it: stop tracking these edits", false, () => { void this.histAct("built"); });
+                act("clipboard-copy", "Copy For Agent", "Copy what changed, to paste to the agent with \"build it\"", true, (b) => this.copyEdits(b, [id]));
+            } else {
+                if (this.v.map) act("pencil", "Open", `${name} in Edit`, false, () => this.histGo(id));
+                else act("network", "Show In Map", `${name} among the other screens`, false, () => this.setMode("map"));
+                act("clipboard-copy", "Copy \u201cKeep This One\u201d", `Copy a message for the agent: keep ${name}`, true, (c) => {
+                    const text = `Keep this mock: ${on?.name ?? name} (${st.files.get(id) ?? st.dir})\n`;
                     c.win.navigator.clipboard.writeText(text).then(() => this.hint("Copied: paste it to the agent", c), () => this.writer("Keep this mock", text, () => { /* */ }));
                 });
-                if (this.v.map) act("pencil", "Open", `${name} in Edit`).addEventListener("click", () => this.histGo(id));
-                else act("network", "Show In Map", `${name} among the other screens`).addEventListener("click", () => this.setMode("map"));
             }
+        } else {
+            // nothing waiting: what it is for, the last step to undo, and where something does wait
+            const [icon, title, text] = tab === "agent" ? [st.last ? "check" : "sparkles", st.last ? "All reviewed" : "Nothing to review", "The next screens the agent changes show up here."]
+                : tab === "mock" ? ["git-fork", "No mocks", "Ask the agent for two or three options of a screen: they show here, side by side."]
+                : this.doc.build ? ["check", "Nothing to build", "A screen you change waits here until the agent builds it."] : ["user", "Your edits are not tracked", "Switch it on once the agent builds the app from these screens."];
+            const n = pics.createDiv({ cls: "vl-histnone" }); setIcon(n.createDiv({ cls: "vl-hni" + (icon === "check" ? " is-done" : "") }), icon); n.createDiv({ cls: "vl-hnt", text: title }); n.createDiv({ text });
+            if (tab === "you") {
+                track(n); const old = st.edits.size;
+                if (!this.doc.build && old) n.createDiv({ text: `${old} earlier ${old === 1 ? "edit is" : "edits are"} no longer tracked.` }).createEl("button", { cls: "vl-hlink", text: "Clear" }).addEventListener("click", () => { void st.built([...st.edits.keys()]).then(() => { this.drawHistory(); this.hint("Cleared"); }); });
+            }
+            const next = HIST_TABS.find((t) => this.histList(t).length), k = next ? this.histList(next).length : 0;
+            foot(st.last ? st.last.text.charAt(0).toUpperCase() + st.last.text.slice(1) : "", "");
+            if (st.last) act("undo-2", "Undo Last", `Undo: ${st.last.text}`, false, () => { void this.undoLast(); });
+            if (next) act(next === "mock" ? "git-fork" : next === "you" ? "user" : "sparkles", `See ${plural(k, next === "mock" ? "Mock" : next === "you" ? "Edit" : "Change")}`, "Open that tab", true, () => this.histPick(next));
+            if (!f.childElementCount || (!st.last && !next)) f.remove();
         }
-        body.scrollTop = keep;
-        const on = body.querySelector<HTMLElement>(".vl-hrow.is-on");
+        if (list0) list0.scrollTop = keep;
+        const chosen = list0?.querySelector<HTMLElement>(".vl-hpart.is-on") ?? list0?.querySelector<HTMLElement>(".vl-hset.is-on");
         // where it was put (kept on this device), else at the right under the top bar; inside the editor either way
         const rr = R.getBoundingClientRect();
         if (!Platform.isMobile) {
             let at: { x: number; y: number } | null = null;
             try { at = JSON.parse(getLocal("vellum:histAt") ?? "null") as { x: number; y: number } | null; } catch { /* */ }
-            const W = 380, top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
+            const W = 760, H = 500, top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
             const place = (x: number, y: number) => {
-                const ww = w.offsetWidth || W, cx = Math.max(8, Math.min(rr.width - ww - 8, x)), cy = Math.max(8, Math.min(rr.height - 253, y));
+                const ww = w.offsetWidth || W, cx = Math.max(8, Math.min(rr.width - ww - 8, x)), cy = Math.max(8, Math.min(rr.height - 320, y));
                 w.setCssStyles({ left: `${cx}px`, top: `${cy}px`, maxHeight: `${Math.max(200, rr.height - cy - 8)}px`, maxWidth: `${rr.width - cx - 8}px` });
                 return { x: cx, y: cy };
             };
-            // its size: dragged at its corner, kept on this device. As tall as what it holds: the height dragged is the most
-            // it grows to, so a short list leaves no empty space under it
+            // its size: dragged at its corner, kept on this device
             let size: { w: number; h: number } | null = null;
-            try { size = JSON.parse(getLocal("vellum:histSize") ?? "null") as { w: number; h: number } | null; } catch { /* */ }
-            if (size) w.setCssStyles({ width: `${Math.min(size.w, rr.width - 16)}px` });
+            try { size = JSON.parse(getLocal("vellum:histBox") ?? "null") as { w: number; h: number } | null; } catch { /* */ }
+            w.setCssStyles({ width: `${Math.min(size?.w ?? W, rr.width - 16)}px`, height: `${Math.min(size?.h ?? H, rr.height - 16)}px` });
             place(at?.x ?? rr.width - (size?.w ?? W) - 16, at?.y ?? top);
-            let set = { w: 0, h: 0 }, t = 0;
-            const fit = () => {
-                w.setCssStyles({ height: "" }); const all = w.offsetHeight;
-                if (size && size.h < all) w.setCssStyles({ height: `${size.h}px` });
-                set = { w: w.offsetWidth, h: w.offsetHeight };
-            };
-            fit();
+            let set = { w: w.offsetWidth, h: w.offsetHeight }, t = 0;
             const sized = () => {
                 if (!w.isConnected) return;
-                if (this.ptrDown) { t = window.setTimeout(sized, 200); return; }   // still held at its corner
                 const now = { w: w.offsetWidth, h: w.offsetHeight };
                 if (Math.abs(now.w - set.w) < 2 && Math.abs(now.h - set.h) < 2) return;
-                size = { w: now.w, h: Math.abs(now.h - set.h) < 2 ? size?.h ?? 9999 : now.h };
-                try { setLocal("vellum:histSize", JSON.stringify(size)); } catch { /* */ }
-                fit();
+                w.toggleClass("is-narrow", now.w < 560); for (const go of again) go();
+                if (this.ptrDown) { t = window.setTimeout(sized, 60); return; }   // still held at its corner
+                set = now; try { setLocal("vellum:histBox", JSON.stringify(now)); } catch { /* */ }
             };
             // the editor's window's own observer (one from Obsidian's main window never hears a pop-out)
-            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(sized, 200); });
+            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(sized, 30); });
             ro.observe(w); this.histOff = () => { ro.disconnect(); window.clearTimeout(t); };
             head.addEventListener("pointerdown", (e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
@@ -2552,18 +2559,98 @@ class Editor {
                 const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); w.removeClass("is-moving"); try { setLocal("vellum:histAt", JSON.stringify(last)); } catch { /* */ } };
                 head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
             });
-            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); setLocal("vellum:histSize", null); } catch { /* */ } this.drawHistory(); });   // back to its place and size
+            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); setLocal("vellum:histBox", null); } catch { /* */ } this.drawHistory(); });   // back to its place and size
         }
+        w.toggleClass("is-narrow", w.offsetWidth < 560);
+        for (const go of again) go();
         // the chosen row in sight, once the window has its size
-        if (on) { const a = body.getBoundingClientRect(), b = on.getBoundingClientRect(); if (b.top < a.top || b.height > a.height) body.scrollTop += b.top - a.top - 6; else if (b.bottom > a.bottom) body.scrollTop += b.bottom - a.bottom + 6; }
+        if (chosen && list0) { const a = list0.getBoundingClientRect(), b = chosen.getBoundingClientRect(); if (b.top < a.top) list0.scrollTop += b.top - a.top - 6; else if (b.bottom > a.bottom) list0.scrollTop += b.bottom - a.bottom + 6; }
         w.addEventListener("keydown", (e) => { if (e.key === "Escape" || (e.key === "Tab" && keyOf("history") === "Tab")) { e.preventDefault(); e.stopPropagation(); this.openHistory(false); } });
         if (focus || had) w.focus({ preventScroll: true });
     }
-    // Undo all: each screen back as it was, then the folder read once. Not over unsaved work (as one Undo)
+    // a picture in History, a button: a name, and an eye on the one the screen shows
+    histCard(el: HTMLElement, name: string, on: boolean, tip: string, go: () => void) {
+        const c = el.createEl("button", { cls: "vl-hcard" + (on ? " is-on" : ""), attr: { "aria-pressed": String(on) } }), h = c.createSpan({ cls: "vl-hcardh" });
+        h.createSpan({ cls: "vl-hcardn", text: name });
+        if (on) { const e = h.createSpan({ cls: "vl-heye" }); setIcon(e.createSpan(), "eye"); e.createSpan({ cls: "vl-heyet", text: "On screen" }); }
+        setTooltip(c, tip, { placement: "top" }); c.addEventListener("click", () => { go(); this.histWin?.focus({ preventScroll: true }); });
+        return c.createSpan({ cls: "vl-hfig" });
+    }
+    // the options for one screen, side by side as they look
+    histOptions(el: HTMLElement, pages: Page[], id: string | undefined, again: (() => void)[]) {
+        const row = el.createDiv({ cls: "vl-hcards is-mock" });
+        for (const p of pages) {
+            const name = p.name.replace(/\s*·\s*mock$/i, ""), fig = this.histCard(row, name, p.id === id, name, () => this.histShow(p.id));
+            let was = 0;
+            again.push(() => {
+                const { W, H } = this.screen(p), k = Math.min(fig.clientWidth / W, fig.clientHeight / H), tw = Math.floor(W * k);
+                if (tw < 8 || tw === was) return;
+                was = tw; fig.empty(); fig.appendChild(this.pic(p, tw));
+            });
+        }
+        again.push(() => { const c = row.querySelector<HTMLElement>(".vl-hcard.is-on"); if (c && (c.offsetLeft < row.scrollLeft || c.offsetLeft + c.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = c.offsetLeft - 14; });
+    }
+    // a change as two pictures at one scale: the screen as an outline, its blocks, the changed one filled in with its size
+    // and its distances to the edges (in colour: those that changed). Under them, what a picture cannot say
+    histPair(el: HTMLElement, who: HistTab, id: string, part: Change | undefined, again: (() => void)[]) {
+        const now = this.page(id), was = this.histWas(who, id), live = !this.v.map && this.current()?.id === id, old = this.histOld === id;
+        const row = el.createDiv({ cls: `vl-hcards is-${who}` }), key = Platform.isMobile || who !== "agent" ? "" : ` (hold ${keyText(keyOf("before"))})`;
+        const a = this.histCard(row, who === "agent" ? "Before" : "Last built", live && old, was && now ? `See it on the screen${key}` : "", () => { if (was && now) this.histSee(true); });
+        const b = this.histCard(row, who === "agent" ? "After" : "Now", live && !old, now ? "See it on the screen" : "", () => { if (old) this.histSee(false); else if (now) this.histGo(id); });
+        const size = (p: Page | undefined) => { const d = deviceOf(p?.device ?? this.doc.device); return part?.land ? { W: d.h, H: d.w } : { W: d.w, H: d.h }; };
+        const blocks = (p: Page | undefined) => (part?.land ? p?.land : p?.blocks) ?? [], me = (p: Page | undefined) => blocks(p).find((q) => q.id === part?.id);
+        const edges = (p: Page | undefined) => { const q = me(p), s = size(p); return q ? [q.x, q.y, s.W - q.x - q.w, s.H - q.y - q.h] : null; };
+        const ea = edges(was), eb = edges(now), sa = size(was), sb = size(now);
+        const num = (v: number, o?: number) => (o !== undefined && v !== o && Math.round(v) === Math.round(o) ? v.toFixed(1) : String(Math.round(v)));
+        const paint = (fig: HTMLElement, p: Page | undefined, text: string, mine: number[] | null, other: number[] | null, hot: boolean) => {
+            fig.empty(); if (!p) { fig.createSpan({ cls: "vl-hempty", text }); return; }
+            const s = size(p), k = Math.min((fig.clientWidth - 76) / Math.max(was ? sa.W : 0, now ? sb.W : 0), (fig.clientHeight - 24) / Math.max(was ? sa.H : 0, now ? sb.H : 0)); if (k <= 0) return;
+            const fr = fig.createSpan({ cls: "vl-hframe" + (hot ? " is-now" : "") }), clip = fr.createSpan({ cls: "vl-hclip" }), q = me(p);
+            fr.setCssStyles({ width: `${s.W * k}px`, height: `${s.H * k}px` });
+            const box = (o: Block, cls: string) => { clip.createSpan({ cls }).setCssStyles({ left: `${o.x * k}px`, top: `${o.y * k}px`, width: `${o.w * k}px`, height: `${o.h * k}px` }); };
+            for (const o of blocks(p)) box(o, o === q ? "vl-hbox is-me" : "vl-hbox");
+            if (!q || !mine) {
+                const same = !!was && !!now && sa.W === sb.W && sa.H === sb.H;
+                fr.createSpan({ cls: "vl-hsize", text: part?.id ? (hot ? "Removed" : "Not there yet") : `${s.W} × ${s.H}` }).toggleClass("is-same", same || !!part?.id); return;
+            }
+            const cx = Math.max(0, Math.min(s.W, q.x + q.w / 2)) * k, cy = Math.max(0, Math.min(s.H, q.y + q.h / 2)) * k;
+            for (const [i, side] of ["l", "t", "r", "b"].entries()) {
+                const c = fr.createSpan({ cls: `vl-hnum is-${side}`, text: num(mine[i], other?.[i]) }); c.toggleClass("is-same", !!other && mine[i] === other[i]);
+                if (side === "l" || side === "r") c.setCssStyles({ top: `${cy}px` }); else c.setCssStyles({ left: `${cx}px` });
+            }
+            const o = me(p === was ? now : was), z = fr.createSpan({ cls: "vl-hsize", text: `${num(q.w, o?.w)} × ${num(q.h, o?.h)}` });
+            z.toggleClass("is-same", !!o && o.w === q.w && o.h === q.h);
+            // on the block when it fits there, else under it (or over it, at the foot of the screen)
+            const fits = q.w * k > z.offsetWidth + 6 && q.h * k > z.offsetHeight, below = (q.y + q.h) * k + 13;
+            z.setCssStyles({ left: `${Math.max(z.offsetWidth / 2 + 2, Math.min(s.W * k - z.offsetWidth / 2 - 2, cx))}px`, top: `${fits ? cy : below < s.H * k - 18 ? below : q.y * k - 13}px` }); if (!fits) z.addClass("is-out");
+        };
+        again.push(() => { paint(a, was, "Not there yet", ea, eb, false); paint(b, now, "Deleted", eb, ea, true); });
+        if (!part?.tags.length) return;
+        const tags = el.createDiv({ cls: "vl-htags" });
+        for (const t of part.tags) {
+            const g = tags.createSpan({ cls: "vl-htag" + (t.tone ? " is-" + t.tone : "") }); g.createSpan({ text: t.text });
+            const arrow = () => setIcon(g.createSpan({ cls: "vl-htagi" }), "arrow-right");
+            const dot = (v: string) => { const d = g.createSpan({ cls: "vl-hdot" + (v ? "" : " is-none"), attr: { "aria-label": v || "none" } }); if (v) d.style.background = colorOf(this.theme, v); };
+            if (t.dots) { dot(t.dots[0]); arrow(); dot(t.dots[1]); }
+            if (t.words) { g.createSpan({ cls: "is-was", text: t.words[0] }); arrow(); g.createSpan({ text: t.words[1] }); }
+        }
+    }
+    histDone(ids: string[], what: string) { return `${ids.length > 1 ? `${ids.length} screens` : this.histName(ids[0])} ${what}`; }
+    // the last accept, revert or build undone: its files written back, unless they changed since
+    async undoLast() {
+        const st = this.store, l = st?.last; if (!st || !l) return;
+        if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
+        const ok = await st.undoLast();
+        this.dropMap(); await this.outside(); this.draw();
+        this.hint(ok ? `Undone: ${l.text}` : "Changed since: not undone", undefined, ok);
+        if (ok && this.histOpen) { const t = HIST_TABS.find((x) => this.histList(x).includes(l.ids[0])); if (t) { this.histTab = t; this.histShow(l.ids[0]); } }
+    }
+    // Revert All: each screen back as it was, then the folder read once. Not over unsaved work (as one Undo)
     async undoChanges(ids: string[]) {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
-        for (const id of ids) await this.store.restore(id);
+        const st = this.store;
+        await st.recorded(this.histDone(ids, "reverted"), ids, ids.flatMap((id) => [st.befores.get(id)?.path, st.files.get(id)]), async () => { for (const id of ids) await st.restore(id); });
         this.dropMap();
         await this.outside(); this.draw();
         this.hint(ids.length > 1 ? `${ids.length} screens reverted` : "Reverted");
@@ -3420,10 +3507,10 @@ class Editor {
         const dev = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius), { W, H, safe } = this.screen(p), z = this.v.zoom, show = this.v.show;
         const plain = !!this.fig;   // in a note: the screen alone, without its state (mock, changed) or arrows
         const fig = this.wall.createDiv({ cls: "vl-page" + (p.mock && !plain ? " is-mock" : "") + (this.sel?.page === p.id ? " is-sel" : "") });
-        if (!plain) fig.createDiv({ cls: "vl-pname", text: p.name + (p.mock ? "  · mock" : "") + (this.holdBefore && this.store?.befores.has(p.id) ? "  · before the change" : this.changed(p) ? "  · from the agent" : "") + (this.edited(p) ? "  · not built" : "") });
+        if (!plain) fig.createDiv({ cls: "vl-pname", text: p.name + (p.mock ? "  · mock" : "") + (this.oldOf(p) ? "  · before the change" : this.changed(p) ? "  · from the agent" : "") + (this.edited(p) ? "  · not built" : "") });
         if (this.changed(p) && !plain) fig.addClass("is-changed");
         if (this.edited(p) && !plain) fig.addClass("is-edited");
-        if (this.holdBefore && this.store?.befores.has(p.id)) fig.addClass("is-before");
+        if (this.oldOf(p)) fig.addClass("is-before");
         // Show: the screen alone, the previous / next screen beside it; its name, the way to it and what it opens are on
         // the screen's name in the top bar (showInfo)
         if (show) fig.addClass("is-showing");
@@ -4704,6 +4791,7 @@ class Editor {
         const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), c = comboOf(e), is = (id: string) => c !== "" && c === keyOf(id);
         const editing = !this.v.show && !this.v.map;
         if (!typing && this.histKey(e, c)) return true;
+        if (this.histOld && !this.histWin?.contains(e.target as Node) && !["Shift", "Control", "Alt", "Meta"].includes(e.key) && !is("before")) this.histSee(false);   // (a copy: no key edits it)
         // W A S D: the arrows, for the left hand (a letter set as some action's key stays that action's)
         const wasd = ({ w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" } as Record<string, string>)[k];
         const key = wasd && !mod && !e.altKey && !KEY_ACTIONS.some((a) => keyOf(a.id) === c) ? wasd : e.key;
