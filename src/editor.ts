@@ -2247,7 +2247,7 @@ class Editor {
     appMenu: Menu | null = null;   // the app list, while open
     // the top bar (computer): the design's name, which opens the list of the others and New design
     drawAppBtn(l: HTMLElement) {
-        const dir = this.store!.dir, apps = this.apps(), many = apps.length > 1;
+        const dir = this.store!.dir, many = this.apps().length > 1;
         const b = l.createEl("button", { cls: "vl-appbtn" });
         b.createSpan({ cls: "vl-pg", text: dir.split("/").pop() || dir });
         setIcon(b.createSpan({ cls: "vl-chev" }), "chevron-down");
@@ -2257,7 +2257,7 @@ class Editor {
         b.addEventListener("click", (e) => {
             e.stopPropagation();
             if (this.appMenu) { this.appMenu.hide(); return; }
-            const m = (this.appMenu = new Menu()), doc = b.doc;
+            const m = (this.appMenu = new Menu()), doc = b.doc, apps = this.apps();   // as they are now: an agent may have made one since the bar was drawn
             // an app open in another window is raised (never opened twice); Ctrl (Cmd) + click, or the list under the line:
             // in a new window, this one staying as it is
             const name = (a: string) => a.split("/").pop() || a, open = (a: string) => windows.has(`vellum:${a}`);
