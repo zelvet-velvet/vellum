@@ -54,6 +54,7 @@ export interface EditCfg { arrow: number; hold: boolean; markSize: number; label
 export const EDIT_DEFAULT: EditCfg = { arrow: 1, hold: true, markSize: 11, labelSize: 11, noteW: 0, noteStack: true, agentName: "", agentIcon: "bot", youIcon: "hammer" };
 let editCfg: EditCfg = { ...EDIT_DEFAULT };
 type HistTab = "agent" | "you" | "mock";
+interface MockGroup { of: string; screen: string; name: string; pages: Page[] }   // of, screen: the id and name of the one they are for (empty: none); name: what they are options for (empty: the whole screen)
 const HIST_TABS: HistTab[] = ["agent", "you", "mock"];
 let winNo = 0;
 export const setEdit = (c: EditCfg) => { editCfg = c; };
@@ -1855,7 +1856,7 @@ class Editor {
             hb.addEventListener("click", () => this.openHistory(!this.histOpen));
         }
         // mock screens: options waiting for a choice; a click opens the next one (keep one: tell the agent)
-        const mocks = this.doc.pages.filter((p) => p.mock);
+        const mocks = this.histMocks().flatMap((g) => g.pages);   // group by group
         if (mocks.length) {
             const mb = r.createEl("button", { cls: "vl-review is-mock", attr: { "aria-label": "Mock screens: options to compare. Open the next one; tell the agent which to keep" } });
             setIcon(mb.createSpan(), "git-fork"); mb.createSpan({ cls: "vl-rvt", text: `${mocks.length} ${mocks.length === 1 ? "mock" : "mocks"} to choose` });
@@ -2312,16 +2313,20 @@ class Editor {
     histList(t: HistTab): string[] {
         return t === "mock" ? this.histMocks().flatMap((g) => g.pages.map((p) => p.id)) : this.histRounds().filter((r) => r.who === t).flatMap((r) => r.ids);
     }
-    // the mocks by the screen they are for: the nearest one above that is not a mock itself
-    histMocks(): { name: string; pages: Page[] }[] {
-        const out: { name: string; pages: Page[] }[] = [];
+    // the mocks in the groups they are compared in: by the screen they are for (the nearest one above that is not a mock
+    // itself), then by what they are options for (their group; none: the screen as a whole). A screen's groups are together
+    histMocks(): MockGroup[] {
+        const by = new Map<string, MockGroup[]>();
         for (const p of this.doc.pages.filter((q) => q.mock)) {
-            let up = this.page(p.parent ?? ""); for (let n = 0; up?.mock && n < 50; n++) up = this.page(up.parent ?? "");
-            const name = up && !up.mock ? up.name : "On Their Own", g = out.find((x) => x.name === name);
-            if (g) g.pages.push(p); else out.push({ name, pages: [p] });
+            let up = p.parent ? this.page(p.parent) : undefined; for (let n = 0; up?.mock && n < 50; n++) up = up.parent ? this.page(up.parent) : undefined;
+            const real = up && !up.mock ? up : undefined, key = real?.id ?? "", name = p.group ?? "";
+            const l = by.get(key) ?? []; by.set(key, l);
+            const g = l.find((x) => x.name.toLowerCase() === name.toLowerCase());
+            if (g) g.pages.push(p); else l.push({ of: key, screen: real?.name ?? "", name, pages: [p] });
         }
-        return out;
+        return [...by.values()].flat();
     }
+    mockGroup(id: string) { return this.histMocks().find((g) => g.pages.some((p) => p.id === id)); }
     // the tab's chosen screen: the one on show, when the tab lists it
     histId(t = this.histTab, l = this.histList(t)): string | undefined {
         if (this.histGone && l.includes(this.histGone)) return this.histGone;
@@ -2460,7 +2465,7 @@ class Editor {
         let list0: HTMLElement | null = null;
         if (list.length) {
             const side = main.createDiv({ cls: "vl-hside" }), sh = side.createDiv({ cls: "vl-hsh" }), groups = tab === "mock" ? this.histMocks() : [];
-            sh.createSpan({ text: tab === "agent" ? `${plural(list.length, "screen")} to review` : tab === "you" ? `${plural(list.length, "screen")} not built` : `${plural(list.length, "option")} for ${plural(groups.length, "screen")}` });
+            sh.createSpan({ text: tab === "agent" ? `${plural(list.length, "screen")} to review` : tab === "you" ? `${plural(list.length, "screen")} not built` : `${plural(list.length, "option")} in ${plural(groups.length, "group")}` });
             if (tab !== "mock") {
                 const more = this.btn(sh, "ellipsis", "For all of them", () => {
                     const m = new Menu(), r = more.getBoundingClientRect(), add = (t: string, i: string, go: () => void) => m.addItem((x) => x.setTitle(t).setIcon(i).onClick(go));
@@ -2476,9 +2481,12 @@ class Editor {
                 b.addEventListener("click", () => { go(); this.histWin?.focus({ preventScroll: true }); });
                 return b;
             };
-            if (tab === "mock") for (const g of groups) {
+            if (tab === "mock") for (const [i, g] of groups.entries()) {
+                // named groups in the design: every screen's name over its own; none: one row a screen, its name
+                const alone = "On Their Own", first = !i || groups[i - 1].of !== g.of, titled = groups.some((x) => x.name);
+                if (titled && first) body.createDiv({ cls: "vl-hgrp", text: g.screen || alone });
                 const has = g.pages.some((p) => p.id === id), last = this.histLast.mock ?? "";
-                const b = row(body.createDiv({ cls: "vl-hset is-mock" + (has ? " is-on" : "") }), "vl-hrow", g.name, plural(g.pages.length, "option"), "", () => { if (!has) this.histShow(g.pages.find((p) => p.id === last)?.id ?? g.pages[0].id); });
+                const b = row(body.createDiv({ cls: "vl-hset is-mock" + (has ? " is-on" : "") }), "vl-hrow", g.name || (titled ? "Whole Screen" : g.screen || alone), plural(g.pages.length, "option"), "", () => { if (!has) this.histShow(g.pages.find((p) => p.id === last)?.id ?? g.pages[0].id); });
                 if (has) b.setAttr("aria-current", "true");
             }
             else for (const pid of list) {
@@ -2494,7 +2502,8 @@ class Editor {
             if (tab === "mock") {
                 const g = groups.find((x) => x.pages.some((p) => p.id === (id ?? to)))!;
                 this.histOptions(pics, g.pages, id, again);
-                foot(id ? name : g.name, id ? `Option ${g.pages.findIndex((p) => p.id === id) + 1} of ${g.pages.length}${g.name === "On Their Own" ? "" : ` for ${g.name}`}` : "Choose an option to see it on the screen");
+                const of = [g.screen, g.name].filter(Boolean).join(" · ");
+                foot(id ? name : of || "On Their Own", id ? `Option ${g.pages.findIndex((p) => p.id === id) + 1} of ${g.pages.length}${of ? ` for ${of}` : ""}` : "Choose an option to see it on the screen");
             } else if (!id) {
                 const n = pics.createDiv({ cls: "vl-histnone" }); n.createDiv({ cls: "vl-hnt", text: "The screen on show is not in this list" }); n.createDiv({ text: "Choose one at the right." });
                 foot(name, "Not on show");
@@ -2515,7 +2524,9 @@ class Editor {
                 if (this.v.map) act("pencil", "Open", `${name} in Edit`, false, () => this.histGo(id));
                 else act("network", "Show In Map", `${name} among the other screens`, false, () => this.setMode("map"));
                 act("clipboard-copy", "Copy \u201cKeep This One\u201d", `Copy a message for the agent: keep ${name}`, true, (c) => {
-                    const text = `Keep this mock: ${on?.name ?? name} (${st.files.get(id) ?? st.dir})\n`;
+                    // only its own group is decided: the agent leaves the screen's other options
+                    const g = this.mockGroup(id), rest = g?.pages.filter((p) => p.id !== id).map((p) => p.name) ?? [];
+                    const text = `Keep this mock: ${on?.name ?? name} (${st.files.get(id) ?? st.dir})${g?.name ? `, for "${g.name}"${g.screen ? ` on ${g.screen}` : ""}` : ""}${rest.length ? `. Not chosen: ${rest.join(", ")}` : ""}\n`;
                     c.win.navigator.clipboard.writeText(text).then(() => this.hint("Copied: paste it to the agent", c), () => this.writer("Keep this mock", text, () => { /* */ }));
                 });
             }
@@ -2596,9 +2607,10 @@ class Editor {
     // stack; a last row that is not full is centred. More than six: rows as for six, and it scrolls
     histOptions(el: HTMLElement, pages: Page[], id: string | undefined, again: (() => void)[]) {
         const row = el.createDiv({ cls: "vl-hcards is-mock" }), GAP = 12, n = pages.length;
-        // names without what they all begin with ("Pay · one page", "Pay · in steps": One page, In steps)
-        const names = pages.map((p) => p.name.replace(/\s*·\s*mock$/i, "")), head = names[0].split(" · ")[0] + " · ";
-        const bare = n > 1 && names.every((x) => x.startsWith(head) && x.length > head.length);
+        // names without what they all begin with ("Pay · sort · as chips", "Pay · sort · as a list": As chips, As a list)
+        const names = pages.map((p) => p.name.replace(/\s*·\s*mock$/i, "")); let head = "";
+        for (const part of names[0].split(" · ")) { const h = `${head}${part} · `; if (!names.every((x) => x.startsWith(h) && x.length > h.length)) break; head = h; }
+        const bare = n > 1 && !!head;
         const cards = pages.map((p, i) => {
             const name = bare ? names[i].charAt(head.length).toUpperCase() + names[i].slice(head.length + 1) : names[i];
             const fig = this.histCard(row, name, p.id === id, names[i], () => this.histShow(p.id));
@@ -5880,10 +5892,14 @@ if (!fits) z.addClass("is-out");
         }
         // a mock: an option to choose; the agent makes the one kept the real screen and deletes the rest
         if (p.mock) {
-            const par = p.parent ? this.doc.pages.find((q) => q.id === p.parent) : undefined;
-            const n = this.doc.pages.filter((q) => q.mock && q.parent === p.parent).length;
-            const c = this.section(body, "Mock");
-            c.createDiv({ cls: "vl-frameinfo", text: `${n > 1 ? `One of ${n} options` : "An option"}${par ? ` for ${par.name}` : ""}. Tell the agent which one to keep: it becomes the real screen, the others go.` });
+            const c = this.section(body, "Mock"), info = c.createDiv({ cls: "vl-frameinfo" });
+            const say = () => {
+                const g = this.mockGroup(p.id), n = g?.pages.length ?? 1, of = [g?.screen, g?.name].filter(Boolean).join(" · ");
+                info.setText(`${n > 1 ? `One of ${n} options` : "An option"}${of ? ` for ${of}` : ""}. Tell the agent which one to keep: it goes into the real screen, the others of its group go.`);
+            };
+            say();
+            const gr = this.text(this.frow(c, "Group"), () => p.group ?? "", (v) => { if (v.trim()) p.group = v.trim(); else delete p.group; say(); }, { placeholder: "Sort menu, chart…", title: "What it is an option for: mocks of one screen with the same group are compared side by side in History" });
+            gr.addEventListener("change", () => { if (this.histOpen) this.drawHistory(); });   // typed: History's groups follow
         }
         // edited since it was last built (its copy from then is in _edited/): ask the agent to build it, or mark it built
         if (this.edited(p)) {
@@ -5903,7 +5919,7 @@ if (!fits) z.addClass("is-out");
         this.anchorNote(s, p);
         const nr = s.createDiv({ cls: "vl-namerow" });
         this.text(nr, () => p.name, (v) => { p.name = v; }, { title: "Screen name" });
-        this.seg(nr, [["real", "Real"], ["mock", "Mock"]], p.mock ? "mock" : "real", (v) => { if (v === "mock") p.mock = true; else delete p.mock; });
+        this.seg(nr, [["real", "Real"], ["mock", "Mock"]], p.mock ? "mock" : "real", (v) => { if (v === "mock") p.mock = true; else { delete p.mock; delete p.group; } });
         this.text(s, () => p.note ?? "", (v) => { if (v.trim()) p.note = v; else delete p.note; }, { area: true, placeholder: "What this screen is for (for you and the agent)" });
         this.parentField(this.frow(s, "From"), p);
         if (p.parent) this.text(this.frow(s, "How"), () => p.link ?? "", (v) => { if (v.trim()) p.link = v; else delete p.link; }, { placeholder: "tap a row, + button…", title: "How you get there" });

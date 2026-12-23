@@ -51,7 +51,7 @@ export interface Mark { id: string; kind: "note" | "area" | "line"; x: number; y
 // parent: the page it is opened from (none = a main page, a tab); link: how you get there ("tap a row"); the map draws the tree
 // inherit: the parent is its frame (a layout template): the parent's blocks are drawn under its own, a block of its own with
 // the same id as one of the frame's takes that one's place (an override); the page keeps only its own blocks
-export interface Page { id: string; name: string; note?: string; parent?: string; link?: string; inherit?: boolean; device?: string; side?: boolean; land?: Block[]; mock?: boolean; bg?: string; marks?: Mark[]; blocks: Block[] }   // bg: the screen colour (a theme name or #hex), default paper
+export interface Page { id: string; name: string; note?: string; parent?: string; link?: string; inherit?: boolean; device?: string; side?: boolean; land?: Block[]; mock?: boolean; group?: string; bg?: string; marks?: Mark[]; blocks: Block[] }   // group: what a mock is an option for ("Sort menu"): the mocks of one screen with the same group are compared with each other; bg: the screen colour (a theme name or #hex), default paper
 // safe / safeLand: the safe areas set for this doc (each side optional), upright and sideways; else the device's own
 export type Insets = { top: number; bottom: number; left: number; right: number };
 // radius: the screen's corner for every screen (0: square), else the device's. bar: the status bar drawn over the top safe
@@ -96,6 +96,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
             // older docs: a screen drawn sideways only (side: true) is a landscape layout with no portrait one
             if (q.side) { if (!q.land) { q.land = q.blocks; q.blocks = []; } delete q.side; }
             if (q.inherit !== true) delete q.inherit;
+            if (typeof p.group === "string" && p.group.trim()) q.group = p.group.trim(); else delete q.group;
             // marks: only those that can be drawn (a kind and a place)
             if (Array.isArray(p.marks)) { q.marks = p.marks.filter((m) => m && typeof m.id === "string" && ["note", "area", "line"].includes(m.kind) && typeof m.x === "number" && typeof m.y === "number"); if (!q.marks.length) delete q.marks;
                 for (const m of q.marks ?? []) {
