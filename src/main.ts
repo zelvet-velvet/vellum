@@ -83,11 +83,11 @@ export default class VellumPlugin extends Plugin {
         // after an update: what's new since the version last seen, once. A fresh install shows nothing; settings saved
         // before this existed (no version kept) were made by 0.8.3 or older
         this.app.workspace.onLayoutReady(() => {
+            void refreshGuides(this.app, this.manifest.version);
             const now = this.manifest.version, seen = this.settings.seen ?? (saved ? "0.8.3" : now);
             if (seen === now && this.settings.seen === now) return;
             const news = newsSince(seen, now);
             this.settings.seen = now; void this.save();
-            void refreshGuides(this.app, now).catch(() => { /* the guides stay as they were */ });
             if (news.length && this.settings.news) new NewsModal(this.app, news, (on) => { this.settings.news = on; void this.save(); }).open();
         });
     }
