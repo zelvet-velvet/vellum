@@ -2358,7 +2358,7 @@ class Editor {
     // a screen's change part by part: the agent's against its copy from before, yours against its copy from the last build
     histChanges(who: "agent" | "you", id: string): Change[] {
         const st = this.store, p = this.page(id); if (!st) return [];
-        const size = (q: Page) => { const d = deviceOf(q.device ?? this.doc.device); return d.id.startsWith("custom-") ? `${d.w} × ${d.h}` : d.name; };
+        const size = (q: Page) => deviceOf(q.device ?? this.doc.device);
         if (who === "agent") { const b = st.befores.get(id); return b && p ? changesOf(b.page, p, size) : []; }
         const e = st.edits.get(id); if (!e) return [];
         if (e.kind !== "edited") return [{ name: e.kind === "new" ? "New screen" : "Deleted screen", rows: [] }];
@@ -2425,7 +2425,7 @@ class Editor {
         }
         const body = w.createDiv({ cls: "vl-histb" });
         const none = (icon: string, text: string) => { const n = body.createDiv({ cls: "vl-histnone" }); setIcon(n.createSpan(), icon); n.createDiv({ text }); };
-        // a row, the same in every tab: a name, a quiet line; the chosen one says it all instead
+        // a row, the same in every tab: a name and, for a change, a quiet line; the chosen one says it all instead
         const row = (pid: string, name: string) => {
             const b = body.createEl("button", { cls: "vl-hrow" + (pid === id ? " is-on is-" + tab : ""), attr: pid === id ? { "aria-current": "true" } : {} });
             const t = b.createSpan({ cls: "vl-hrt" }); t.createSpan({ cls: "vl-hrn", text: name });
@@ -2435,10 +2435,7 @@ class Editor {
         if (tab === "mock") {
             for (const g of this.histMocks()) {
                 body.createDiv({ cls: "vl-hgrp", text: g.name });
-                for (const p of g.pages) {
-                    const { b } = row(p.id, p.name.replace(/\s*·\s*mock$/i, ""));
-                    if (p.note) b.createSpan({ cls: p.id === id ? "vl-hnote" : "vl-hsum", text: p.note });
-                }
+                for (const p of g.pages) row(p.id, p.name.replace(/\s*·\s*mock$/i, ""));
             }
             if (!list.length) none("git-fork", "No mocks. Ask the agent for two or three options of a screen: they show here to choose from.");
         } else {
@@ -2452,7 +2449,15 @@ class Editor {
                     if (c.state) n.createSpan({ cls: "vl-hbit is-" + (c.state === "New" ? "add" : "rem"), text: c.state });
                     for (const l of c.rows) {
                         const v = h.createSpan({ cls: "vl-hline" }); v.createSpan({ cls: "vl-hlab", text: l.label });
-                        const x = v.createSpan({ cls: "vl-hval" }); for (const q of l.bits) x.createSpan({ cls: "vl-hbit" + (q.tone ? " is-" + q.tone : ""), text: q.text });
+                        if (l.nums) {
+                            // every number in a column of its own, so the arrows stand under each other; one that stayed is dimmed
+                            const { was, now, sep } = l.nums, g = v.createSpan({ cls: "vl-hnums" }), put = (cls: string, text: string) => g.createSpan({ cls, text });
+                            put("is-was", was[0]); put("is-sep", sep); put("is-was", was[1]); put("is-to", "→");
+                            put(was[0] === now[0] ? "is-was" : "is-now", now[0]); put("is-sep", sep); put(was[1] === now[1] ? "is-was" : "is-now", now[1]);
+                        } else if (l.words) {
+                            const g = v.createSpan({ cls: l.words.every((t) => t.length < 11) ? "vl-hnums is-words" : "vl-hlong" });
+                            g.createSpan({ cls: "is-was", text: l.words[0] }); g.createSpan({ cls: "is-to", text: "→" }); g.createSpan({ cls: "is-now", text: l.words[1] });
+                        } else { const x = v.createSpan({ cls: "vl-hval" }); for (const q of l.bits ?? []) x.createSpan({ cls: "vl-hbit" + (q.tone ? " is-" + q.tone : ""), text: q.text }); }
                     }
                 }
             }

@@ -62,11 +62,20 @@ export function describeEdit(was: Page, now: Page): string[] {
 // labelled lines in one order (Place, Size, Text, Look, Items), with the numbers before and after. Items are counted in
 // their block. state: a block that is new or gone
 export type Tone = "add" | "rem" | "";
-export interface Change { name: string; state?: "New" | "Removed"; rows: { label: string; bits: { text: string; tone?: Tone }[] }[] }
+// a line is a pair of numbers before and after (each in a column of its own), words before and after, or plain bits
+export interface Line { label: string; nums?: { was: [string, string]; now: [string, string]; sep: string }; words?: [string, string]; bits?: { text: string; tone?: Tone }[] }
+export interface Change { name: string; state?: "New" | "Removed"; rows: Line[] }
 const LOOK: Record<string, string> = { fill: "colour", stroke: "colour", color: "colour", bg: "background", sw: "outline", sides: "outline", dash: "outline", r: "corners", size: "font", wt: "font", font: "font", ls: "font", lh: "font", upper: "font", align: "alignment", valign: "alignment", src: "picture", fit: "picture", pos: "picture", op: "opacity" };
 const LOOKS = ["colour", "background", "outline", "corners", "font", "alignment", "picture", "opacity"];
 const PLACED = ["x", "y", "dx", "dy", "g", "w", "h", "rot"];
 const round = (v: unknown) => (typeof v === "number" ? String(Math.round(v)) : typeof v === "string" ? v : "auto");
+// two pairs as they read: whole numbers, with one decimal when whole ones would look the same; null: too small to show
+const pairs = (label: string, sep: string, was: [unknown, unknown], now: [unknown, unknown]): Line => {
+    const of = (f: (v: unknown) => string) => ({ was: was.map(f) as [string, string], now: now.map(f) as [string, string], sep });
+    const same = (n: { was: string[]; now: string[] }) => n.was.join() === n.now.join();
+    let nums = of(round); if (same(nums)) nums = of((v) => (typeof v === "number" ? v.toFixed(1) : round(v)));
+    return same(nums) ? { label, bits: [{ text: "By less than 0.1" }] } : { label, nums };
+};
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const short = (s: string) => { const t = s.split("\n")[0]; return t.length > 28 ? `${t.slice(0, 27)}…` : t; };
 type Obj = Record<string, unknown>;
@@ -95,25 +104,22 @@ const countBits = (add: number, rem: number, more: [number, string][] = []) => {
 function blockChange(o: Block, b: Block, name: string): Change | null {
     const a = o as unknown as Obj, c = b as unknown as Obj, f = differ(a, c, ["items", "id"]), rows: Change["rows"] = [];
     const t: Tally = { look: new Set(f.map((k) => LOOK[k]).filter(Boolean)), texts: [], add: 0, rem: 0, moved: 0, other: 0 }; tally(o.items, b.items, t);
-    if (f.includes("name")) rows.push({ label: "Name", bits: [{ text: `was “${short(o.name)}”` }] });
-    if (f.includes("x") || f.includes("y")) {
-        const dx = Math.round(b.x - o.x), dy = Math.round(b.y - o.y);
-        const way = [dx && `${Math.abs(dx)} ${dx > 0 ? "right" : "left"}`, dy && `${Math.abs(dy)} ${dy > 0 ? "down" : "up"}`].filter(Boolean);
-        rows.push({ label: "Place", bits: [{ text: way.length ? way.join(", ") : "by less than 1" }] });
-    }
-    if (f.includes("w") || f.includes("h")) rows.push({ label: "Size", bits: [{ text: `${round(o.w)} × ${round(o.h)} → ${round(b.w)} × ${round(b.h)}` }] });
-    if (t.texts.length) rows.push({ label: "Text", bits: [{ text: t.texts.length === 1 ? `“${short(t.texts[0][0])}” → “${short(t.texts[0][1])}”` : `${t.texts.length} texts` }] });
+    if (f.includes("name")) rows.push({ label: "Name", words: [short(o.name), short(b.name)] });
+    if (f.includes("x") || f.includes("y")) rows.push(pairs("Place", ",", [o.x, o.y], [b.x, b.y]));
+    if (f.includes("w") || f.includes("h")) rows.push(pairs("Size", "×", [o.w, o.h], [b.w, b.h]));
+    if (t.texts.length === 1) rows.push({ label: "Text", words: [short(t.texts[0][0]) || "Empty", short(t.texts[0][1]) || "Empty"] });
+    else if (t.texts.length) rows.push({ label: "Text", bits: [{ text: `${t.texts.length} reworded` }] });
     if (t.look.size) rows.push({ label: "Look", bits: lookBits(t.look) });
     const n = countBits(t.add, t.rem, [[t.moved, "moved"], [t.other, "changed"]]); if (n.length) rows.push({ label: "Items", bits: n });
     if (f.some((k) => !LOOK[k] && !["x", "y", "w", "h", "name"].includes(k))) rows.push({ label: "Other", bits: [{ text: "Settings" }] });
     return rows.length ? { name, rows } : null;
 }
-// size: a screen's device in words
-export function changesOf(was: Page, now: Page, size: (p: Page) => string): Change[] {
+// size: a screen's device
+export function changesOf(was: Page, now: Page, size: (p: Page) => { name: string; w: number; h: number }): Change[] {
     const out: Change[] = [], rows: Change["rows"] = [], a = was as unknown as Obj, b = now as unknown as Obj;
     const f = differ(a, b, ["blocks", "land", "marks", "id"]), row = (label: string, text: string) => rows.push({ label, bits: [{ text }] });
-    if (f.includes("name")) row("Name", `was “${short(was.name)}”`);
-    if (f.includes("device")) row("Size", `${size(was)} → ${size(now)}`);
+    if (f.includes("name")) rows.push({ label: "Name", words: [short(was.name), short(now.name)] });
+    if (f.includes("device")) { const x = size(was), y = size(now); rows.push(x.w === y.w && x.h === y.h ? { label: "Device", words: [short(x.name), short(y.name)] } : pairs("Size", "×", [x.w, x.h], [y.w, y.h])); }
     if (f.includes("bg")) row("Look", "Background");
     if (f.includes("note")) row("Note", now.note ? (was.note ? "Reworded" : "Added") : "Removed");
     if (f.includes("parent") || f.includes("link")) row("Opens", "From another place");
