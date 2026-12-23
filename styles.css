@@ -1368,25 +1368,20 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .tooltip.vl-tip { white-space: pre-line; text-align: center; }   /* the pill's short tooltips: a line or two */
 
 /* what's new after an update */
-.vl-news { width: min(520px, calc(100vw - 32px)); display: flex; flex-direction: column; overflow: hidden; }
+.vl-news { width: min(440px, calc(100vw - 32px)); display: flex; flex-direction: column; overflow: hidden; }
 .vl-news > .modal-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .vl-newsver { margin: 12px 0 4px; font-size: var(--font-ui-smaller); font-weight: 600; letter-spacing: 0.05em; color: var(--text-faint); }
 .vl-newslist { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 8px; }
 .vl-newsrow { display: flex; gap: 12px; align-items: flex-start; }
-.vl-newsicon { flex: none; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; --nc: var(--interactive-accent); box-sizing: border-box; border: 1.5px solid var(--nc); color: var(--nc); --icon-size: 18px; }   /* a frame in the item's colour, no fill */
-/* each item its own colour from Obsidian's palette, in turn (they suit its light and dark themes) */
-.vl-newslist > .vl-newsrow:nth-child(8n+1) .vl-newsicon { --nc: var(--color-orange); }
-.vl-newslist > .vl-newsrow:nth-child(8n+2) .vl-newsicon { --nc: var(--color-blue); }
-.vl-newslist > .vl-newsrow:nth-child(8n+3) .vl-newsicon { --nc: var(--color-pink); }
-.vl-newslist > .vl-newsrow:nth-child(8n+4) .vl-newsicon { --nc: var(--color-green); }
-.vl-newslist > .vl-newsrow:nth-child(8n+5) .vl-newsicon { --nc: var(--color-purple); }
-.vl-newslist > .vl-newsrow:nth-child(8n+6) .vl-newsicon { --nc: var(--color-cyan); }
-.vl-newslist > .vl-newsrow:nth-child(8n+7) .vl-newsicon { --nc: var(--color-yellow); }
-.vl-newslist > .vl-newsrow:nth-child(8n+8) .vl-newsicon { --nc: var(--color-red); }
+.vl-newsicon { flex: none; display: flex; align-items: center; width: 18px; height: 38px; color: var(--interactive-accent); --icon-size: 18px; }
+.vl-newssub { margin-left: 10px; font-size: var(--font-ui-smaller); font-weight: 400; color: var(--text-muted); }
 .vl-newstitle { font-weight: 600; color: var(--text-normal); }
 .vl-newswords { font-size: var(--font-ui-small); color: var(--text-muted); line-height: 1.45; }
-.vl-newsfoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
-.vl-newsbtns { display: flex; gap: 8px; }
+.vl-newsfoot { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
+.vl-news .vl-newsfoot > button, .vl-news .vl-newsall { box-sizing: border-box; min-width: 104px; height: 30px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; font-size: var(--font-ui-small); }
+.vl-news .vl-newsfoot > button { font-weight: 600; }
+.vl-news a.vl-newsall { background: var(--background-modifier-hover); color: var(--text-normal); text-decoration: none; }
+.vl-newsagain { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
 /* New Design: its name, what it is made for, and the two buttons under a line */
 .vl-newd { width: min(340px, calc(100vw - 32px)); min-height: 0; padding: 0; }
 .vl-newd > .modal-header { margin: 0; padding: 12px 40px 12px 14px; border-bottom: 1px solid var(--background-modifier-border); }
