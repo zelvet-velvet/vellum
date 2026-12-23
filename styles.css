@@ -857,9 +857,22 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .is-narrow .vl-hside, .is-sheet .vl-hside { flex: 0 1 auto; max-height: 45%; border-left: 0; border-bottom: 1px solid var(--vl-hline); } .is-narrow .vl-histb, .is-sheet .vl-histb { flex: 0 1 auto; }
 .is-narrow .vl-htab, .is-sheet .vl-htab { gap: 6px; font-size: 15px; } .is-narrow .vl-htabi, .is-sheet .vl-htabi { display: none; } .is-narrow .vl-heyet, .is-sheet .vl-heyet { display: none; }
 .vl .is-narrow > .vl-histf, .vl .is-sheet > .vl-histf { flex-wrap: wrap; } .is-narrow .vl-hwho, .is-sheet .vl-hwho { flex: 1 0 100%; } .vl .is-narrow > .vl-histf > button, .vl .is-sheet > .vl-histf > button { flex: 1 1 auto; padding: 0 12px; }
+/* History folded into a bar: a strip of its own over the stage, which starts under it */
+.vl-histbar { position: absolute; z-index: 12; top: 0; left: 0; right: 0; height: 52px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: var(--background-primary); border-bottom: 1px solid var(--background-modifier-border); box-shadow: inset 3px 0 0 var(--vl-hink); font-size: 14px; outline: none; --vl-hink: var(--vl-changed-ink); }
+.vl-histbar[data-tab="you"] { --vl-hink: var(--vl-edited-ink); }
+.has-histbar .vl-stage { top: 52px; } .has-histbar .vl-unbare, .has-histbar .vl-bareside { margin-top: 52px; }
+.vl-histbar > * { flex: none; } .vl-histbar > .vl-hwho { flex: 1 1 0; margin: 0 6px; line-height: 1.3; } .vl-histbar .vl-hwhos { font-size: 12px; }
+.vl-histbar > .vl-hbseg { margin-right: 6px; } .vl .vl-histbar .vl-hbseg > button { height: 28px; padding: 0 14px; } .vl .vl-histbar .vl-hbseg > button.is-on { background: var(--background-modifier-hover); color: var(--text-normal); font-weight: 600; box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover); border-radius: 6px; }   /* orange is the main button's alone */
+.vl .vl-histbar > .vl-hbact { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 500; } .vl .vl-histbar > .vl-hbact.mod-cta { font-weight: 700; }
+.vl-hbact > span { display: block; white-space: nowrap; } .vl-hbact svg { display: block; width: 16px; height: 16px; } .vl-histbar > .vl-hbmore { margin-left: 6px; }
+.vl .vl-histbar button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.is-tight > .vl-hbact > .vl-hbt { display: none; } .vl .vl-histbar.is-tight > .vl-hbact { padding: 0 9px; }
+.is-slim > .vl-hwho { display: none; } .vl-histbar.is-slim { justify-content: center; gap: 2px; padding: 0 4px; }
 /* The screen chosen in History: the blocks its change touched, ringed in the stage in the Agent's (or your) colour */
 .vl-screen .vl-block.is-chg { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-changed, var(--color-yellow, #e0ac00)), var(--vl-own, 0 0 transparent); }
 .vl-screen .vl-block.is-chg.is-you { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-edited, var(--color-green, #08b94e)), var(--vl-own, 0 0 transparent); }
+.vl-screen .vl-block.is-chg.is-dim { box-shadow: 0 0 0 calc(1.5px * var(--vl-iz, 1)) color-mix(in srgb, var(--vlu-changed, var(--color-yellow, #e0ac00)) 60%, transparent), var(--vl-own, 0 0 transparent); }   /* the bar names another */
+.vl-screen .vl-block.is-chg.is-you.is-dim { box-shadow: 0 0 0 calc(1.5px * var(--vl-iz, 1)) color-mix(in srgb, var(--vlu-edited, var(--color-green, #08b94e)) 60%, transparent), var(--vl-own, 0 0 transparent); }
 .vl .vl-linkbtn { display: inline; margin-left: 6px; padding: 0; height: auto; background: none; box-shadow: none; border: 0; color: var(--text-accent); font-size: inherit; cursor: pointer; }
 .vl-lookhint { font-size: var(--font-ui-smaller); line-height: 1.45; color: var(--text-muted); margin-bottom: 8px; }
 .vl-lookhint.is-under { margin: 4px 0 0; color: var(--text-faint); }
