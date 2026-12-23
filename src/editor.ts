@@ -4750,19 +4750,22 @@ class Editor {
         }
         const b = this.block(), f = this.item(), inh = !b ? this.layer() : undefined;
         // breadcrumb: page › block › item, each a way back up
-        const head = P.createDiv({ cls: "vl-crumb" });
-        const crumb = (text: string, s: Sel, on: boolean) => { const c = head.createEl("button", { text, cls: on ? "is-on" : "" }); c.addEventListener("click", () => this.choose(s)); };
-        const many = this.many, mi = this.manyItems;
+        const many = this.many, mi = this.manyItems, solo = b && !f && !many.length && !mi.length && !this.sel?.mark ? b : undefined;
+        const head = P.createDiv({ cls: "vl-crumb" + (solo ? " is-solo" : "") }), path = solo ? head.createDiv({ cls: "vl-cline" }) : head;
+        const crumb = (text: string, s: Sel, on: boolean) => { const c = path.createEl("button", { text, cls: on ? "is-on" : "" }); c.addEventListener("click", () => this.choose(s)); return c; };
         crumb(p.name, { page: p.id }, !b && !many.length && !mi.length && !this.sel?.mark);
-        if (many.length) { head.createSpan({ text: "›" }); crumb(`${many.length} blocks`, this.sel, true); }
-        if (mi.length) { head.createSpan({ text: "›" }); crumb(`${mi.length} items`, this.sel, true); }
+        if (many.length) { path.createSpan({ text: "›" }); crumb(`${many.length} blocks`, this.sel, true); }
+        if (mi.length) { path.createSpan({ text: "›" }); crumb(`${mi.length} items`, this.sel, true); }
         const mk0 = this.mark();
-        if (mk0) { head.createSpan({ text: "›" }); crumb(mk0.text?.split("\n")[0].slice(0, 20) || ({ note: "Note", area: "Area", line: "Guide line" } as const)[mk0.kind], this.sel, true); }
-        if (b) { head.createSpan({ text: "›" }); crumb(b.name, { page: p.id, block: b.id }, !f); }
-        else if (inh) { head.createSpan({ text: "›" }); crumb(inh.block.name, { page: p.id, block: inh.block.id }, true); }
-        if (f) { head.createSpan({ text: "›" }); crumb(label(f.item), this.sel, true); }
+        if (mk0) { path.createSpan({ text: "›" }); crumb(mk0.text?.split("\n")[0].slice(0, 20) || ({ note: "Note", area: "Area", line: "Guide line" } as const)[mk0.kind], this.sel, true); }
+        if (b) { path.createSpan({ text: "›" }); const c = crumb(b.name || "(no name)", { page: p.id, block: b.id }, !f); if (solo) this.renames(c, b.name, (v) => { b.name = v; }); }
+        else if (inh) { path.createSpan({ text: "›" }); crumb(inh.block.name, { page: p.id, block: inh.block.id }, true); }
+        if (f) { path.createSpan({ text: "›" }); crumb(label(f.item), this.sel, true); }
         // the header's actions (always in reach): copy for the agent, duplicate, delete, let go
-        const acts = head.createDiv({ cls: "vl-hacts" });
+        // one block: its name (a click renames it) and the way out on one line, its kind and the actions on the next
+        if (solo) this.btn(path, "x", "Let go (Esc)", () => this.choose(null)).addClass("vl-close");
+        const line = solo ? head.createDiv({ cls: "vl-cline" }) : head; if (solo) this.kindMenu(line, solo);
+        const acts = line.createDiv({ cls: "vl-hacts" });
         const refB: HTMLElement = this.btn(acts, "link", `Copy reference: one line that points at it, or at everything chosen (${keyText(keyOf("reference"))})`, () => this.copyReference(refB));
         const agB: HTMLElement = this.btn(acts, "clipboard-copy", "Copy for the agent: the reference, its JSON now, and a line for what to change", () => this.copyForAgent(agB));
         const one = !many.length && !mi.length && !this.sel?.mark ? (f?.item ?? b) : undefined;
@@ -4777,7 +4780,7 @@ class Editor {
             this.btn(acts, "copy", "Duplicate the screen", () => this.duplicate());
             this.btn(acts, "trash-2", "Delete the screen", () => this.edit(() => { this.doc.pages.splice(this.doc.pages.indexOf(p), 1); this.sel = null; }));
         }
-        if (this.sel) this.btn(acts, "x", "Let go (Esc)", () => this.choose(null)).addClass("vl-close");
+        if (this.sel && !solo) this.btn(acts, "x", "Let go (Esc)", () => this.choose(null)).addClass("vl-close");
         const body = P.createDiv({ cls: "vl-pbody" });
         const mk = this.mark();
         if (mk) this.markPanel(body, p, mk);
@@ -5478,14 +5481,14 @@ class Editor {
         const nb: Block = { id: uid(), name: k.name.split(" / ")[0], kind: k.id, x: 16 + safe.left, y: low + 8, w: W - 32 - safe.left - safe.right, h: 80, items: [] };
         this.blocks(p, true).push(nb); this.sel = { page: p.id, block: nb.id };
     }); }
+    kindMenu(h: HTMLElement, b: Block) {
+        const kind = this.kinds.find((k) => k.id === b.kind) ?? this.kinds[0];
+        const c = h.createEl("button", { cls: "vl-kchip", attr: { "aria-label": "Kind: what this part of the screen is" } });
+        const ki = c.createSpan({ cls: "vl-kindi" }); ki.style.setProperty("--k", kind.color); setIcon(ki, kind.icon ?? "square");
+        c.createSpan({ text: kind.name });
+        this.popMenu(c, (m) => { for (const k of this.kinds) m.addItem((mi) => mi.setTitle(k.name).setIcon(k.icon ?? "square").setChecked(k.id === b.kind).onClick(() => this.edit(() => { b.kind = k.id; }))); });
+    }
     blockPanel(body: HTMLElement, p: Page, b: Block) {
-        this.titleHead(body, b.name, (v) => { b.name = v; }, (h) => {
-            const kind = this.kinds.find((k) => k.id === b.kind) ?? this.kinds[0];
-            const c = h.createEl("button", { cls: "vl-kchip", attr: { "aria-label": "Kind: what this part of the screen is" } });
-            const ki = c.createSpan({ cls: "vl-kindi" }); ki.style.setProperty("--k", kind.color); setIcon(ki, kind.icon ?? "square");
-            c.createSpan({ text: kind.name });
-            this.popMenu(c, (m) => { for (const k of this.kinds) m.addItem((mi) => mi.setTitle(k.name).setIcon(k.icon ?? "square").setChecked(k.id === b.kind).onClick(() => this.edit(() => { b.kind = k.id; }))); });
-        });
         // an override: the frame's block it takes the place of, and the way back to it
         const l = this.layers(p).find((x) => x.block === b);
         if (l?.over) {
@@ -5495,13 +5498,14 @@ class Editor {
         }
         const pl = this.section(body, "Place");
         this.placeTool(pl, p, b);
-        this.seg(this.frow(pl, "Bars"), [["in", "Inside the safe area"], ["bleed", "Under them"]], b.bleed ? "bleed" : "in", (v) => { if (v === "bleed") b.bleed = true; else { delete b.bleed; const R = this.room(p, b); if (!inRoom(b, R)) clampTo(b, R, false); } });
+        const bars = this.seg(this.frow(pl, "Bars"), [["in", "Stay Clear"], ["bleed", "Go Under"]], b.bleed ? "bleed" : "in", (v) => { if (v === "bleed") b.bleed = true; else { delete b.bleed; const R = this.room(p, b); if (!inRoom(b, R)) clampTo(b, R, false); } });
+        ["Inside the safe area: clear of the status bar and the home bar", "Up to the screen's edge, under the status bar and the home bar"].forEach((t, i) => bars.children[i].setAttribute("aria-label", t));
         const it = this.section(body, "Items", true, { hint: String(b.items.length) });
         this.itemList(it, b, b.items);
-        this.addButtons(it, b, b.items, ["text", "rect", "img", "icon", "line", "row", "col", "ellipse"]);
+        this.addButtons(it, b, b.items, ["text", "rect", "img", "icon", "line", "row", "col"]);   // (a circle: a shape, then Circle)
         this.anchorNote(it, [b]);
         if (b.items.some((x) => x.type === "row" || x.type === "col" || x.type === "group")) this.actions(it, [["ungroup", "Ungroup all rows and columns", () => this.ungroupAll(p, [b])]]);
-        this.lookControls(this.section(body, "Look", true, { shut: !lookOn(b), hint: lookHint(b) }), b, { sides: true });
+        this.lookControls(this.section(body, "Look", true, { shut: true, hint: lookHint(b) }), b, { sides: true });
         const n = this.section(body, "Note", true, { shut: true, hint: b.note ? b.note.split("\n")[0].slice(0, 26) : "empty" });
         this.text(n, () => b.note ?? "", (v) => { if (v.trim()) b.note = v; else delete b.note; }, { area: true, placeholder: "What goes here, what is wrong (for the agent)" });
     }
@@ -5602,8 +5606,10 @@ class Editor {
             if (side === "l") b.x = room.l + d; else if (side === "r") b.x = room.r - b.w - d;
             else if (side === "t") b.y = room.t + d; else b.y = room.b - b.h - d;
         };
-        const dia = pl.createDiv({ cls: "vl-gdia" });
-        const k = Math.min(200 / H, 180 / W), ph = dia.createDiv({ cls: "vl-gphone" });
+        // an upright screen stands beside its numbers, a wide one lies over them
+        const side = H > W, box = side ? pl.createDiv({ cls: "vl-pside" }) : pl;
+        const dia = box.createDiv({ cls: "vl-gdia" }), col = side ? box.createDiv({ cls: "vl-psidec" }) : pl;
+        const k = side ? Math.min(122 / H, 62 / W) : Math.min(200 / H, 180 / W), ph = dia.createDiv({ cls: "vl-gphone" });
         Object.assign(ph.style, { width: `${W * k}px`, height: `${H * k}px` });
         for (const [side, v] of Object.entries(safe)) if (v) {
             const sa = ph.createDiv({ cls: `vl-gsafe is-${side}` });
@@ -5635,10 +5641,10 @@ class Editor {
             Object.assign(me.style, { left: `${b.x * k}px`, top: `${b.y * k}px`, width: `${b.w * k}px`, height: `${b.h * k}px` });
             const pr = ph.offsetLeft, pt = ph.offsetTop;
             tags.l.setText(String(gap.l())); tags.r.setText(String(gap.r())); tags.t.setText(String(gap.t())); tags.b.setText(String(gap.b()));
-            Object.assign(tags.l.style, { left: `${pr + (room.l + gap.l() / 2) * k}px`, top: `${pt + (b.y + b.h / 2) * k}px` });
-            Object.assign(tags.r.style, { left: `${pr + (b.x + b.w + gap.r() / 2) * k}px`, top: `${pt + (b.y + b.h / 2) * k}px` });
-            Object.assign(tags.t.style, { left: `${pr + (b.x + b.w / 2) * k}px`, top: `${pt + (room.t + gap.t() / 2) * k}px` });
-            Object.assign(tags.b.style, { left: `${pr + (b.x + b.w / 2) * k}px`, top: `${pt + (b.y + b.h + gap.b() / 2) * k}px` });
+            // the distances: halfway across each gap; on the small one, on the screen's edges
+            const cx = pr + (b.x + b.w / 2) * k, cy = pt + (b.y + b.h / 2) * k, at = (t: HTMLElement, x: number, y: number) => t.setCssStyles({ left: `${x}px`, top: `${y}px` });
+            at(tags.l, side ? pr : pr + (room.l + gap.l() / 2) * k, cy); at(tags.r, side ? pr + W * k : pr + (b.x + b.w + gap.r() / 2) * k, cy);
+            at(tags.t, cx, side ? pt : pt + (room.t + gap.t() / 2) * k); at(tags.b, cx, side ? pt + H * k : pt + (b.y + b.h + gap.b() / 2) * k);
         };
         // drag the block (or its corner) on the diagram: the same snapping and safe room as on the phone
         const drag = (el: HTMLElement, resize: boolean) => el.addEventListener("pointerdown", (e) => {
@@ -5657,13 +5663,13 @@ class Editor {
         drag(me, false); drag(grip, true);
         window.setTimeout(paint);
         // the numbers
-        const nums = pl.createDiv({ cls: "vl-nums is-four" });
+        const nums = col.createDiv({ cls: "vl-nums is-four" });
         this.num(nums, "X", () => b.x, (v) => { b.x = Math.round(v); });
         this.num(nums, "Y", () => b.y, (v) => { b.y = Math.round(v); });
         this.num(nums, "W", () => b.w, (v) => { b.w = Math.max(8, Math.round(v)); }, { min: 8 });
         this.num(nums, "H", () => b.h, (v) => { b.h = Math.max(8, Math.round(v)); }, { min: 8 });
-        // align: to an edge of the room, its middle, or fill its width / all of it
-        const al = pl.createDiv({ cls: "vl-align" });
+        // align: to an edge of the room, its middle; or fill its width, or all of it
+        const al = col.createDiv({ cls: "vl-align" });
         const A: [string, string, () => void][] = [
             ["align-horizontal-justify-start", "Align left", () => { b.x = room.l; }],
             ["align-horizontal-justify-center", "Centre across", () => { b.x = Math.round((room.l + room.r - b.w) / 2); }],
@@ -5672,14 +5678,16 @@ class Editor {
             ["align-vertical-justify-start", "Align top", () => { b.y = room.t; }],
             ["align-vertical-justify-center", "Centre down", () => { b.y = Math.round((room.t + room.b - b.h) / 2); }],
             ["align-vertical-justify-end", "Align bottom", () => { b.y = room.b - b.h; }],
-            ["|", "", () => {}],
-            ["move-horizontal", "Full width", () => { b.x = room.l; b.w = room.r - room.l; }],
-            ["maximize", "Fill the screen", () => { b.x = room.l; b.y = room.t; b.w = room.r - room.l; b.h = room.b - room.t; }],
         ];
         for (const [icon, label, act] of A) {
             if (icon === "|") { al.createSpan({ cls: "vl-alsep" }); continue; }
             this.icon(this.btn(al, icon, label, () => this.edit(act)), icon, label);
         }
+        const fill = col.createDiv({ cls: "vl-pfill" });
+        for (const [text, tip, act] of [
+            ["Full Width", "As wide as the screen's safe area", () => { b.x = room.l; b.w = room.r - room.l; }],
+            ["Fill", "Fill the screen's safe area", () => { b.x = room.l; b.y = room.t; b.w = room.r - room.l; b.h = room.b - room.t; }],
+        ] as [string, string, () => void][]) fill.createEl("button", { text, attr: { "aria-label": tip } }).addEventListener("click", () => this.edit(act));
         // the dragged numbers update the diagram too
         const live = dia.createSpan({ cls: "vl-gdlive" });
         this.liveText.set(live, () => { paint(); return ""; });
@@ -5809,27 +5817,29 @@ class Editor {
     }
     itemPanel(body: HTMLElement, b: Block, it: Item, top: boolean) {
         // the same order as a block: where it sits, then what it holds or looks like, then its note (the lock is in the header)
-        this.titleHead(body, label(it), null, (h) => { h.createSpan({ cls: "vl-kchip is-static", text: TYPE_NAME[it.type] }); });
+        this.titleHead(body, label(it), (h) => { h.createSpan({ cls: "vl-kchip is-static", text: TYPE_NAME[it.type] }); });
         this.placePanel(body, b, it, top);
         this.stylePanel(body, b, it);
         this.text(this.section(body, "Note", true, { shut: true, hint: it.note ? it.note.split("\n")[0].slice(0, 26) : "empty" }), () => it.note ?? "", (v) => { if (v.trim()) it.note = v; else delete it.note; }, { area: true, placeholder: "Why it is here, what to change (for the agent)" });
     }
     // a panel's title: the name (a click renames it, when it has one of its own), a chip beside it (its kind)
-    titleHead(body: HTMLElement, name: string, rename: ((v: string) => void) | null, chip: (h: HTMLElement) => void) {
+    titleHead(body: HTMLElement, name: string, chip: (h: HTMLElement) => void) {
         const h = body.createDiv({ cls: "vl-phead" });
-        const t = h.createEl(rename ? "button" : "span", { cls: "vl-ptitle", text: name || "(no name)" });
-        if (rename) {
-            t.setAttr("aria-label", "Rename");
-            t.addEventListener("click", () => {
-                const i = createEl("input", { cls: "vl-ptitlein", attr: { type: "text", spellcheck: "false", "aria-label": "Name" } });
-                i.value = name; t.replaceWith(i); i.focus(); i.select();
-                let done = false;
-                const fin = (keep: boolean) => { if (done) return; done = true; const v = i.value.trim(); if (keep && v && v !== name) this.edit(() => rename(v)); else this.drawPanel(); };
-                i.addEventListener("keydown", (k) => { k.stopPropagation(); if (k.key === "Enter") { k.preventDefault(); fin(true); } if (k.key === "Escape") { k.preventDefault(); fin(false); } });
-                i.addEventListener("blur", () => fin(true));
-            });
-        }
+        h.createSpan({ cls: "vl-ptitle", text: name || "(no name)" });
         chip(h);
+    }
+    // a name that a click turns into a field: Enter or a click elsewhere keeps it, Esc puts it back
+    renames(t: HTMLElement, name: string, rename: (v: string) => void) {
+        t.addClass("vl-rename"); t.setAttr("aria-label", "Rename");
+        t.addEventListener("click", (e) => {
+            e.stopImmediatePropagation();
+            const i = createEl("input", { cls: "vl-ptitlein", attr: { type: "text", spellcheck: "false", "aria-label": "Name" } });
+            i.value = name; t.replaceWith(i); i.focus(); i.select();
+            let done = false;
+            const fin = (keep: boolean) => { if (done) return; done = true; const v = i.value.trim(); if (keep && v && v !== name) this.edit(() => rename(v)); else this.drawPanel(); };
+            i.addEventListener("keydown", (k) => { k.stopPropagation(); if (k.key === "Enter") { k.preventDefault(); fin(true); } if (k.key === "Escape") { k.preventDefault(); fin(false); } });
+            i.addEventListener("blur", () => fin(true));
+        }, { capture: true });
     }
     stylePanel(body: HTMLElement, b: Block, it: Item) {
         if (it.type === "text") {
