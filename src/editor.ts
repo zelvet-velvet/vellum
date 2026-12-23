@@ -2866,13 +2866,16 @@ class Editor {
         body.scrollTop = keep;
         // beside the rail, its foot level with the button that opened it
         // (after an undo the rail is new and still empty: drawn first, or the window has no place)
-        if (!this.rail?.querySelector(".vl-devbtn")) this.drawRail();
+        if (!this.rail?.querySelector(".vl-devbtn")) { this.drawRail(); this.drawZoom(); }
         const btn = this.rail?.querySelector<HTMLElement>(".vl-devbtn");
         if (!Platform.isMobile && btn) {
             const rr = R.getBoundingClientRect(), br = btn.getBoundingClientRect(), rl = this.rail.getBoundingClientRect();
             w.style.left = `${rl.right - rr.left + 8}px`;
-            w.style.bottom = `${Math.max(8, rr.bottom - br.bottom)}px`;
-            w.style.maxHeight = `${Math.max(240, br.bottom - rr.top - 56)}px`;
+            // level with the button, or over the toolbar when it reaches as far as that
+            const tb = R.querySelector<HTMLElement>(".vl-zpill")?.getBoundingClientRect(), under = tb && tb.width && tb.left < rl.right + 8 + w.offsetWidth ? rr.bottom - tb.top + 8 : 0;
+            const foot = Math.max(8, rr.bottom - br.bottom, under);
+            w.style.bottom = `${foot}px`;
+            w.style.maxHeight = `${Math.max(240, rr.height - foot - 56)}px`;
             // dragged by its top bar: kept where it was put, inside the editor
             const at = this.devAt;
             if (at) { Object.assign(w.style, { left: `${at.x}px`, top: `${at.y}px`, bottom: "auto", maxHeight: `${Math.max(240, rr.height - at.y - 8)}px` }); }
