@@ -27,8 +27,8 @@ like this:
 4. **You answer.** Read the files again first: the user may have moved things since. Change only what a reference or a
    mark points at. Options are mock sub screens (section 3); a change to a real screen waits for review (`_before/`,
    section 3). Answer marks with marks of your own (section 6).
-5. **The user keeps or undoes** each change in the Map, keeps one option of each group, and you delete
-   that group's other options (section 3).
+5. **The user keeps or undoes** each change in the Map, keeps one option of each group; once they
+   accepted it in the real screen, you delete that group's options (section 3).
 6. **Build from the screens** (section 8) once the user says a screen is ready, or when they ask you to build their
    edits: in a design built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's History
    window), every screen they changed since the last build has a copy in `_edited/` (section 8, Edits to build). Ask
@@ -127,6 +127,8 @@ end of this file: place blocks inside them.
 | A web page | `"device": "custom-1440x900-web"`: the same, for a browser's page |
 | A tablet | `"device": "custom-820x1180-tablet"`: an 18 pt corner, an iOS bar, 24 / 20 safe areas |
 
+- Use only an `id` from the **Devices** table: any other is drawn as an iPhone Air. For a phone that isn't there take the
+  one of its size (an iPhone 15 is `iphone-16`) or a custom size; a design that has such an `id` already: tell the user.
 - A custom size says what it is with its end: `-window`, `-web`, `-tablet`, or nothing for a phone (`custom-400x860`: a
   40 pt corner, an iOS bar, 44 / 24 safe areas). Set `radius`, `bar` or `safe` only to differ from that.
 - `safeLand` is the same for landscape, if the app turns.
@@ -175,7 +177,8 @@ phone frame, next to the real screens, in the same format you will build from.
   - One question, one group. Options for the sort menu and options for the chart of the same screen are two groups,
     `"Sort menu"` and `"Chart"`, never one group of four. Two or three options in each, five at most.
   - Options in a group differ only in what the group names; the rest of the screen is the same in all of them, so the
-    difference is what the user sees. The whole screen in question: `"group": "Layout"`.
+    difference is what the user sees. The whole screen in question: `"group": "Layout"`. What
+    opens over the screen (a menu, a sheet) is shown open when the choice is about what is in it, and may cover other parts.
   - Every option in a group has the same `parent`: the real screen it is for, never another mock.
   - Name them `<Screen> · <group> · <what sets it apart>`: `Home · Sort menu · as chips`, `Home · Sort menu · as a list`.
     The user sees only the last part under each picture: "as chips" helps to choose, "option A" doesn't.
@@ -183,10 +186,16 @@ phone frame, next to the real screens, in the same format you will build from.
     from before without a group: add one when you next work on them.
 - Each is a whole screen. The user compares them in History, the editor and the **Map**, and keeps one of each group.
 - **The one kept becomes the real screen**: copy the screen to `_before/` (a change, as below), put the option's blocks
-  in it (the screen keeps its own `id`, `name`, `parent`, `link`; no `mock`, no `group`), then delete the files of
-  **that group's** options and take them out of `order`. The screen's other groups are still open: leave them, and put
-  what was just chosen into each of their options too, so they are compared on the screen as it now is. The user
-  reviews the changed screen as any change.
+  in it (the screen keeps its own `id`, `name`, `parent`, `link`; no `mock`, no `group`). Its blocks keep their `id`s;
+  a block's name changes only when it no longer says what the block is. Leave every option where it is, and tell the
+  user to accept or revert the screen in Vellum.
+- **Delete the options only after Accept**, so that a Revert loses nothing. Look when the user says so, and each time you
+  work on the design again:
+  - The screen's copy in `_before/` is still there: not decided yet. Delete nothing.
+  - The copy is gone and the screen has the choice in it: accepted. Delete the files of **that group's** options, the
+    kept one too, and take them out of `order`. The screen's other groups are still open: leave them, and put what was
+    chosen into each of their options, so they are compared on the screen as it now is.
+  - The copy is gone and the screen is as it was: reverted. The options stay; ask the user which one they want.
 
 ### A change to a screen that exists: it waits for review
 For "change it", change the real screen, and leave its old version where Vellum can show it:
@@ -194,6 +203,9 @@ For "change it", change the real screen, and leave its old version where Vellum 
   already there (that copy is the version the user last approved; keep it). Then edit the screen in place.
 - Every change of yours to a screen goes through this, whatever the reason: the user's request, a fix you make on your
   own, both at once. One copy covers them all; say in your reply what changed, so the user knows what Accept takes.
+- Two things need no copy: a change to a mock, and one to a screen's `marks` alone (a note is not part of the design,
+  so there is nothing to accept). But when the screen has a copy waiting, Revert takes notes added since away too: put a
+  question in your reply as well.
 - Never keep the old version in a temporary folder or anywhere else: Vellum can't see it, and the next session won't
   know it is there.
 - Vellum marks the screen **From the agent**; the user holds **B** to see it as it was, then accepts the change (the copy goes)
@@ -225,6 +237,8 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   end can also be a point, `[x, y]` from the top left of its block (or group). No `g dx dy w h` on it.
   - It can join items in rows and groups, and items or whole blocks elsewhere on the screen: put it in the block that is
     later in the list, which is drawn over the other. It isn't put in a `row` itself.
+  - A line chart is one `ellipse` a point and one `line` between each two, from middle to middle with no gap, all in one
+    `group`: `{"id": "seg-1", "type": "line", "from": "day-1:c", "to": "day-8:c", "gap": 0, "sw": 2, "fill": "accent"}`.
   - An id that is not on the screen draws a short stub: check for one after you rename or remove an item.
 - **On every `line`**, thin boxes too: `arrow` (`end`, `start`, `both`), `head` (`open`, `fill`, `dot`, `bar`), `headSize` (pt; by
   the thickness if left out), `dash` (`dash`, `dot`). A thin box ends at its right or its bottom.
@@ -234,6 +248,10 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 - **`align` and `valign` place the words apart from the anchor**, inside the text's own `w` and `h`: `align` `left center
   right`, `valign` `top middle bottom`. A box held at the top left with its words centred is `"g": "tl", "w": 120, "align":
   "center"`. Left out, the anchor decides across, and a box with a look and an `h` has its words in the middle.
+- **`pad` is the same on all four sides**, of a text and of a `row` or `col`. A text with a set `h` has its words in the middle
+  of that height, so there `pad` matters only at the left and right.
+- **Several `"w": "fill"` in one `row` share its width equally** (a switch's parts, the columns of a table), and `"h": "fill"` in
+  a `col` its height.
 - **Marks** are in screen points, anywhere on the screen.
 
 | Want | Use |
@@ -279,8 +297,9 @@ which is right only for what starts at the top left. Choose it by what the item 
   `align-self`), and `dx dy` the padding from that edge or corner. An item the user moved to the far side while its anchor
   stayed `tl` is still meant to sit where it is drawn: ask, or set the anchor that matches before you build.
 
-**Check the anchors before you finish**, in every file you wrote. Look at each item right in a block, rows, cols and groups
-too, and change it when:
+**Check the anchors before you finish**, in every file you wrote. Look at each item with an anchor of its own: those right
+in a block (a `row`, `col` or `group` is one too), and those in a `group`, where the group's `w h` counts instead of the
+block's. Change it when:
 - its `g` is on the left (`tl l bl`, or none) and its `dx` is more than half the block's `w`: it belongs to the right, or the middle;
 - its `g` is on the left and it has as much room at its left as at its right: it is centred, so `t c b` with `dx: 0`;
 - its `g` is at the top (`tl t tr`, or none), its `dy` is more than half the block's `h`, and nothing is above or below it: it
@@ -332,8 +351,8 @@ ask you to change that one thing. They can only do that to a part that is **its 
 - **References**: the user may paste `[Vellum/Remote/Home.json › Card (card-1)]`: the file, the block (and item) they
   mean, by name and `(id)`. Change only that. If the id isn't in the file, match the name, and say so.
 - **"Keep this mock: …"**: what **Copy "Keep This One"** in History copies: the option they chose, its file, its group and
-  screen, and the options not chosen. Put it in the real screen and delete that group's options, as section 3 says; the
-  screen's other groups stay.
+  screen, and the options not chosen. Put it in the real screen; that group's options go once the user has accepted it,
+  as section 3 says. The screen's other groups stay.
 - **Marks** are notes on the screen, never part of the design: read the user's (`marks` on a page), and answer with your
   own, `"by": "agent"`: a `note` pinned at `x y`, an `area` (`w h`), a guide `line`.
 - A mark's `color` tells the user what it is at a glance: `yellow` (the default) a remark, `red` a problem or something

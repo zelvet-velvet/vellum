@@ -168,7 +168,7 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 1. 請 agent 為某個畫面提出兩到三個方案，以標示 `"mock": true` 的子畫面寫入，並以 `group` 註明是哪個部分的方案（例如「Sort menu」）
 2. 各處皆標示 **Mock**：Map 中為虛線外框與專屬顏色，列表中有標籤，頂列的 **N mocks to choose** 可依序開啟每個方案
 3. 於 **Show** 逐一切換（<kbd>←</kbd> <kbd>→</kbd>），或於 **History → Mocks** 並排比較，一次一組：同一畫面的排序選單與圖表可各有方案，分開比較
-4. 說明要保留哪一個。agent 將其覆蓋到正式畫面（舊版本存於 `_before/`，等你選擇 **Accept**），並刪除同組的其他方案
+4. 說明要保留哪一個。agent 將其覆蓋到正式畫面（舊版本存於 `_before/`，等你選擇 **Accept**），你接受後才刪除該組的方案
 </details>
 
 <sub>[Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) 與 Ledgerline 的畫面皆以此方式與 Claude Code 協作設計。</sub>
