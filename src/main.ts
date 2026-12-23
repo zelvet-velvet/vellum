@@ -216,7 +216,7 @@ class VellumSettings extends PluginSettingTab {
     by<E extends HTMLElement>(el: E, ctl: HTMLElement): E { const id = ctl.parentElement?.querySelector(".vls-name > span")?.id; if (id) el.setAttr("aria-labelledby", id); return el; }
     // a row: an icon, its name, a few words (the whole story on hover: tip), its control
     row(parent: HTMLElement, name: string, desc = "", icon = "", tip = ""): HTMLElement {
-        const r = parent.createDiv({ cls: "vls-row" });
+        const r = parent.createDiv({ cls: "vls-row" + (desc ? "" : " is-bare") });
         const ic = r.createDiv({ cls: "vls-ricon" }); if (icon) setIcon(ic, icon);
         const l = r.createDiv({ cls: "vls-label" });
         const n = l.createDiv({ cls: "vls-name" }).createSpan({ text: name, attr: { id: `vls-n${++this.names}` } });
