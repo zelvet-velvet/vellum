@@ -1447,12 +1447,16 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 
 /* Export: its window, and the place a picture is drawn in (out of sight, at its real size) */
 .vl-expwin { width: 320px; }
-.vl-expwin .vl-devwinb { padding-bottom: 8px; }
-.vl-expwin .vl-sec { padding: 8px 0 2px; }
-.vl-expwin .vl-secb { gap: 0; }
-.vl .vl-expwin .vl-frow { min-height: 28px; }
-.vl .vl-expwin .vl-frow.is-switch { grid-template-columns: minmax(0, 1fr) auto; }
-.vl-explist { max-height: 180px; overflow-y: auto; margin-top: 6px; }
+.vl-expwin .vl-devwinb { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 12px; }
+.vl .vl-expwin .vl-frow { grid-template-columns: 16px 64px minmax(0, 1fr); min-height: 28px; }
+.vl-expi { display: flex; order: -1; color: var(--text-muted); --icon-size: 15px; } .vl-expwin .vl-frowl { color: var(--text-normal); }
+.vl .vl-expwin .vl-seg2 { height: 28px; box-sizing: border-box; border-radius: 7px; } .vl .vl-expwin .vl-seg2 > button { height: 22px; padding: 0 2px; border-radius: 5px; }
+.vl-expwith { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 4px; }
+.vl .vl-expwith > button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 4px; min-width: 0; border: 1px solid var(--background-modifier-border); border-radius: 7px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); --icon-size: 13px; }
+.vl .vl-expwith > button:hover { color: var(--text-normal); border-color: var(--background-modifier-border-hover); }
+.vl .vl-expwith > button.is-on { border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); color: var(--text-normal); }
+.vl-expwith span { display: flex; white-space: nowrap; }
+.vl-explist { flex: none; max-height: 180px; overflow-y: auto; }
 .vl .vl-exprow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .vl .vl-exprow:hover { background: var(--background-modifier-hover); }
 .vl .vl-exprow.is-on { color: var(--text-normal); }

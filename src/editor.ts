@@ -2560,35 +2560,39 @@ class Editor {
             const g = at.createDiv({ cls: "vl-seg2" });
             for (const [v, text, tip] of opts) { const b = g.createEl("button", { cls: v === on ? "is-on" : "", attr: { "aria-label": tip ?? text, "aria-pressed": String(v === on) } }); b.createSpan({ text }); b.addEventListener("click", () => to(v)); }
         };
-        const sw = (label: string, on: boolean, to: (v: boolean) => void) => { const c = this.frow(sec, label); c.parentElement?.addClass("is-switch"); new ToggleComponent(c).setValue(on).onChange(to).toggleEl.setAttr("aria-label", label); };
-        let sec = this.section(body, "File");
-        pick(sec, [["png", "PNG", "Pictures"], ["json", "JSON", "The design as data, in one file"]], x.kind, (v) => set({ kind: v as ExpCfg["kind"], ...(v === "json" && x.what === "map" ? { what: "all" as const } : {}) }));
-        sec = this.section(body, "Screens");
-        pick(sec, [["one", "This one", this.current()?.name], ["some", "Several"], ["all", "Every"], ...(json ? [] : [["map", "Map", "The Map as one picture"] as [string, string, string]])], x.what, (v) => {
+        // a choice on one line: its icon, its name, the options
+        const row = (icon: string, label: string) => { const c = this.frow(body, label); setIcon(c.parentElement!.createSpan({ cls: "vl-expi" }), icon); return c; };
+        pick(row("file", "File"), [["png", "PNG", "Pictures"], ["json", "JSON", "The design as data, in one file"]], x.kind, (v) => set({ kind: v as ExpCfg["kind"], ...(v === "json" && x.what === "map" ? { what: "all" as const } : {}) }));
+        pick(row("smartphone", "Screens"), [["one", "One", `The one on show: ${this.current()?.name ?? "none"}`], ["some", "Several", "The ones you tick"], ["all", "Every", "Every screen"], ...(json ? [] : [["map", "Map", "The Map as one picture"] as [string, string, string]])], x.what, (v) => {
             if (v === "some" && !this.expIds.size) { const c = this.current(); if (c) this.expIds.add(c.id); }
             set({ what: v as ExpCfg["what"] });
         });
         if (x.what === "some") {
-            const l = sec.createDiv({ cls: "vl-explist" });
+            const l = body.createDiv({ cls: "vl-explist" });
             for (const p of this.order()) {
                 const on = this.expIds.has(p.id), b = l.createEl("button", { cls: "vl-exprow" + (on ? " is-on" : ""), attr: { role: "checkbox", "aria-checked": String(on) } });
                 setIcon(b.createSpan({ cls: "vl-expck" }), on ? "square-check" : "square"); b.createSpan({ text: p.name + (p.mock ? " · mock" : "") });
                 b.addEventListener("click", () => { if (on) this.expIds.delete(p.id); else this.expIds.add(p.id); const at = l.scrollTop; this.drawExport(true); this.expWin?.querySelector(".vl-explist")?.scrollTo(0, at); });
             }
         }
-        sec = this.section(body, "With");
-        if (!json) pick(this.frow(sec, "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(x.scale), (v) => set({ scale: Number(v) }));
-        if (!json && x.what !== "map") { sw("Device frame", x.frame, (v) => set({ frame: v })); sw("Status bar", x.bars, (v) => set({ bars: v })); }
-        if (x.what !== "map") sw("Notes", x.notes, (v) => set({ notes: v }));
-        if (x.what === "all" || x.what === "map") sw(json ? "Mocks and drafts" : "Mocks", x.mocks, (v) => set({ mocks: v }));
-        else if (json) sw("Drafts", x.mocks, (v) => set({ mocks: v }));
+        if (!json) pick(row("scaling", "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(x.scale), (v) => set({ scale: Number(v) }));
+        // what goes in, each on or off
+        const withs = body.createDiv({ cls: "vl-expwith" });
+        const sw = (icon: string, label: string, tip: string, on: boolean, to: (v: boolean) => void) => {
+            const b = withs.createEl("button", { cls: on ? "is-on" : "", attr: { "aria-label": tip, "aria-pressed": String(on) } });
+            setIcon(b.createSpan(), icon); b.createSpan({ text: label }); b.addEventListener("click", () => to(!on));
+        };
+        if (!json && x.what !== "map") { sw("frame", "Frame", "The device's frame round each screen", x.frame, (v) => set({ frame: v })); sw("signal", "Status Bar", "The clock and the status icons", x.bars, (v) => set({ bars: v })); }
+        if (x.what !== "map") sw("message-square", "Notes", "The notes and marks on the screens", x.notes, (v) => set({ notes: v }));
+        if (x.what === "all" || x.what === "map") sw("git-fork", "Mocks", json ? "Mock screens and drafts too" : "Mock screens too", x.mocks, (v) => set({ mocks: v }));
+        else if (json) sw("git-fork", "Drafts", "Drafts too", x.mocks, (v) => set({ mocks: v }));
         // what comes out, and where to
         const pages = this.expPages(), n = json || x.what === "map" ? Math.min(1, pages.length) : pages.length, foot = w.createDiv({ cls: "vl-expfoot" });
         foot.createDiv({ cls: "vl-frameinfo", text: !n ? "No screens to export." : `${n} ${n === 1 ? "file" : "files"} into ${this.expDir()}` });
         const acts = foot.createDiv({ cls: "vl-acts" });
         const act = (icon: string, text: string, to: "vault" | "disk" | "copy", tip: string) => { const b = acts.createEl("button", { cls: "vl-act" + (to === "vault" ? " mod-cta" : ""), attr: { "aria-label": tip } }); setIcon(b.createSpan(), icon); b.appendText(text); b.disabled = !n || this.expBusy; b.addEventListener("click", () => { void this.runExport(to); }); };
         act("folder-down", "Save", "vault", `Save in the vault, in ${this.expDir()}. A file of the same name there is replaced`);
-        if (canPick(R.win)) act("hard-drive-download", "Save as", "disk", "Save on the computer: choose where");
+        if (canPick(R.win)) act("hard-drive-download", "Save As", "disk", "Save on the computer: choose where");
         if (n === 1) act("copy", "Copy", "copy", json ? "Copy the JSON" : "Copy the picture");
         body.scrollTop = keep;
         const btn = this.bar?.querySelector<HTMLElement>(".vl-expbtn");
