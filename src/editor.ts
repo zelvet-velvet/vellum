@@ -2865,6 +2865,8 @@ class Editor {
         w.addClass("is-device"); this.devicePanel(body, p);
         body.scrollTop = keep;
         // beside the rail, its foot level with the button that opened it
+        // (after an undo the rail is new and still empty: drawn first, or the window has no place)
+        if (!this.rail?.querySelector(".vl-devbtn")) this.drawRail();
         const btn = this.rail?.querySelector<HTMLElement>(".vl-devbtn");
         if (!Platform.isMobile && btn) {
             const rr = R.getBoundingClientRect(), br = btn.getBoundingClientRect(), rl = this.rail.getBoundingClientRect();

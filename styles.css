@@ -1407,7 +1407,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-foside .vl-num .vl-numv { justify-content: flex-end; }
 .vl .vl-foside .vl-num.is-changed { padding-right: 22px; } .vl .vl-foside .vl-foback { bottom: 9px; right: 4px; }
 .vl .vl-fo > .vl-frow { grid-template-columns: 82px minmax(0, 1fr); margin-top: 8px; }
-.vl .vl-fo > .vl-frow .vl-seg2 > button { height: 22px; }
+.vl .vl-fo > .vl-frow .vl-seg2 > button { height: 22px; padding: 0 2px; gap: 4px; }
 .vl-fo > .vl-frameinfo { margin: 8px 0 4px; }
 .vl .vl-custom .vl-kindsel { height: 28px; font-size: var(--font-ui-smaller); }
 
