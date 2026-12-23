@@ -18,16 +18,35 @@ debugging, `scripts/cdp.mjs`). The user may be working in Obsidian: ask before a
 - Find what to click with an `eval` that reads `getBoundingClientRect()`, never from old coordinates: the window size
   changes. `cdp.mjs` coordinates are CSS pixels; its screenshots are device pixels (×1.25 on this machine).
 
+## The cards
+The five big pictures (`assets/cards/`) are real screenshots of the editor on the banner's belt, with a headline in
+normal text (not pixel letters: hard to read). `python3 scripts/readme-cards.py <folder of captures> [card ...]` makes
+them; the headlines are at the top of the script. Never draw a stand-in for the editor: only the scenery is drawn.
+
+The design is CuttingBoard, theme `tomato`, in a throwaway copy inside a test vault; sample changes and mocks go in the
+copy only. Editor in Dark, both side panels closed unless the card shows one, the page in Fit. The window itself is
+never resized: `Emulation.setDeviceMetricsOverride` sets the size (`deviceScaleFactor: 2`), and
+`Emulation.clearDeviceMetricsOverride` gives it back, in a `finally`.
+
+| Capture | Size | State |
+| :--- | :--- | :--- |
+| `editor.png` | 1120 × 680 | Edit, Tray flyout, its **Features** block chosen, the settings panel open |
+| `review.png` | 1120 × 680 | One change in `_before/`, History folded into its bar on **After** |
+| `mocks.png` | 1120 × 680 | History on **Mocks**, three options in one group |
+| `map.png` | 1360 × 826 | Map, **Full**, nothing waiting for review (at 1120 the names hide) |
+| `colours.png` | clip | The Colours window, clipped 1 px inside its edge |
+| `theme-<name>.png` | clip | `.vl-screen` in Show, Fit, 1120 × 680, once per theme (tomato, oak, aluminium, night, ink) |
+
+`assets/editor.png` and `assets/map.png` are the pictures before the cards; older READMEs still show them.
+
 ## The shots
 All dark Obsidian theme, light screens. Images in `assets/`, the same file names, both READMEs' captions updated.
 
 | File | What it shows | How |
 | :--- | :--- | :--- |
 | `screens/debt.png` `invest.png` `log.png` `goals.png`, `mix.png` | The top row (Debt, Invest, Log, Goals) and the Mix screen beside its JSON in "With your agent" | `node scripts/shots/phones.mjs "Vellum ·" scripts/shots/light.js <outdir> Debt Invest Log Goals Mix`: each in Show, Fit, phone only, at double resolution, all the same size |
-| `editor.png` | The whole editor: screens list with **Corner, bar, safe areas** open under Device, the phone, a chosen block's panel | Holdings, Edit, no overlays, choose the holdings list block; full-window shot |
 | `overlay.png` | An overlay **in use**, on the big list in the middle (what readers see first) | Holdings; Overlays → Columns: 3, margin 16, gutter 12. The list's prices don't quite sit on column 2, so for the shot: copy `Holdings.json` to the scratchpad, set the list block's price and % texts (`g` `tl`, `dx` 150–290, no `fill`) to `"g": "tr", "dx": 136`, take the shot, copy the backup back and check its `md5sum`. Choose the names, prices and values (click VOO twice, Shift+click the rest, **one click per `cdp.mjs` run**). Clip round phone and toolbar |
 | `show.png` | Show: the way here above, arrows beside | Holdings in Show; **the same clip size as `overlay.png`** |
-| `map.png` | Every screen as a tree | Map view, full window |
 | `agent.png` | A terminal conversation above the editor | Below |
 
 Shift+click: `{"drag":[x,y,x,y,8]}` (modifier 8 = Shift). A long step list can hang mid-drag and leave the mouse held:

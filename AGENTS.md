@@ -31,6 +31,7 @@ GitHub runs check, lint and build on every PR (`.github/workflows/check.yml`). R
 | `scripts/readme-art.py` | The README's pixel icons |
 | `scripts/readme-banner.py` | The README's banner (`assets/banner.svg`) |
 | `scripts/readme-nav.py` | The README's link row and the language and badge row under the banner: one-row tables of linked pictures (`assets/nav/`) |
+| `scripts/readme-cards.py` | The README's cards (`assets/cards/`): real screenshots of the editor on the banner's belt |
 | `scripts/cdp.mjs` | Drives a running Obsidian for tests and screenshots |
 | `scripts/shots/` | Helpers for the README's screenshots (see the `vl-readme-shots` skill) |
 

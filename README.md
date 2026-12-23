@@ -12,7 +12,7 @@ Lay out an app's screens on a real device frame, in your vault: no design app, n
 - **Point and ask**: copy a block for the agent in one click, say what to change, watch the phone update.
 - **The whole flow**: the Map shows how the screens connect, so you and the agent work out the app's logic, not just its pixels.
 
-<p align="center"><img src="assets/editor.png" alt="The Vellum editor: the design at the top left with its drop-down, the screens list with the device at its foot, the phone with the holdings list chosen, its place and items in the panel on the right"></p>
+<p align="center"><img src="assets/cards/editor.png" alt="Point at it. Then ask. The Vellum editor: a small tray window with its Features block chosen, the block's place, size and items in the panel on the right"><br><sub>The screens in these pictures are <a href="https://github.com/zelvet-velvet/CuttingBoard">CuttingBoard</a>, a Windows app for the Magic Trackpad, laid out in Vellum.</sub></p>
 
 <table>
   <tr>
@@ -72,9 +72,15 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 - <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **History** (<kbd>Tab</kbd>) has every change waiting, your own edits and the mocks, a tab each: a change as two pictures, before and after, and mocks side by side. Click **Before** or **After** and the window folds into a bar over the stage, so you see it on the screen itself and step through the changes there (<kbd>Tab</kbd> brings the window back); **Undo Last** takes the last step back.
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options as sub screens, keep the one you like.
 
+<p align="center"><img src="assets/cards/review.png" alt="See it first. Then accept. The History bar over the screen, on After: the block the agent changed is ringed in yellow, with Revert and Accept beside"><br><sub><b>Review</b>: <b>Before</b> and <b>After</b> on the screen itself, then <b>Accept</b> or <b>Revert</b> (an example change)</sub></p>
+
+<p align="center"><img src="assets/cards/mocks.png" alt="Three ideas. Keep one. The History window on Mocks: a list, tiles and a map of the same window side by side"><br><sub><b>Mocks</b>: the options of one question side by side; <b>Copy &quot;Keep This One&quot;</b> tells the agent (example options)</sub></p>
+
 ### See the whole app, and what changed
 
-<p align="center"><img src="assets/map.png" alt="The map: the Invest screen and the screens it opens as a tree; two Holdings options tagged Mock, Mix tagged Changed, Watchlist and Alerts tagged Edited"><br><sub><b>Map</b>: every screen as a tree, joined by how you get there; tags show mocks, the agent's changes and your edits; a click opens one</sub></p>
+<p align="center"><img src="assets/cards/map.png" alt="Every screen, one map. The Map: the tray window at the top, the seven pages it opens under it, and five more under those"><br><sub><b>Map</b>: every screen as a tree, joined by how you get there; a click opens one</sub></p>
+
+<p align="center"><img src="assets/cards/themes.png" alt="One design. Five themes. The Colours window beside the same screen in Tomato, Oak, Aluminium, Night and Ink, and an empty place for your own"><br><sub><b>Themes</b>: a design's colours by name; pick a theme and every screen follows</sub></p>
 
 - <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map and Show**: the screens as a tree, or one at a time as a preview with <kbd>←</kbd> <kbd>→</kbd> to the next.
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
