@@ -2641,6 +2641,7 @@ class Editor {
                 const el = this.pic(x.p, tw), scr = el.querySelector<HTMLElement>(".vl-screen"); scr?.style.removeProperty("transform"); scr?.style.setProperty("zoom", String(tw / W));
                 x.fig.appendChild(el); this.crispAt(el);
             }
+            joinLines(row);   // drawn before they were in the window: attached lines find their ends now
             const on = cards.find((x) => x.p.id === id)?.card; if (on && on.offsetTop + on.offsetHeight > row.offsetTop + row.scrollTop + h) row.scrollTop = on.offsetTop - row.offsetTop;
         });
     }
@@ -3267,6 +3268,7 @@ if (!fits) z.addClass("is-out");
         };
         for (const p of childrenOf(pages)) row(p, 0);
         for (const p of pages) row(p, 0);   // anything left (a loop) as a main page
+        joinLines(box);   // the pictures' attached lines, once they are in the window
         const na = box.createEl("button", { cls: "vl-act vl-newp" }); setIcon(na.createSpan(), "plus"); na.appendText("New Screen");
         na.addEventListener("click", () => this.addPage());
         // the device: one button at the list's foot, its settings in the right panel (set once per app)
@@ -3510,6 +3512,7 @@ if (!fits) z.addClass("is-out");
         const rr = R.getBoundingClientRect(), wr = row.getBoundingClientRect(), br = this.rail.getBoundingClientRect();
         if (Platform.isMobile) { box.style.left = `${(rr.width - W) / 2 - 8}px`; box.style.top = `${Math.max(56, (rr.height - box.offsetHeight) / 2)}px`; }
         else { box.style.left = `${beside ? Math.max(8, beside.getBoundingClientRect().left - rr.left - box.offsetWidth - 10) : br.right - rr.left + 10}px`; box.style.top = `${Math.max(8, Math.min(rr.height - box.offsetHeight - 8, wr.top - rr.top - 40))}px`; }
+        joinLines(box);
     }
     unpeek() { this.root?.querySelectorAll(".vl-peek").forEach((e) => e.remove()); }
     // a screen drawn small, as it looks (no frames)
