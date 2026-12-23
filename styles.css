@@ -566,7 +566,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vls-tabt { display: inline-flex; flex-direction: column; }   /* as wide as in bold, so nothing moves */
 .vls-tabt::after { content: attr(data-t); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; user-select: none; }
 /* a card of rows under its heading. A row: icon, name, a few words, its control; every control starts and ends level */
-.vls-scroll > * { width: 100%; box-sizing: border-box; max-width: 760px; margin-left: auto; margin-right: auto; }
+.vls-scroll > *, .vls-still > * { width: 100%; box-sizing: border-box; max-width: 760px; margin-left: auto; margin-right: auto; }
 .vls-sec { margin-bottom: 14px; }
 .vls-sech { margin: 0 2px 6px; font-size: var(--font-ui-smaller); font-weight: 600; line-height: 16px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); }
 .vls-box { border: 1px solid var(--vls-line); border-radius: 8px; background: var(--background-secondary); overflow: clip; }
