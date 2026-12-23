@@ -571,23 +571,7 @@ class VellumSettings extends PluginSettingTab {
     editorTheme(c: HTMLElement) {
         const s = this.plugin.settings, themes = s.uiThemes, names = Object.keys(themes), part = this.uiShown();
         const card = c.createDiv({ cls: "vls-card vls-studio is-editor" });
-        const bar = card.createDiv({ cls: "vls-sbar" });
         const use = (k: string) => { s.uiTheme = k; this.uiPart = k; this.queueLook(); this.display(); };
-        this.themeChips(bar, names, part, {
-            tip: "Your Obsidian theme's colours, with any you change here",
-            taken: (n) => n in themes,
-            pick: use,
-            rename: (n, to) => {
-                s.uiThemes = Object.fromEntries(Object.entries(themes).map(([k, v]) => [k === n ? to : k, v]));
-                if (s.uiTheme === n) s.uiTheme = to;
-                const d = this.uiDrafts.get(n); if (d) { this.uiDrafts.delete(n); this.uiDrafts.set(to, d); }
-                this.uiPart = to; this.queueLook(); this.display();
-            },
-            copy: (n, to) => { themes[to] = { ...themes[n] }; use(to); },
-            drop: (n) => { delete themes[n]; this.uiDrafts.delete(n); if (s.uiTheme === n) s.uiTheme = ""; this.uiPart = undefined; this.queueLook(); this.display(); },
-            // a new theme starts as the colours shown now
-            add: (n) => { themes[n] = { ...uiColoursOf(s, part), ...this.uiDrafts.get(part) }; use(n); },
-        });
         // the preview stays in view (on top, or on the left on a wide pane); the colours, by group, scroll on their own
         c.addClass("is-fill");
         const split = card.createDiv({ cls: "vls-edsplit" });
@@ -610,6 +594,22 @@ class VellumSettings extends PluginSettingTab {
         this.swatches(edList, blurb, [["", groups]],
             [["text", "panels", 4.5, "Panels"], ["text", "field", 4.5, "Input boxes"], ["muted", "panels", 3, "Panels"], ["onaccent", "accent", 3, "Accent"]], changed, edDemo, "Obsidian", !part);
         const cb = edList.querySelector<HTMLElement>(".vls-colbar")!, msg = cb.firstElementChild as HTMLElement;
+        // the themes under the preview, at the head of the row that says what the colours do
+        cb.prepend(this.themeChips(cb, names, part, {
+            tip: "Your Obsidian theme's colours, with any you change here",
+            taken: (n) => n in themes,
+            pick: use,
+            rename: (n, to) => {
+                s.uiThemes = Object.fromEntries(Object.entries(themes).map(([k, v]) => [k === n ? to : k, v]));
+                if (s.uiTheme === n) s.uiTheme = to;
+                const d = this.uiDrafts.get(n); if (d) { this.uiDrafts.delete(n); this.uiDrafts.set(to, d); }
+                this.uiPart = to; this.queueLook(); this.display();
+            },
+            copy: (n, to) => { themes[to] = { ...themes[n] }; use(to); },
+            drop: (n) => { delete themes[n]; this.uiDrafts.delete(n); if (s.uiTheme === n) s.uiTheme = ""; this.uiPart = undefined; this.queueLook(); this.display(); },
+            // a new theme starts as the colours shown now
+            add: (n) => { themes[n] = { ...uiColoursOf(s, part), ...this.uiDrafts.get(part) }; use(n); },
+        }));
         const reset = cb.createEl("button", { text: "Reset", attr: { "aria-label": "Back to the colours last saved" } });
         const save = cb.createEl("button", { cls: "mod-cta", text: "Save" });
         state = () => { const on = this.uiDrafts.has(part); reset.toggle(on); save.toggle(on); if (on) msg.setText("Colours changed"); else if (msg.getText() === "Colours changed") msg.setText(blurb); };
