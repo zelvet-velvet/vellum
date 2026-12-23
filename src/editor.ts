@@ -1498,7 +1498,8 @@ class Editor {
         // A scope of the editor's, on top while its window has the focus, takes Esc first and gives it to the editor
         if (R.win !== window && !Platform.isMobile) {
             const app = this.plugin.app, scope = new Scope(app.scope);
-            scope.register([], "Escape", (e) => { if (R.isConnected) run(e); return false; });
+            // (a field being typed in hears it itself: Esc puts its old value back)
+            scope.register([], "Escape", (e) => { const t = R.doc.activeElement; if (t && R.contains(t) && t.matches("input, textarea, select, [contenteditable]")) return true; if (R.isConnected) run(e); return false; });
             let on = false;
             const push = () => { if (!on && R.isConnected) { app.keymap.pushScope(scope); on = true; } };
             const pop = () => { if (on) { app.keymap.popScope(scope); on = false; } };
@@ -5040,6 +5041,8 @@ if (!fits) z.addClass("is-out");
     handle(e: KeyboardEvent): boolean {
         const typing = (e.target as HTMLElement).closest("input, textarea, select, [contenteditable]");
         const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), c = comboOf(e), is = (id: string) => c !== "" && c === keyOf(id);
+        // a number box with the focus: the arrows and Enter are its own (up and down step it), never a nudge of the block
+        if (!mod && !e.altKey && (e.key.startsWith("Arrow") || e.key === "Enter") && (e.target as HTMLElement).matches(".vl-num")) return false;
         const editing = !this.v.show && !this.v.map;
         if (!typing && this.histKey(e, c)) return true;
         if (this.histOld && !this.histWin?.contains(e.target as Node) && !["Shift", "Control", "Alt", "Meta"].includes(e.key) && !is("before")) this.histSee(false);   // (a copy: no key edits it)
@@ -5345,6 +5348,13 @@ if (!fits) z.addClass("is-out");
         show();
         this.liveText.set(vt, () => fmt(get()));   // a drag elsewhere (the phone, the diagram) updates it
         const apply = (v: number) => { set(+clamp(Math.round(v / st) * st).toFixed(6)); this.draftPut(); this.drawPages(); this.drawBar(); show(); this.livePanel(); };
+        // ↑ ↓: a step, with Shift ten; a run of presses under a second apart is one undo step (as a nudge)
+        const arrow = (k: KeyboardEvent) => {
+            if ((k.key !== "ArrowUp" && k.key !== "ArrowDown") || k.ctrlKey || k.metaKey || k.altKey) return false;
+            k.preventDefault(); k.stopPropagation(); apply(get() + (k.key === "ArrowUp" ? 1 : -1) * st * editCfg.arrow * (k.shiftKey ? 10 : 1));
+            return true;
+        };
+        let run: { at: number; past: number } | null = null;
         // typing: the value becomes a field
         const type = () => {
             if (w.querySelector("input")) return;
@@ -5360,14 +5370,19 @@ if (!fits) z.addClass("is-out");
                 this.liveText.set(vt, () => fmt(get()));
             };
             i.addEventListener("input", () => { const n = Number(i.value.replace(",", ".")); if (i.value.trim() !== "" && !Number.isNaN(n)) apply(n); });
-            i.addEventListener("keydown", (k) => { k.stopPropagation(); if (k.key === "Enter") { k.preventDefault(); fin(true); w.focus(); } if (k.key === "Escape") { k.preventDefault(); fin(false); w.focus(); } });
+            i.addEventListener("keydown", (k) => { k.stopPropagation(); if (arrow(k)) { i.value = fmt(get()); i.select(); return; } if (k.key === "Enter") { k.preventDefault(); fin(true); w.focus(); } if (k.key === "Escape") { k.preventDefault(); fin(false); w.focus(); } });
             i.addEventListener("blur", () => fin(true));
         };
         w.addEventListener("click", (e) => { if (!(e.target as HTMLElement).closest(".vl-arrows")) type(); });
         w.addEventListener("keydown", (k) => {
             if (k.target !== w) return;
             if (k.key === "Enter") { k.preventDefault(); type(); }
-            else if (k.key === "ArrowUp" || k.key === "ArrowDown") { k.preventDefault(); k.stopPropagation(); this.begin(); apply(get() + (k.key === "ArrowUp" ? 1 : -1) * st * editCfg.arrow * (k.shiftKey ? 10 : 1)); this.end(); }
+            else {
+                const before = this.snap(), n = this.past.length, now = Date.now(), join = !!run && now - run.at < 1000 && n === run.past;
+                if (!arrow(k)) return;
+                this.commit(before, false, join ? "none" : "design");
+                run = join ? { past: n, at: now } : this.past.length > n ? { past: this.past.length, at: now } : null;
+            }
         });
         this.numberExtras(w, null, name, get, set, { ...o, refresh: show, anyPointer: true, arrows: false });
         return w;
