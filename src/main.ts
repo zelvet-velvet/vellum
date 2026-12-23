@@ -949,8 +949,8 @@ class VellumSettings extends PluginSettingTab {
             far.toggle(ms.far !== "hide"); far.setCssStyles({ borderTopWidth: `${ms.weight}px`, borderColor: edge, opacity: ms.far === "faint" ? "0.45" : "1" });
         };
     }
-    snapping(c: HTMLElement) {
-        const s = this.plugin.settings, sn = s.snap, ms = s.measure, paint = this.snapPreview(c), done = () => { this.save(); paint(); };
+    snapping(c: HTMLElement, top: HTMLElement) {
+        const s = this.plugin.settings, sn = s.snap, ms = s.measure, paint = this.snapPreview(top), done = () => { this.save(); paint(); };
         const sp = this.card(c, "Snapping");
         this.toggle(this.row(sp, "Snap", "Hold Alt to drag without it", "magnet", "Blocks and items snap to the lines near them. The magnet under the phone switches it too."), sn.on, (v) => { sn.on = v; rest.toggleClass("is-off", !v); done(); });
         const rest = sp.createDiv({ cls: "vls-rest" + (sn.on ? "" : " is-off") });
@@ -975,8 +975,8 @@ class VellumSettings extends PluginSettingTab {
         paint();
     }
     // Snapping & Measure → Exact Numbers: the numbers behind measure's choices
-    exact(c: HTMLElement) {
-        const s = this.plugin.settings, ms = s.measure, paint = this.snapPreview(c), done = () => { this.save(); paint(); }, box = this.card(c);
+    exact(c: HTMLElement, top: HTMLElement) {
+        const s = this.plugin.settings, ms = s.measure, paint = this.snapPreview(top), done = () => { this.save(); paint(); }, box = this.card(c);
         const slide = (name: string, desc: string, icon: string, unit: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void) => this.range(this.row(box, name, desc, icon), get(), unit, (v) => { set(v); done(); }, min, max, step);
         const stripe = (v: () => void) => { v(); if (ms.stripes !== "off") ms.stripes = "custom"; };
         slide("Faded Content", "How much of it shows", "sun-dim", "%", 10, 90, 5, () => ms.dim, (v) => { ms.dim = v; });
@@ -1004,10 +1004,12 @@ class VellumSettings extends PluginSettingTab {
         const c = root.createDiv({ cls: "vls-scroll" });
         const pads = () => { const pad = root.win.getComputedStyle(root); root.setCssProps({ "--vls-pr": pad.paddingRight, "--vls-pb": pad.paddingBottom, "--vls-sb": `${c.offsetWidth - c.clientWidth}px` }); };
         pads(); root.win.requestAnimationFrame(pads);
+        // what stays in view over the part that scrolls (Snapping & Measure: its preview)
+        const still = () => { const e = root.createDiv({ cls: "vls-still" }); root.insertBefore(e, c); return e; };
         if (tab === "general" && this.sub === "fonts") { this.subHead(c, "General", "Fonts"); this.fonts(c); }
-        else if (tab === "snapping" && this.sub === "measure") { this.subHead(c, "Snapping & Measure", "Exact Numbers"); this.exact(c); }
+        else if (tab === "snapping" && this.sub === "measure") { const top = still(); this.subHead(top, "Snapping & Measure", "Exact Numbers"); this.exact(c, top); }
         else if (tab === "general") this.general(c);
-        else if (tab === "snapping") this.snapping(c);
+        else if (tab === "snapping") this.snapping(c, still());
         else if (tab === "keys") this.keys(c);
         else if (tab === "screens") this.screenColours(c);
         else this.editorTheme(c);

@@ -697,6 +697,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 /* the pane: the tiles on top, the tab's own part under them scrolls (its scrollbar starts below the tiles) */
 .vertical-tab-content.vls-split { display: flex; flex-direction: column; overflow: hidden; }
 .vls-split > .vls-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-top: 10px; margin-right: calc(-1 * var(--vls-pr, 0px)); padding-right: max(0px, calc(var(--vls-pr, 0px) - var(--vls-sb, 0px))); margin-bottom: calc(-1 * var(--vls-pb, 0px)); padding-bottom: 12px; }
+.vls-split > .vls-still { flex: none; padding-top: 10px; }   /* stays over the part that scrolls: the preview of Snapping & Measure */
 /* a second row of tabs inside one (General: Screens, Editing, Updates) */
 /* every tab keeps its width: each row's tabs are equal, and a name holds room for its bold self (a hidden bold copy) */
 .vls-sum { margin-left: auto; font-size: var(--font-ui-smaller); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
