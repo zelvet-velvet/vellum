@@ -2361,7 +2361,7 @@ class Editor {
         const size = (q: Page) => { const d = deviceOf(q.device ?? this.doc.device); return d.id.startsWith("custom-") ? `${d.w} × ${d.h}` : d.name; };
         if (who === "agent") { const b = st.befores.get(id); return b && p ? changesOf(b.page, p, size) : []; }
         const e = st.edits.get(id); if (!e) return [];
-        if (e.kind !== "edited") return [{ name: "The whole screen", state: e.kind === "new" ? "New" : "Removed", rows: [] }];
+        if (e.kind !== "edited") return [{ name: e.kind === "new" ? "New screen" : "Deleted screen", rows: [] }];
         const was = parseDoc(`{"pages": [${e.text}]}`).doc.pages[0];
         return was && p ? changesOf(was, p, size) : [];
     }
