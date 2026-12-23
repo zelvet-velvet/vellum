@@ -832,6 +832,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-hni.is-done { background: color-mix(in srgb, var(--vl-edited-ink) 17%, transparent); color: var(--vl-edited-ink); }
 .vl-histnone .vl-hfoot { margin-top: 10px; border-top: 0; font-size: 15px; color: var(--text-normal); }
 /* narrow, or a phone: the list over the pictures */
+.vl-histwin.is-narrow:not(.is-sheet) { height: min(640px, calc(100% - 16px)); }
 .is-narrow > .vl-hmain, .is-sheet > .vl-hmain { flex-direction: column-reverse; }
 .is-narrow .vl-hside, .is-sheet .vl-hside { flex: 0 1 auto; max-height: 45%; border-left: 0; border-bottom: 1px solid var(--background-modifier-border); } .is-narrow .vl-histb, .is-sheet .vl-histb { flex: 0 1 auto; }
 .is-narrow .vl-htab, .is-sheet .vl-htab { gap: 6px; font-size: 15px; } .is-narrow .vl-htabi, .is-sheet .vl-htabi { display: none; } .is-narrow .vl-heyet, .is-sheet .vl-heyet { display: none; }

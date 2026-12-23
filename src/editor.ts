@@ -2535,14 +2535,14 @@ class Editor {
                 return c;
             };
             const put = () => place(at?.x ?? R.clientWidth, at?.y ?? top);
-            put();
+            w.toggleClass("is-narrow", w.offsetWidth < 560); put();
             let was = `${w.offsetWidth} ${w.offsetHeight}`;
             // the editor's window's own observer (one from Obsidian's main window never hears a pop-out)
             const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => {
                 if (!w.isConnected) return;
-                if (!w.hasClass("is-moving")) put();
+                w.toggleClass("is-narrow", w.offsetWidth < 560); if (!w.hasClass("is-moving")) put();
                 const now = `${w.offsetWidth} ${w.offsetHeight}`; if (now === was) return;
-                was = now; w.toggleClass("is-narrow", w.offsetWidth < 560); for (const go of again) go();
+                was = now; for (const go of again) go();
             });
             ro.observe(R); this.histOff = () => ro.disconnect();
             head.addEventListener("pointerdown", (e) => {
