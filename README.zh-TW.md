@@ -69,7 +69,7 @@
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**：一鍵將所選畫面、block 或 item 複製為 `[檔案 › block (id)]`，貼給 agent 並說明要改的地方
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **標註**：在畫面上加圖釘註記、命名區域與參考線，給你與 agent 溝通。agent 也能以標註回覆
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**。**History**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**。**History**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容；點 **Before** 或 **After**，視窗會收成畫面上方的一條列，直接在畫面上比較、逐一檢視（再按 <kbd>Tab</kbd> 展開）
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 以子畫面產生兩到三個方案，保留選定的版本
 
 ### 檢視整個 app 與變更
