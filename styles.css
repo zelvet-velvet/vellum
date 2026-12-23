@@ -1167,25 +1167,32 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-ovl text { font-family: var(--font-interface); font-weight: 600; stroke: var(--background-primary); stroke-linejoin: round; paint-order: stroke; }
 .vl-ovl .vl-vp { pointer-events: all; cursor: move; stroke: var(--background-primary); }
 .vl-ratio { position: absolute; z-index: 6; pointer-events: none; white-space: nowrap; margin-top: calc(4px * var(--vl-iz, 1)); padding: 1px 6px; border-radius: 4px; font: 600 calc(var(--vl-ls, 11) * 1px)/1.4 var(--font-interface); font-variant-numeric: tabular-nums; color: var(--vl-sel-ink, var(--text-on-accent)); background: var(--vl-sel, var(--interactive-accent)); transform-origin: 0 0; transform: scale(var(--vl-iz, 1)); }   /* monitor size, scaled down: stays centred at any zoom */
-.vl-menu.is-ovl { width: 300px; max-height: min(640px, calc(100% - 120px)); overflow-y: auto; }
-.vl-ovhead { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
-.vl .vl-ovtog, .vl .vl-ovflag { height: 24px; padding: 0 10px; border: 1px solid var(--background-modifier-border); box-shadow: none; background: transparent; border-radius: 6px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.vl .vl-ovtog.is-on, .vl .vl-ovflag.is-on { background: var(--interactive-accent); border-color: var(--interactive-accent); color: var(--text-on-accent); }
-.vl-ovrow { border-radius: 6px; }
-.vl-ovrow.is-on { background: var(--background-secondary); margin: 1px 0; }
-.vl .vl-ovname { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; box-shadow: none; background: transparent; border-radius: 6px; font-size: var(--font-ui-small); color: var(--text-normal); }
-.vl .vl-ovname:hover { background: var(--background-modifier-hover); }
+.vl-menu.is-ovl { width: 320px; padding: 0; border-radius: 12px; max-height: min(640px, calc(100% - 120px)); overflow: hidden; }
+.vl-ovhead { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--background-modifier-border); }
+.vl-ovtitle { font-size: var(--font-ui-medium); font-weight: 600; } .vl-ovsub { flex: 1; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vl-ovhead .checkbox-container, .vl-ovlast .checkbox-container { flex: none; }
+.vl-ovbody { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 0 14px 12px; }
+.vl-ovlabel { padding: 10px 0 5px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.vl-ovchips { display: grid; gap: 5px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .vl-ovchips.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vl .vl-ovchip { display: flex; align-items: center; justify-content: flex-start; gap: 6px; height: 28px; padding: 0 9px; min-width: 0; border: 1px solid var(--background-modifier-border); border-radius: 7px; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); white-space: nowrap; }
+.vl .vl-ovchip:hover { color: var(--text-normal); border-color: var(--background-modifier-border-hover); }
+.vl .vl-ovchip.is-on { border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); color: var(--text-normal); }
+.vl-ovchipi { flex: none; display: flex; --icon-size: 14px; } .vl-ovchip.is-on .vl-ovchipi { color: var(--k); }   /* on: in the colour of its lines */
 .vl-ovsw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.vl-ovcheck { margin-left: auto; display: inline-flex; color: var(--text-faint); }
-.vl-ovrow.is-on .vl-ovcheck { color: var(--interactive-accent); }
-.vl-ovcheck svg { width: 14px; height: 14px; }
-.vl-ovopts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 8px 8px 26px; }
-.vl-ovopts.is-foot { padding-left: 8px; }
-.vl-ovnum { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.vl-ovnum input { width: 52px; height: 24px; padding: 0 4px; font-size: var(--font-ui-smaller); }
-.vl-ovseg { display: inline-flex; border: 1px solid var(--background-modifier-border); border-radius: 6px; overflow: hidden; }
-.vl .vl-ovseg > button { height: 24px; padding: 0 8px; border: 0; border-radius: 0; box-shadow: none; background: transparent; font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.vl .vl-ovseg > button.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
+.vl-ovof { padding: 8px 0 0; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vl-ovopts { display: flex; align-items: center; gap: 5px; padding-top: 6px; } .vl-ovlabel + .vl-ovopts { padding-top: 0; }
+.vl-ovopts > * { flex: 1 1 0; min-width: 0; }
+.vl-ovnum { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; box-sizing: border-box; border: 1px solid var(--background-modifier-border); border-radius: 7px; background: var(--background-modifier-form-field); font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vl-ovnum:focus-within { border-color: var(--interactive-accent); }
+.vl .vl-ovnum input { flex: 1; min-width: 0; width: 100%; height: 24px; padding: 0; border: 0; background: transparent; box-shadow: none; text-align: right; font: 500 13px var(--font-monospace); font-variant-numeric: tabular-nums; color: var(--text-normal); }
+.vl .vl-ovnum input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.vl .vl-menu.is-ovl .vl-seg2 { height: 28px; box-sizing: border-box; border-radius: 7px; } .vl .vl-menu.is-ovl .vl-seg2 > button { height: 22px; border-radius: 5px; }
+.vl .vl-ovflag { height: 24px; padding: 0 6px; border: 1px solid var(--background-modifier-border); box-shadow: none; background: transparent; border-radius: 12px; font-size: var(--font-ui-smaller); color: var(--text-muted); white-space: nowrap; }
+.vl .vl-ovflag:hover { color: var(--text-normal); }
+.vl .vl-ovflag.is-on { border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); color: var(--text-normal); }
+.vl-ovfoot { flex: none; padding: 0 14px 10px; border-top: 1px solid var(--background-modifier-border); }
+.vl-ovlast { display: flex; align-items: center; gap: 8px; padding-top: 8px; font-size: var(--font-ui-smaller); color: var(--text-normal); }
+.vl-ovlast > .vl-ovnum { width: 100px; margin-left: auto; }
 
 /* marks: notes, areas and guide lines on a screen (never part of the design). Only their pins, tags, edges and grips
    take the pointer: what is under an area stays easy to pick. Sizes keep to the monitor at any zoom (--vl-iz) */
@@ -1244,7 +1251,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-mark.is-area.vl-ovframe.is-moved { border-color: color-mix(in srgb, var(--mc) 60%, transparent); }
 .vl-ovframe .vl-mtag { opacity: 0.85; }
 .vl-ovframe:not(.is-moved) .vl-mtag { bottom: auto; top: 0; border-radius: 0 0 4px 0; transform-origin: 0 0; }
-.vl-ovhint { flex-basis: 100%; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.vl-ovhint { padding-top: 8px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
 /* the pill's words: heavy enough to read on the accent */
 .vl .vl-zpill .vl-seg > button { font-weight: 600; font-size: var(--font-ui-small); }
 .vl .vl-zpill .vl-seg > button:not(.is-on) { color: var(--text-normal); opacity: 0.75; }

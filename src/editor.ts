@@ -1963,21 +1963,25 @@ class Editor {
         // the pill is at the foot: its tooltips open above it, never over its own buttons
         z.querySelectorAll<HTMLElement>("[aria-label]").forEach((e) => e.setAttr("data-tooltip-position", "top"));
     }
-    // the overlays menu (over the pill): each guide on / off with its settings; kept on the device, drawn at once
+    // the overlays window (over the pill): each guide a chip, on or off, the options of those that are on under them; kept
+    // on the device, drawn at once
     ovMenu(anchor: HTMLElement) {
         const R = this.root!, open = R.querySelector(".vl-menu.is-ovl");
         R.querySelectorAll(".vl-menu:not(.is-ovl)").forEach((x) => x.remove());
         if (open) { open.remove(); return; }
-        const m = R.createDiv({ cls: "vl-menu is-ovl" });
+        const m = R.createDiv({ cls: "vl-menu is-ovl", attr: { role: "dialog", "aria-label": "Overlays" } });
         const place = () => { const rr = R.getBoundingClientRect(), ar = anchor.getBoundingClientRect(); m.style.left = `${Math.max(8, Math.min(rr.width - m.offsetWidth - 8, ar.left - rr.left - 140))}px`; m.style.bottom = `${rr.bottom - ar.top + 10}px`; };
         const ov = this.ov;
         const apply = () => { this.keepOv(); this.drawPages(); };
         const draw = () => {
+            const top = m.querySelector(".vl-ovbody")?.scrollTop ?? 0;
             m.empty();
             const head = m.createDiv({ cls: "vl-ovhead" });
-            head.createSpan({ cls: "vl-menuh", text: "Overlays" });
-            const sh = head.createEl("button", { cls: "vl-ovtog" + (ov.show ? " is-on" : ""), text: ov.show ? "Shown" : "Hidden", attr: { "aria-label": `Show / hide them all (${keyText(keyOf("overlay"))})` } });
-            sh.addEventListener("click", () => { ov.show = !ov.show; apply(); draw(); });
+            head.createSpan({ cls: "vl-ovtitle", text: "Overlays" }); head.createSpan({ cls: "vl-ovsub", text: "over every screen" });
+            const toggle = (at: HTMLElement, label: string, on: boolean, set: (v: boolean) => void) => { const t = new ToggleComponent(at).setValue(on).onChange((v) => { set(v); apply(); }); t.toggleEl.setAttr("aria-label", label); return t; };
+            toggle(head, `Show / hide them all (${keyText(keyOf("overlay"))})`, ov.show, (v) => { ov.show = v; });
+            this.btn(head, "x", "Close", () => m.remove()).addClass("vl-close");
+            const body = m.createDiv({ cls: "vl-ovbody" });
             const num = (row: HTMLElement, label: string, get: () => number, set: (v: number) => void, o: { min?: number; max?: number; step?: number } = {}) => {
                 const w = row.createEl("label", { cls: "vl-ovnum" }); w.createSpan({ text: label });
                 const i = w.createEl("input", { attr: { type: "number", step: String(o.step ?? 1), ...(o.min !== undefined ? { min: o.min } : {}), ...(o.max !== undefined ? { max: o.max } : {}) } });
@@ -1985,55 +1989,70 @@ class Editor {
                 i.addEventListener("input", () => { const v = Number(i.value); if (i.value !== "" && !Number.isNaN(v)) { set(Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v))); apply(); } });
                 i.addEventListener("keydown", (k) => k.stopPropagation());
             };
-            const pick = <T extends string | boolean>(row: HTMLElement, opts: [T, string][], get: () => T, set: (v: T) => void) => {
-                const g = row.createDiv({ cls: "vl-ovseg" });
-                for (const [v, t] of opts) { const b = g.createEl("button", { text: t, cls: get() === v ? "is-on" : "" }); b.addEventListener("click", () => { set(v); apply(); draw(); }); }
+            const pick = <T extends string | boolean>(row: HTMLElement, opts: [T, string, string?][], get: () => T, set: (v: T) => void) => {
+                const g = row.createDiv({ cls: "vl-seg2" });
+                for (const [v, t, tip] of opts) { const b = g.createEl("button", { text: t, cls: get() === v ? "is-on" : "", attr: { "aria-label": tip ?? t } }); b.addEventListener("click", () => { set(v); apply(); draw(); }); }
             };
             type K = keyof typeof OVL_COLORS;
-            const item = (k: K, name: string, hint: string, opts?: (row: HTMLElement) => void) => {
-                const c = ov[k];
-                const r = m.createDiv({ cls: "vl-ovrow" + (c.on ? " is-on" : "") });
-                const b = r.createEl("button", { cls: "vl-ovname", attr: { "aria-label": hint } });
-                b.createSpan({ cls: "vl-ovsw" }).style.background = OVL_COLORS[k];
-                b.createSpan({ text: name });
-                setIcon(b.createSpan({ cls: "vl-ovcheck" }), c.on ? "check" : "plus");
-                b.addEventListener("click", () => { c.on = !c.on; if (c.on) ov.show = true; apply(); draw(); });
-                if (c.on && opts) opts(r.createDiv({ cls: "vl-ovopts" }));
+            type Guide = { k: K; name: string; icon: string; hint: string; opts?: (row: HTMLElement) => void };
+            // a set of guides as chips, then a line of options for each one that is on (named when there are several)
+            const guides = (title: string, across: number, list: Guide[]) => {
+                body.createDiv({ cls: "vl-ovlabel", text: title });
+                const g = body.createDiv({ cls: `vl-ovchips is-${across}` });
+                for (const x of list) {
+                    const c = ov[x.k], b = g.createEl("button", { cls: "vl-ovchip" + (c.on ? " is-on" : ""), attr: { "aria-label": x.hint, "aria-pressed": String(c.on) } });
+                    const ic = b.createSpan({ cls: "vl-ovchipi" }); ic.style.setProperty("--k", OVL_COLORS[x.k]); setIcon(ic, x.icon);
+                    b.createSpan({ text: x.name });
+                    b.addEventListener("click", () => { c.on = !c.on; if (c.on) ov.show = true; apply(); draw(); });
+                }
+                const on = list.filter((x) => ov[x.k].on && x.opts);
+                for (const x of on) {
+                    if (on.length > 1) body.createDiv({ cls: "vl-ovof", text: x.name });
+                    x.opts?.(body.createDiv({ cls: "vl-ovopts" }));
+                }
             };
-            m.createDiv({ cls: "vl-menuh", text: "Layout" });
-            item("grid", "Grid", "An even grid, as lines or dots", (r) => { num(r, "Size", () => ov.grid.size, (v) => { ov.grid.size = v; }, { min: 2, max: 200 }); pick(r, [[false, "Lines"], [true, "Dots"]], () => ov.grid.dots, (v) => { ov.grid.dots = v; }); });
-            item("cols", "Columns", "Columns across the safe area: count, margin, gutter", (r) => { num(r, "Count", () => ov.cols.count, (v) => { ov.cols.count = v; }, { min: 1, max: 24 }); num(r, "Margin", () => ov.cols.margin, (v) => { ov.cols.margin = v; }, { min: 0 }); num(r, "Gutter", () => ov.cols.gutter, (v) => { ov.cols.gutter = v; }, { min: 0 }); });
-            item("rows", "Rows", "Rows down the safe area: count, margin, gutter", (r) => { num(r, "Count", () => ov.rows.count, (v) => { ov.rows.count = v; }, { min: 1, max: 48 }); num(r, "Margin", () => ov.rows.margin, (v) => { ov.rows.margin = v; }, { min: 0 }); num(r, "Gutter", () => ov.rows.gutter, (v) => { ov.rows.gutter = v; }, { min: 0 }); });
-            m.createDiv({ cls: "vl-menuh", text: "Composition" });
-            item("thirds", "Rule of thirds", "Thirds across and down, and the four points where they cross");
-            item("phi", "Golden ratio grid", "Lines at 0.382 and 0.618 (φ)");
-            item("spiral", "Golden spiral", "The golden rectangle cut into squares, a spiral through them", (r) => pick(r, [["tl", "↖"], ["tr", "↗"], ["bl", "↙"], ["br", "↘"]] as [string, string][], () => `${ov.spiral.flipY ? "t" : "b"}${ov.spiral.flipX ? "l" : "r"}`, (v) => { ov.spiral.flipY = v[0] === "t"; ov.spiral.flipX = v[1] === "l"; }));
-            item("diag", "Diagonals", "The X, golden triangles, or the harmonic armature (dynamic symmetry)", (r) => pick(r, [["x", "X"], ["tri", "Triangles"], ["arm", "Armature"]] as ["x" | "tri" | "arm", string][], () => ov.diag.style, (v) => { ov.diag.style = v; }));
-            item("center", "Centre", "The middle across and down");
-            if (compOn(ov)) {
-                const r = m.createDiv({ cls: "vl-ovopts is-foot" });
-                r.createSpan({ cls: "vl-ovhint", text: "Drag the Composition tag on the screen to move them, its corner to resize." });
+            const spans = (k: "cols" | "rows", max: number) => (r: HTMLElement) => {
+                num(r, "Count", () => ov[k].count, (v) => { ov[k].count = v; }, { min: 1, max }); num(r, "Margin", () => ov[k].margin, (v) => { ov[k].margin = v; }, { min: 0 }); num(r, "Gutter", () => ov[k].gutter, (v) => { ov[k].gutter = v; }, { min: 0 });
+            };
+            guides("Layout", 3, [
+                { k: "grid", name: "Grid", icon: "layout-grid", hint: "An even grid, as lines or dots", opts: (r) => { num(r, "Size", () => ov.grid.size, (v) => { ov.grid.size = v; }, { min: 2, max: 200 }); pick(r, [[false, "Lines"], [true, "Dots"]], () => ov.grid.dots, (v) => { ov.grid.dots = v; }); } },
+                { k: "cols", name: "Columns", icon: "columns-3", hint: "Columns across the safe area: count, margin, gutter", opts: spans("cols", 24) },
+                { k: "rows", name: "Rows", icon: "rows-3", hint: "Rows down the safe area: count, margin, gutter", opts: spans("rows", 48) },
+            ]);
+            guides("Composition", 2, [
+                { k: "thirds", name: "Thirds", icon: "hash", hint: "Thirds across and down, and the four points where they cross" },
+                { k: "phi", name: "Golden Grid", icon: "layout-panel-left", hint: "Lines at 0.382 and 0.618 (φ)" },
+                { k: "spiral", name: "Golden Spiral", icon: "shell", hint: "The golden rectangle cut into squares, a spiral through them", opts: (r) => pick(r, [["tl", "↖", "Ends at the top left"], ["tr", "↗", "Ends at the top right"], ["bl", "↙", "Ends at the bottom left"], ["br", "↘", "Ends at the bottom right"]] as [string, string, string][], () => `${ov.spiral.flipY ? "t" : "b"}${ov.spiral.flipX ? "l" : "r"}`, (v) => { ov.spiral.flipY = v[0] === "t"; ov.spiral.flipX = v[1] === "l"; }) },
+                { k: "diag", name: "Diagonals", icon: "x", hint: "The X, golden triangles, or the harmonic armature (dynamic symmetry)", opts: (r) => pick(r, [["x", "X"], ["tri", "Triangles"], ["arm", "Armature"]] as ["x" | "tri" | "arm", string][], () => ov.diag.style, (v) => { ov.diag.style = v; }) },
+                { k: "center", name: "Centre", icon: "plus", hint: "The middle across and down" },
+                { k: "persp", name: "Vanishing Points", icon: "waypoints", hint: "Rays from one or two vanishing points on a horizon; drag a point on the screen", opts: (r) => {
+                    pick(r, [[false, "1", "One point"], [true, "2", "Two points"]], () => ov.persp.two, (v) => { ov.persp.two = v; if (v && ov.persp.x2 === ov.persp.x) ov.persp.x2 = ov.persp.x + 1; });
+                    num(r, "Rays", () => ov.persp.rays, (v) => { ov.persp.rays = v; }, { min: 4, max: 72 });
+                    num(r, "Horizon", () => Math.round(ov.persp.y * 100), (v) => { ov.persp.y = v / 100; }, { min: 0, max: 100 });
+                } },
+            ]);
+            if (compOn(ov)) {   // where the composition guides are drawn
+                body.createDiv({ cls: "vl-ovhint", text: "Drag the Composition tag on the screen to move them, its corner to resize." });
+                const r = body.createDiv({ cls: "vl-ovopts" });
                 const p = this.current(), sc = p ? this.screen(p) : null, PHI = (1 + Math.sqrt(5)) / 2;
                 const act = (label: string, hint: string, fn: () => void) => { const b = r.createEl("button", { cls: "vl-ovflag", text: label, attr: { "aria-label": hint } }); b.addEventListener("click", () => { fn(); apply(); draw(); }); };
-                act("Whole screen", "Back over the whole screen", () => { ov.area = null; });
-                if (sc) act("Golden shape", "Its shape 1 : 1.618, as wide as now", () => { const a = ov.area ?? { x: 0, y: 0, w: sc.W, h: sc.H }; ov.area = { ...a, h: Math.round(a.w >= a.h ? a.w / PHI : a.w * PHI) }; });
+                act("Whole Screen", "Back over the whole screen", () => { ov.area = null; });
+                if (sc) act("Golden Shape", "Its shape 1 : 1.618, as wide as now", () => { const a = ov.area ?? { x: 0, y: 0, w: sc.W, h: sc.H }; ov.area = { ...a, h: Math.round(a.w >= a.h ? a.w / PHI : a.w * PHI) }; });
                 if (sc) act("Square", "Its shape 1 : 1, as wide as now", () => { const a = ov.area ?? { x: 0, y: 0, w: sc.W, h: sc.H }; ov.area = { ...a, h: a.w }; });
             }
-            m.createDiv({ cls: "vl-menuh", text: "Perspective" });
-            item("persp", "Vanishing points", "Rays from one or two vanishing points on a horizon; drag a point on the screen", (r) => {
-                pick(r, [[false, "1 point"], [true, "2 points"]], () => ov.persp.two, (v) => { ov.persp.two = v; if (v && ov.persp.x2 === ov.persp.x) ov.persp.x2 = ov.persp.x + 1; });
-                num(r, "Rays", () => ov.persp.rays, (v) => { ov.persp.rays = v; }, { min: 4, max: 72 });
-                num(r, "Horizon %", () => Math.round(ov.persp.y * 100), (v) => { ov.persp.y = v / 100; }, { min: 0, max: 100 });
-            });
-            m.createDiv({ cls: "vl-menuh", text: "Show" });
-            const o = m.createDiv({ cls: "vl-ovopts is-foot" });
-            const flag = (label: string, hint: string, get: () => boolean, set: (v: boolean) => void) => { const b = o.createEl("button", { cls: "vl-ovflag" + (get() ? " is-on" : ""), text: label, attr: { "aria-label": hint } }); b.addEventListener("click", () => { set(!get()); apply(); draw(); }); };
-            flag("Marks", "Notes, areas and guide lines on the screens (N: the mark tool)", () => ov.notes, (v) => { ov.notes = v; });
+            const foot = m.createDiv({ cls: "vl-ovfoot" });
+            foot.createDiv({ cls: "vl-ovlabel", text: "Also Show" });
+            const o = foot.createDiv({ cls: "vl-ovopts" });
+            const flag = (label: string, hint: string, get: () => boolean, set: (v: boolean) => void) => { const b = o.createEl("button", { cls: "vl-ovflag" + (get() ? " is-on" : ""), text: label, attr: { "aria-label": hint, "aria-pressed": String(get()) } }); b.addEventListener("click", () => { set(!get()); apply(); draw(); }); };
+            flag("Notes", "Notes, areas and guide lines on the screens (N: the mark tool)", () => ov.notes, (v) => { ov.notes = v; });
             flag("Labels", "Where each line falls, its ratio; the screen's size and ratio", () => ov.labels, (v) => { ov.labels = v; });
-            flag("Snap", "Dragging snaps to the overlay lines (the grid's size takes the snap grid's place)", () => ov.snap, (v) => { ov.snap = v; });
-            flag("Ratio", "The chosen block's or item's size and ratio under it", () => ov.ratio, (v) => { ov.ratio = v; });
+            flag("Size", "The chosen block's or item's size and ratio under it", () => ov.ratio, (v) => { ov.ratio = v; });
             flag("In Show", "Also over the screen in Show", () => ov.inShow, (v) => { ov.inShow = v; });
-            num(o, "Opacity %", () => Math.round(ov.opacity * 100), (v) => { ov.opacity = v / 100; }, { min: 10, max: 100, step: 5 });
+            const last = foot.createDiv({ cls: "vl-ovlast" });
+            last.createSpan({ text: "Snap To The Lines" });
+            toggle(last, "Dragging snaps to the overlay lines (the grid's size takes the snap grid's place)", ov.snap, (v) => { ov.snap = v; });
+            num(last, "Opacity", () => Math.round(ov.opacity * 100), (v) => { ov.opacity = v / 100; }, { min: 10, max: 100, step: 5 });
+            body.scrollTop = top;
         };
         draw(); place();   // placed once: the pill is drawn again as the overlays change
         for (const ev of ["pointerdown", "mousedown", "click", "wheel"]) m.addEventListener(ev, (x) => x.stopPropagation());
