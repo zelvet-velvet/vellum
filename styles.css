@@ -1302,7 +1302,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-newsfoot { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
 .vl-news .vl-newsfoot > button, .vl-news .vl-newsall { box-sizing: border-box; min-width: 104px; height: 30px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; font-size: var(--font-ui-small); }
 .vl-news .vl-newsfoot > button { font-weight: 600; }
-.vl-news a.vl-newsall { background: var(--background-modifier-hover); color: var(--text-normal); }
+.vl-news a.vl-newsall { background: var(--background-modifier-hover); color: var(--text-normal); text-decoration: none; }
 .vl-newsagain { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
 /* New Design: its name, what it is made for, and the two buttons under a line */
 .vl-newd { width: min(340px, calc(100vw - 32px)); min-height: 0; padding: 0; }
