@@ -2497,15 +2497,31 @@ class Editor {
                 w.setCssStyles({ left: `${cx}px`, top: `${cy}px`, maxHeight: `${Math.max(200, rr.height - cy - 8)}px`, maxWidth: `${rr.width - cx - 8}px` });
                 return { x: cx, y: cy };
             };
-            // its size: dragged at its corner, kept on this device
+            // its size: dragged at its corner, kept on this device. As tall as what it holds: the height dragged is the most
+            // it grows to, so a short list leaves no empty space under it
             let size: { w: number; h: number } | null = null;
             try { size = JSON.parse(getLocal("vellum:histSize") ?? "null") as { w: number; h: number } | null; } catch { /* */ }
-            if (size) w.setCssStyles({ width: `${Math.min(size.w, rr.width - 16)}px`, height: `${size.h}px` });
+            if (size) w.setCssStyles({ width: `${Math.min(size.w, rr.width - 16)}px` });
             place(at?.x ?? rr.width - (size?.w ?? W) - 16, at?.y ?? top);
-            let t = 0;
+            let set = { w: 0, h: 0 }, t = 0;
+            const fit = () => {
+                w.setCssStyles({ height: "" }); const all = w.offsetHeight;
+                if (size && size.h < all) w.setCssStyles({ height: `${size.h}px` });
+                set = { w: w.offsetWidth, h: w.offsetHeight };
+            };
+            fit();
+            const sized = () => {
+                if (!w.isConnected) return;
+                if (this.ptrDown) { t = window.setTimeout(sized, 200); return; }   // still held at its corner
+                const now = { w: w.offsetWidth, h: w.offsetHeight };
+                if (Math.abs(now.w - set.w) < 2 && Math.abs(now.h - set.h) < 2) return;
+                size = { w: now.w, h: Math.abs(now.h - set.h) < 2 ? size?.h ?? 9999 : now.h };
+                try { setLocal("vellum:histSize", JSON.stringify(size)); } catch { /* */ }
+                fit();
+            };
             // the editor's window's own observer (one from Obsidian's main window never hears a pop-out)
-            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(() => { if (!w.isConnected || !w.style.height && !w.style.width) return; try { setLocal("vellum:histSize", JSON.stringify({ w: w.offsetWidth, h: w.offsetHeight })); } catch { /* */ } }, 300); });
-            ro.observe(w); this.histOff = () => ro.disconnect();
+            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(sized, 200); });
+            ro.observe(w); this.histOff = () => { ro.disconnect(); window.clearTimeout(t); };
             head.addEventListener("pointerdown", (e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
                 e.preventDefault();
