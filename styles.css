@@ -807,13 +807,16 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-lookwin .vl-frowc { flex-wrap: nowrap; }
 .vl-lookwin .vl-frowc > select, .vl-lookwin .vl-frowc > input { flex: 1; min-width: 0; }
 .vl input.vl-lookname { flex: 1; min-width: 0; height: 30px; font-size: var(--font-ui-small); }
-.vl-looklist { display: flex; flex-direction: column; gap: 2px; }
+.vl-looklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 4px; margin: 0 -6px; }   /* two to a row; the app's own ones (with a menu) a row each */
+.vl-lookrow.is-own { grid-column: 1 / -1; }
+.vl-lookwin .vl-sec { padding: 8px 0 2px; } .vl-lookwin .vl-sech { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.vl-lookwin .vl-cbar-sw { width: 18px; height: 18px; border-radius: 5px; box-shadow: 0 0 0 1px var(--background-modifier-border-hover); }   /* a ring round it: paper and tile are nearly the panel's own colour */
+.vl-lookfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px -14px -10px; padding: 9px 14px; border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .vl-lookrow { display: flex; align-items: center; gap: 4px; }
-.vl .vl-lookc { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: auto; min-height: 36px; padding: 3px 8px 3px 6px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer; }
+.vl .vl-lookc { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; cursor: pointer; }
 .vl .vl-lookc:hover { background: var(--background-modifier-hover); }
 .vl-lookn { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; font-size: var(--font-ui-small); color: var(--text-normal); overflow: hidden; white-space: nowrap; }
 .vl-lookn > span { overflow: hidden; text-overflow: ellipsis; }
-.vl-lookuse { font-size: var(--font-ui-smaller); color: var(--text-faint); }   /* where the colour is used: Text 5 · Blocks 1 */
 .vl-lookv { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .vl-lookv.is-faint { font-family: var(--font-interface); color: var(--text-faint); }
 .vl-lookv.is-missing { font-family: var(--font-interface); color: var(--text-error); }   /* a colour this theme doesn't set */

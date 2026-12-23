@@ -1842,17 +1842,7 @@ class Editor {
             setIcon(mb.createSpan(), "git-fork"); mb.createSpan({ cls: "vl-rvt", text: `${mocks.length} ${mocks.length === 1 ? "mock" : "mocks"} to choose` });
             mb.addEventListener("click", () => this.nextOf(mocks));
         }
-        this.btn(r, "settings", "Vellum settings (colours, fonts, snapping)", () => {
-            // Obsidian's settings on Vellum's tab, above the editor: its own window (newer Obsidian) or the main one, brought to
-            // the front once it is open (and again a moment later: a new window may take the focus back as it appears).
-            // Its own window on another screen than the editor's is moved to the middle of the editor's window.
-            const set = (this.plugin.app as unknown as { setting?: { open(): void; openTabById(id: string): void; win?: Window } }).setting;
-            if (!set) return;
-            set.open(); set.openTabById(this.plugin.manifest.id);
-            const mine = r.win;
-            const up = () => { if (set.win && set.win !== window && set.win !== mine) toScreenOf(set.win, mine); raise(set.win ?? window); };
-            up(); for (const ms of [120, 400]) window.setTimeout(up, ms);
-        });
+        this.btn(r, "settings", "Vellum settings (colours, fonts, snapping)", () => this.openSettings());
         const cb = this.btn(r, "palette", this.themeName() ? `This design's colours and themes (${this.pickedTheme() === "auto" ? "Auto · " : ""}${this.themeName()})` : "This design's colours and themes", () => this.openLooks(!this.lookOpen));
         cb.addClass("vl-themebtn"); cb.toggleClass("is-on", this.lookOpen);
         this.histBtn(r, false); this.histBtn(r, true);
@@ -2483,6 +2473,18 @@ class Editor {
     }
     lookOpen = false; lookWin: HTMLElement | null = null; lookOff: (() => void) | null = null;
     openLooks(on: boolean) { if (!on) this.colourSpot(null); this.lookOpen = on; if (on) this.openDevice(false); this.drawLooks(on); this.drawBar(); }
+    // Obsidian's settings on Vellum's tab (or on one of its own tabs), above the editor: its own window (newer Obsidian) or
+    // the main one, brought to the front once it is open (and again a moment later: a new window may take the focus back as
+    // it appears). Its own window on another screen than the editor's is moved to the middle of the editor's window.
+    openSettings(tab?: string) {
+        const set = (this.plugin.app as unknown as { setting?: { open(): void; openTabById(id: string): void; activeTab?: { display(): void } | null; win?: Window } }).setting;
+        if (!set || !this.root) return;
+        set.open(); set.openTabById(this.plugin.manifest.id);
+        if (tab) { setLocal("vellum:settab", tab); set.activeTab?.display(); }
+        const mine = this.root.win;
+        const up = () => { if (set.win && set.win !== window && set.win !== mine) toScreenOf(set.win, mine); raise(set.win ?? window); };
+        up(); for (const ms of [120, 400]) window.setTimeout(up, ms);
+    }
     drawLooks(focus = false) {
         const R = this.root, keep = this.lookWin?.querySelector(".vl-devwinb")?.scrollTop ?? 0;
         const had = !!this.lookWin && this.lookWin.contains(R?.doc.activeElement ?? null);
@@ -2646,25 +2648,25 @@ class Editor {
         const list = cs.createDiv({ cls: "vl-looklist" + (part ? "" : " is-fixed") });
         for (const n of all) {
             const own = part ? themes[part]?.[n] : undefined, row = list.createDiv({ cls: "vl-lookrow" });
-            const b = row.createEl("button", { cls: "vl-lookc", attr: { "aria-label": part ? `${n}: open the picker` : n } });
+            // on hover: where it is used, by kind (no screen uses it: said too)
+            const use = colourUses(this.doc, n).kinds || "not used yet";
+            const b = row.createEl("button", { cls: "vl-lookc", attr: { "aria-label": part ? `${n}: ${use}. Click to change it` : `${n}: ${use}` } });
             const sw = b.createSpan({ cls: "vl-cbar-sw" });
             sw.style.setProperty("--c", colorOf(this.theme, n));
-            // its name, and under it where it is used, by kind (nothing under it: no screen uses it)
-            const nm = b.createSpan({ cls: "vl-lookn" }); nm.createSpan({ text: n });
-            const use = colourUses(this.doc, n).kinds; if (use) nm.createSpan({ cls: "vl-lookuse", text: use });
+            b.createSpan({ cls: "vl-lookn" }).createSpan({ text: n });
             // the pointer on a colour: what uses it lights up on the screens shown
             row.addEventListener("pointerenter", () => this.colourSpot(n));
             row.addEventListener("pointerleave", () => this.colourSpot(null));
             const shared = d.colors?.[n], missing = !!part && !own && !shared;
             const val = b.createSpan({ cls: "vl-lookv" + (own ? "" : missing ? " is-missing" : " is-faint"), text: own ?? (!part ? "" : shared ? `${shared} · every theme` : "not set") });
-            if (!part) { b.disabled = true; continue; }
+            if (!part) { b.setAttr("aria-disabled", "true"); continue; }   // (disabled for real, it would show no hint)
             const put = (v: string) => { const c = v in this.theme.colors ? this.hexNow(v) : v; (d.themes![part] ??= {})[n] = c; };   // a name picked: its value now
             b.addEventListener("click", () => {
                 if (this.picker?.anchor === b) { this.closePicker(); return; }
                 this.openPicker(b, colorOf(this.theme, n), put, (v) => { if (!v) return; sw.style.setProperty("--c", v in this.theme.colors ? colorOf(this.theme, v) : v); val.setText(v); val.removeClass("is-faint"); }, false);
             });
             if (setNames.includes(n)) continue;
-            // the app's own colour: rename or delete it everywhere (Add colour put it in every theme)
+            row.addClass("is-own");   // the app's own colour: rename or delete it everywhere (Add Colour put it in every theme)
             const more = this.btn(row, "more-horizontal", `${n}: rename or delete`, () => {}); more.addClass("vl-lookx");
             this.popMenu(more, (m) => {
                 const used = colourUses(d, n);
@@ -2703,11 +2705,16 @@ class Editor {
                 }));
             });
         }
-        if (!part) { cs.createDiv({ cls: "vl-lookhint is-under", text: "Set in Settings → Vellum → Screen Colours. Add a theme (+) for colours of this design's own." }); return; }
+        if (!part) {
+            const h = cs.createDiv({ cls: "vl-lookfoot" }); h.createSpan({ text: "From your Obsidian theme" });
+            const go = h.createEl("button", { cls: "vl-linkbtn", text: "Change In Settings", attr: { "aria-label": "For every design: Settings → Vellum → Screen Colours. For this design alone, add a theme (+)" } });
+            go.addEventListener("click", () => { this.openLooks(false); this.openSettings("screens"); });
+            return;
+        }
         // a colour name of the app's own (a brand colour…), in every theme
         const add = cs.createDiv({ cls: "vl-lookadd" });
         const ai = add.createEl("input", { cls: "vl-lookname", attr: { type: "text", spellcheck: "false", placeholder: "A new colour name" } });
-        const ab = add.createEl("button", { text: "Add colour" });
+        const ab = add.createEl("button", { text: "Add Colour" });
         const doAdd = () => {
             const n = ai.value.trim();
             if (!n || n in this.theme.colors) { ai.focus(); if (n) this.hint(`${n} is a colour already`, ai, false); return; }
