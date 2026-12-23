@@ -159,17 +159,16 @@ export const insetsOf = (v: unknown): Partial<Insets> | undefined => {
 export const axes = (g: Gravity = "tl"): [number, number] => [g.includes("l") ? -1 : g.includes("r") ? 1 : 0, g.includes("t") ? -1 : g.includes("b") ? 1 : 0];
 export const gravityOf = (x: number, y: number): Gravity => GRAVITIES[(y + 1) * 3 + (x + 1)];
 
-// the anchor that matches where an item sits in its block, when its own does not (none: it does, or it can't be told): in the
-// middle, or at the far side. Across: not for one that takes most of the width. Down: only for one alone in its column (the
-// last of a stack is at the bottom because of those above it)
+// the anchor that matches where an item sits across its block, when its own does not and it would move as its words change
+// (none: it is right, or it can't be told). Only a text, a row or a column as wide as its content; in the middle, or close
+// to the right edge (further in it may be a column of a table, or one of several). Up and down is left alone
 export interface Seat { L: number; T: number; W: number; H: number }
-export const anchorFor = (it: Item, r: Seat, others: Seat[], W: number, H: number): Gravity | null => {
-    const [ax, ay] = axes(it.g);
-    const side = (a: number, b: number, now: number) => (Math.abs(a - b) <= 2 ? 0 : a <= b / 3 ? -1 : b <= a / 3 ? 1 : now);
-    const x = it.w === "fill" || r.W > W * 0.6 ? ax : side(r.L, W - r.L - r.W, ax);
-    const alone = !others.some((o) => o.L < r.L + r.W && o.L + o.W > r.L);
-    const y = it.h === "fill" || r.H > H * 0.6 || !alone ? ay : side(r.T, H - r.T - r.H, ay);
-    return x === ax && y === ay ? null : gravityOf(x, y);
+const NEAR = 24;
+export const anchorFor = (it: Item, r: Seat, W: number): Gravity | null => {
+    if (!["text", "row", "col"].includes(it.type) || (it.w !== undefined && it.w !== "hug") || r.W > W * 0.6) return null;
+    const [ax, ay] = axes(it.g), left = r.L, right = W - r.L - r.W;
+    const x = Math.abs(left - right) <= 2 ? 0 : right >= 0 && right <= NEAR && right <= left / 3 ? 1 : ax;
+    return x === ax ? null : gravityOf(x, ay);
 };
 
 // every item, nested ones too, with its parent list (to select, move up / down, delete)
