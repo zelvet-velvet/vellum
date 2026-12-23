@@ -834,7 +834,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 /* narrow, or a phone: the list over the pictures */
 .is-narrow > .vl-hmain, .is-sheet > .vl-hmain { flex-direction: column-reverse; }
 .is-narrow .vl-hside, .is-sheet .vl-hside { flex: 0 1 auto; max-height: 45%; border-left: 0; border-bottom: 1px solid var(--background-modifier-border); } .is-narrow .vl-histb, .is-sheet .vl-histb { flex: 0 1 auto; }
-.is-narrow .vl-htab, .is-sheet .vl-htab { gap: 6px; font-size: 15px; } .is-narrow .vl-heyet, .is-sheet .vl-heyet { display: none; }
+.is-narrow .vl-htab, .is-sheet .vl-htab { gap: 6px; font-size: 15px; } .is-narrow .vl-htabi, .is-sheet .vl-htabi { display: none; } .is-narrow .vl-heyet, .is-sheet .vl-heyet { display: none; }
 .vl .is-narrow > .vl-histf, .vl .is-sheet > .vl-histf { flex-wrap: wrap; } .is-narrow .vl-hwho, .is-sheet .vl-hwho { flex: 1 0 100%; } .vl .is-narrow > .vl-histf > button, .vl .is-sheet > .vl-histf > button { flex: 1 1 auto; padding: 0 12px; }
 /* The screen chosen in History: the blocks its change touched, ringed in the stage in the Agent's (or your) colour */
 .vl-screen .vl-block.is-chg { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--vlu-changed, var(--color-yellow, #e0ac00)), var(--vl-own, 0 0 transparent); }
