@@ -748,9 +748,9 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 /* History: a window of its own. Its title row (which drags it), three tabs, then in each: pictures at the left, the list at
    the right, and the foot: what the buttons act on, and the buttons. Orange is for the open tab and the main button; each
    tab's own things are in its colour (--vl-hink), as the marks on the screens */
-.vl-histwin { width: 760px; height: 500px; min-width: 360px; min-height: 320px; resize: both; overflow: hidden; font-size: 15px; border-radius: 12px; --vl-hink: var(--vl-changed-ink); }   /* resized at its corner */
+.vl-histwin { width: min(760px, calc(100% - 16px)); height: min(500px, calc(100% - 16px)); overflow: hidden; font-size: 15px; border-radius: 12px; --vl-hink: var(--vl-changed-ink); }   /* one size: the pictures and the list are laid out for it */
 .vl-histwin[data-tab="you"] { --vl-hink: var(--vl-edited-ink); } .vl-histwin[data-tab="mock"] { --vl-hink: var(--vl-mock-ink); }
-.vl-histwin.is-sheet { height: 80%; max-height: 80%; min-width: 0; resize: none; border-radius: 14px 14px 0 0; }
+.vl-histwin.is-sheet { width: auto; height: 80%; max-height: 80%; border-radius: 14px 14px 0 0; }
 .vl-histwin > * { flex: none; }
 .vl-histwin.is-moving { opacity: 0.92; }
 .vl-histh { display: flex; align-items: center; height: 44px; padding: 2px 12px 0 20px; font-size: 16px; font-weight: 600; cursor: grab; user-select: none; touch-action: none; }

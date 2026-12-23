@@ -2526,29 +2526,25 @@ class Editor {
         if (!Platform.isMobile) {
             let at: { x: number; y: number } | null = null;
             try { at = JSON.parse(getLocal("vellum:histAt") ?? "null") as { x: number; y: number } | null; } catch { /* */ }
-            const W = 760, H = 500, top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
+            // one size, the one it is laid out for (styles.css); only an editor too small for it makes it smaller. Dragged,
+            // or the editor made smaller: all of it stays inside
+            const top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
             const place = (x: number, y: number) => {
-                const ww = w.offsetWidth || W, cx = Math.max(8, Math.min(rr.width - ww - 8, x)), cy = Math.max(8, Math.min(rr.height - 320, y));
-                w.setCssStyles({ left: `${cx}px`, top: `${cy}px`, maxHeight: `${Math.max(200, rr.height - cy - 8)}px`, maxWidth: `${rr.width - cx - 8}px` });
-                return { x: cx, y: cy };
+                const c = { x: Math.max(8, Math.min(R.clientWidth - w.offsetWidth - 8, x)), y: Math.max(8, Math.min(R.clientHeight - w.offsetHeight - 8, y)) };
+                w.setCssStyles({ left: `${c.x}px`, top: `${c.y}px` });
+                return c;
             };
-            // its size: dragged at its corner, kept on this device
-            let size: { w: number; h: number } | null = null;
-            try { size = JSON.parse(getLocal("vellum:histBox") ?? "null") as { w: number; h: number } | null; } catch { /* */ }
-            w.setCssStyles({ width: `${Math.min(size?.w ?? W, rr.width - 16)}px`, height: `${Math.min(size?.h ?? H, rr.height - 16)}px` });
-            place(at?.x ?? rr.width - (size?.w ?? W) - 16, at?.y ?? top);
-            let set = { w: w.offsetWidth, h: w.offsetHeight }, t = 0;
-            const sized = () => {
-                if (!w.isConnected) return;
-                const now = { w: w.offsetWidth, h: w.offsetHeight };
-                if (Math.abs(now.w - set.w) < 2 && Math.abs(now.h - set.h) < 2) return;
-                w.toggleClass("is-narrow", now.w < 560); for (const go of again) go();
-                if (this.ptrDown) { t = window.setTimeout(sized, 60); return; }   // still held at its corner
-                set = now; try { setLocal("vellum:histBox", JSON.stringify(now)); } catch { /* */ }
-            };
+            const put = () => place(at?.x ?? R.clientWidth, at?.y ?? top);
+            put();
+            let was = `${w.offsetWidth} ${w.offsetHeight}`;
             // the editor's window's own observer (one from Obsidian's main window never hears a pop-out)
-            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(sized, 30); });
-            ro.observe(w); this.histOff = () => { ro.disconnect(); window.clearTimeout(t); };
+            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => {
+                if (!w.isConnected) return;
+                if (!w.hasClass("is-moving")) put();
+                const now = `${w.offsetWidth} ${w.offsetHeight}`; if (now === was) return;
+                was = now; w.toggleClass("is-narrow", w.offsetWidth < 560); for (const go of again) go();
+            });
+            ro.observe(R); this.histOff = () => ro.disconnect();
             head.addEventListener("pointerdown", (e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
                 e.preventDefault();
@@ -2556,10 +2552,10 @@ class Editor {
                 head.setPointerCapture(e.pointerId); w.addClass("is-moving");
                 let last = { x: l0, y: t0 };
                 const mv = (m: PointerEvent) => { last = place(l0 + m.clientX - x0, t0 + m.clientY - y0); };
-                const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); w.removeClass("is-moving"); try { setLocal("vellum:histAt", JSON.stringify(last)); } catch { /* */ } };
+                const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); w.removeClass("is-moving"); at = last; try { setLocal("vellum:histAt", JSON.stringify(last)); } catch { /* */ } };
                 head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
             });
-            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); setLocal("vellum:histBox", null); } catch { /* */ } this.drawHistory(); });   // back to its place and size
+            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); } catch { /* */ } this.drawHistory(); });   // back to its place
         }
         w.toggleClass("is-narrow", w.offsetWidth < 560);
         for (const go of again) go();
