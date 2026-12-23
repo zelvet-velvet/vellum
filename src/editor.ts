@@ -2452,8 +2452,8 @@ class Editor {
                         if (l.nums) {
                             // every number in a column of its own, so the arrows stand under each other; one that stayed is dimmed
                             const { was, now, sep } = l.nums, g = v.createSpan({ cls: "vl-hnums" }), put = (cls: string, text: string) => g.createSpan({ cls, text });
-                            put("is-was", was[0]); put("is-sep", sep); put("is-was", was[1]); put("is-to", "→");
-                            put(was[0] === now[0] ? "is-was" : "is-now", now[0]); put("is-sep", sep); put(was[1] === now[1] ? "is-was" : "is-now", now[1]);
+                            put("is-was", was[0]); put(sep === "," ? "is-sep is-comma" : "is-sep", sep); put("is-was", was[1]); put("is-to", "→");
+                            put(was[0] === now[0] ? "is-was" : "is-now", now[0]); put(sep === "," ? "is-sep is-comma" : "is-sep", sep); put(was[1] === now[1] ? "is-was" : "is-now", now[1]);
                         } else if (l.words) {
                             const g = v.createSpan({ cls: l.words.every((t) => t.length < 11) ? "vl-hnums is-words" : "vl-hlong" });
                             g.createSpan({ cls: "is-was", text: l.words[0] }); g.createSpan({ cls: "is-to", text: "→" }); g.createSpan({ cls: "is-now", text: l.words[1] });

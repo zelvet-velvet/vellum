@@ -796,7 +796,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 /* before and after: room for four digits each, the arrow always in the same place, at the right edge like the rest */
 .vl-hnums { display: grid; grid-template-columns: 4.4ch 1.7ch 4.4ch 3.2ch 4.4ch 1.7ch 4.4ch; justify-content: end; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vl-hnums.is-words { grid-template-columns: 10.5ch 3.2ch 10.5ch; } .vl-hnums.is-words > * { overflow: hidden; text-overflow: ellipsis; }
-.vl-hnums > .is-sep, .vl-hnums > .is-to { text-align: center; }
+.vl-hnums > .is-sep, .vl-hnums > .is-to { text-align: center; } .vl-hnums > .is-comma { text-align: left; }
 .vl-hlong { text-align: right; overflow-wrap: anywhere; } .vl-hlong > .is-was { display: block; } .vl-hlong > .is-to { margin-right: 0.6ch; }
 .vl-hline .is-was, .vl-hline .is-sep, .vl-hline .is-to { color: var(--text-muted); } .vl-hline .is-now { font-weight: 600; }
 .vl-hbit { min-width: 0; overflow-wrap: anywhere; } .vl-hbit.is-add { color: var(--text-success); } .vl-hbit.is-rem { color: var(--text-error); }
