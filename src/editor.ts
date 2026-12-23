@@ -285,8 +285,15 @@ class VellumWindow extends ItemView {
             const ed = gone ? undefined : editors.get(k) ?? (dir ? await folderEditor(dir) : undefined);
             if (ed) { this.frame(); ed.mount(this.contentEl); this.raiseAfterReload(); }
             else { this.contentEl.empty(); this.contentEl.createDiv({ cls: "vl-err", text: gone ? `The folder ${dir} is gone: it was moved or deleted. Close this window and open the design again.` : "Open the note with this Vellum block, then Open editor." }); }
+            this.retitle();
         }
         return super.setState(state, result);
+    }
+    // another design in the same window: Obsidian writes a window's title and a tab's name only when the tab changes, so
+    // both kept the old design's name. Its own ways to write them (not in its public API: skipped where they are missing)
+    retitle() {
+        (this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
+        (this.leaf.getContainer() as unknown as { updateTitle?: () => void }).updateTitle?.();
     }
     async onClose() { if (windows.get(this.key) === this) windows.delete(this.key); editors.get(this.key)?.unmount(); }
     async onOpen() { this.registerEvent(this.app.workspace.on("layout-change", () => { void this.alone(); if (this.frame()) editors.get(this.key)?.drawBar(); })); }
