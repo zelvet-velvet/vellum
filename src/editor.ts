@@ -2589,12 +2589,13 @@ class Editor {
             return { p, fig, card: fig.parentElement!, tw: 0 };
         });
         again.push(() => {
+            row.toggleClass("is-more", n > 6);
             const w = row.clientWidth, h = row.clientHeight, m = Math.min(n, 6); if (w < 40 || h < 40) return;
-            const cell = (c: number) => { const r = Math.ceil(m / c), cw = (w - (c - 1) * GAP) / c, ch = (h - (r - 1) * GAP) / r, small = cw < 150 || ch < 230; return { c, cw, ch, small, pw: cw - (small ? 16 : 24), ph: ch - (small ? 40 : 54) }; };
+            const cell = (c: number) => { const r = Math.ceil(m / c), cw = (w - (c - 1) * GAP) / c, ch = (h - (r - 1) * GAP) / r, small = cw < 150 || ch < 230, slim = cw < 120; return { c, cw, ch, small, slim, pw: cw - (small ? 16 : 24), ph: ch - (slim ? 52 : small ? 40 : 54) }; };
             const area = (g: ReturnType<typeof cell>) => (g.pw < 24 || g.ph < 24 ? 0 : pages.reduce((t, p) => { const { W, H } = this.screen(p), k = Math.min(g.pw / W, g.ph / H); return t + W * k * H * k; }, 0));
             let best = cell(1); for (let c = 2; c <= m; c++) { const g = cell(c); if (area(g) > area(best) * 1.02) best = g; }
             const last = n % best.c, from = n - last;
-            row.toggleClass("is-small", best.small);
+            row.toggleClass("is-small", best.small); row.toggleClass("is-slim", best.slim);
             row.setCssStyles({ gridTemplateColumns: `repeat(${best.c * 2}, minmax(0, 1fr))`, gridAutoRows: `${Math.floor(best.ch)}px` });
             for (const [i, x] of cards.entries()) {
                 x.card.setCssStyles({ gridColumn: `${last && i === from ? `${best.c - last + 1} / ` : ""}span 2` });
