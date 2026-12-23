@@ -1,4 +1,4 @@
-import { App, Modal, setIcon } from "obsidian";
+import { App, Modal, setIcon, ToggleComponent } from "obsidian";
 
 // What's new: shown once after an update (never on a fresh install), from the notes below. They ship inside the plugin:
 // no network request. Each release adds its entry on top (see the cmd-release skill); a version with no entry shows nothing.
@@ -7,10 +7,10 @@ export const NEWS: News[] = [
     {
         version: "0.14.0",
         items: [
-            ["history", "History", "Press Tab: each round of the agent's changes on one card, in plain words, and your edits not built into the app yet."],
-            ["undo-2", "Undo to any step", "Hold Undo or Redo for the list of steps, each named for what it changed. A run of arrow-key moves is one step."],
-            ["keyboard", "Keys for the left hand", "Q E fold the sides, T G switch screens, W A S D move like the arrows, ` hides the bars, Ctrl+Alt+F goes full screen."],
-            ["git-fork", "A calmer Map", "Names and labels stay readable at any zoom, tags sit on the screen's ring, and the Map no longer blinks when it redraws."],
+            ["history", "History", "Tab: what the agent changed, and your edits not built yet."],
+            ["undo-2", "Undo To Any Step", "Hold Undo or Redo for the list of steps."],
+            ["keyboard", "Keys For The Left Hand", "Q E fold the sides, T G switch screens, W A S D move."],
+            ["git-fork", "A Calmer Map", "Names stay readable at any zoom."],
         ],
     },
     {
@@ -72,11 +72,11 @@ export const newer = (a: string, b: string) => {
 export const newsSince = (seen: string, now: string) => NEWS.filter((n) => newer(n.version, seen) && !newer(n.version, now));
 
 export class NewsModal extends Modal {
-    constructor(app: App, readonly news: News[], readonly stop: () => void) { super(app); }
+    constructor(app: App, readonly news: News[], readonly show: (on: boolean) => void) { super(app); }
     onOpen() {
         const { contentEl: c, modalEl } = this;
         modalEl.addClass("vl-news");
-        this.setTitle(`Vellum ${this.news[0].version}: what's new`);
+        this.setTitle("What's New"); this.titleEl.createSpan({ cls: "vl-newssub", text: `Vellum ${this.news[0].version}` });
         for (const n of this.news) {
             if (this.news.length > 1) c.createDiv({ cls: "vl-newsver", text: n.version });
             const list = c.createDiv({ cls: "vl-newslist" });
@@ -90,12 +90,12 @@ export class NewsModal extends Modal {
         }
         // under the list, not in it: the list scrolls when it is longer than the window, the links and buttons stay in view
         const foot = modalEl.createDiv({ cls: "vl-newsfoot" });
-        foot.createEl("a", { text: "All release notes", href: "https://github.com/zelvet-velvet/vellum/releases" });
-        const right = foot.createDiv({ cls: "vl-newsbtns" });
-        const off = right.createEl("button", { text: "Don't show after updates" });
-        off.addEventListener("click", () => { this.stop(); this.close(); });
-        const ok = right.createEl("button", { cls: "mod-cta", text: "Got it" });
+        const ok = foot.createEl("button", { cls: "mod-cta", text: "Got It" });
         ok.addEventListener("click", () => this.close());
+        foot.createEl("a", { cls: "vl-newsall", text: "All Notes", href: "https://github.com/zelvet-velvet/vellum/releases", attr: { "aria-label": "Every version's notes, on GitHub" } });
+        const again = foot.createEl("label", { cls: "vl-newsagain" }); again.createSpan({ text: "Show After Updates" });
+        new ToggleComponent(again).setValue(true).onChange((on) => this.show(on)).toggleEl.setAttr("aria-label", "Show this window once after each update");
+        ok.focus();
     }
     onClose() { this.contentEl.empty(); this.modalEl.querySelector(":scope > .vl-newsfoot")?.remove(); }
 }

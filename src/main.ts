@@ -88,7 +88,7 @@ export default class VellumPlugin extends Plugin {
             const news = newsSince(seen, now);
             this.settings.seen = now; void this.save();
             void refreshGuides(this.app, now).catch(() => { /* the guides stay as they were */ });
-            if (news.length && this.settings.news) new NewsModal(this.app, news, () => { this.settings.news = false; void this.save(); }).open();
+            if (news.length && this.settings.news) new NewsModal(this.app, news, (on) => { this.settings.news = on; void this.save(); }).open();
         });
     }
     theme(): Theme { return { colors: { ...this.settings.colors }, fonts: { ...this.settings.fonts } }; }
@@ -216,7 +216,7 @@ class VellumSettings extends PluginSettingTab {
     by<E extends HTMLElement>(el: E, ctl: HTMLElement): E { const id = ctl.parentElement?.querySelector(".vls-name > span")?.id; if (id) el.setAttr("aria-labelledby", id); return el; }
     // a row: an icon, its name, a few words (the whole story on hover: tip), its control
     row(parent: HTMLElement, name: string, desc = "", icon = "", tip = ""): HTMLElement {
-        const r = parent.createDiv({ cls: "vls-row" });
+        const r = parent.createDiv({ cls: "vls-row" + (desc ? "" : " is-bare") });
         const ic = r.createDiv({ cls: "vls-ricon" }); if (icon) setIcon(ic, icon);
         const l = r.createDiv({ cls: "vls-label" });
         const n = l.createDiv({ cls: "vls-name" }).createSpan({ text: name, attr: { id: `vls-n${++this.names}` } });
@@ -361,7 +361,6 @@ class VellumSettings extends PluginSettingTab {
         const undo = bar.createEl("button", { text: "Undo" }); undo.hide();
         const follow = bar.createEl("button", { cls: "vls-follow", attr: { "aria-label": `Every colour back to ${from}` } });
         setIcon(follow.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); follow.createSpan({ text: `Follow ${from}` });
-        if (!followAll) follow.hide();
         const sum = body.closest(".vls-card")?.querySelector(".vls-sum");
         const rows = new Map<string, { e: Swatch; chip: HTMLElement; paint: () => void; warn: HTMLElement; field: HTMLElement }>();
         // pages of colours, ‹ › between them (one page: no arrows)
@@ -428,7 +427,7 @@ class VellumSettings extends PluginSettingTab {
             }
             const n = all.filter((e) => !e.drop && e.get()).length;
             sum?.setText(n ? `${n} changed` : `Following ${from}`);
-            follow.disabled = !n;
+            follow.toggle(followAll && n > 0);   // nothing changed: nothing to take back
         });
         let timer = 0;
         const calm = () => { window.clearTimeout(timer); msg.setText(blurb); undo.hide(); };
@@ -571,23 +570,7 @@ class VellumSettings extends PluginSettingTab {
     editorTheme(c: HTMLElement) {
         const s = this.plugin.settings, themes = s.uiThemes, names = Object.keys(themes), part = this.uiShown();
         const card = c.createDiv({ cls: "vls-card vls-studio is-editor" });
-        const bar = card.createDiv({ cls: "vls-sbar" });
         const use = (k: string) => { s.uiTheme = k; this.uiPart = k; this.queueLook(); this.display(); };
-        this.themeChips(bar, names, part, {
-            tip: "Your Obsidian theme's colours, with any you change here",
-            taken: (n) => n in themes,
-            pick: use,
-            rename: (n, to) => {
-                s.uiThemes = Object.fromEntries(Object.entries(themes).map(([k, v]) => [k === n ? to : k, v]));
-                if (s.uiTheme === n) s.uiTheme = to;
-                const d = this.uiDrafts.get(n); if (d) { this.uiDrafts.delete(n); this.uiDrafts.set(to, d); }
-                this.uiPart = to; this.queueLook(); this.display();
-            },
-            copy: (n, to) => { themes[to] = { ...themes[n] }; use(to); },
-            drop: (n) => { delete themes[n]; this.uiDrafts.delete(n); if (s.uiTheme === n) s.uiTheme = ""; this.uiPart = undefined; this.queueLook(); this.display(); },
-            // a new theme starts as the colours shown now
-            add: (n) => { themes[n] = { ...uiColoursOf(s, part), ...this.uiDrafts.get(part) }; use(n); },
-        });
         // the preview stays in view (on top, or on the left on a wide pane); the colours, by group, scroll on their own
         c.addClass("is-fill");
         const split = card.createDiv({ cls: "vls-edsplit" });
@@ -610,9 +593,25 @@ class VellumSettings extends PluginSettingTab {
         this.swatches(edList, blurb, [["", groups]],
             [["text", "panels", 4.5, "Panels"], ["text", "field", 4.5, "Input boxes"], ["muted", "panels", 3, "Panels"], ["onaccent", "accent", 3, "Accent"]], changed, edDemo, "Obsidian", !part);
         const cb = edList.querySelector<HTMLElement>(".vls-colbar")!, msg = cb.firstElementChild as HTMLElement;
+        // the themes under the preview, at the head of the row that says what the colours do
+        cb.prepend(this.themeChips(cb, names, part, {
+            tip: "Your Obsidian theme's colours, with any you change here",
+            taken: (n) => n in themes,
+            pick: use,
+            rename: (n, to) => {
+                s.uiThemes = Object.fromEntries(Object.entries(themes).map(([k, v]) => [k === n ? to : k, v]));
+                if (s.uiTheme === n) s.uiTheme = to;
+                const d = this.uiDrafts.get(n); if (d) { this.uiDrafts.delete(n); this.uiDrafts.set(to, d); }
+                this.uiPart = to; this.queueLook(); this.display();
+            },
+            copy: (n, to) => { themes[to] = { ...themes[n] }; use(to); },
+            drop: (n) => { delete themes[n]; this.uiDrafts.delete(n); if (s.uiTheme === n) s.uiTheme = ""; this.uiPart = undefined; this.queueLook(); this.display(); },
+            // a new theme starts as the colours shown now
+            add: (n) => { themes[n] = { ...uiColoursOf(s, part), ...this.uiDrafts.get(part) }; use(n); },
+        }));
         const reset = cb.createEl("button", { text: "Reset", attr: { "aria-label": "Back to the colours last saved" } });
         const save = cb.createEl("button", { cls: "mod-cta", text: "Save" });
-        state = () => { const on = this.uiDrafts.has(part); reset.toggle(on); save.toggle(on); if (on) msg.setText("Colours changed"); else if (msg.getText() === "Colours changed") msg.setText(blurb); };
+        state = () => { const on = this.uiDrafts.has(part); reset.toggle(on); save.toggle(on); if (on) msg.setText(part ? "Colours changed" : ""); else if (["", "Colours changed"].includes(msg.getText())) msg.setText(blurb); };   // (Obsidian's chip has Follow Obsidian there: no room for words)
         reset.addEventListener("click", () => { this.uiDrafts.delete(part); this.display(); });
         save.addEventListener("click", () => {
             const d = this.uiDrafts.get(part); if (!d) return;
@@ -921,10 +920,10 @@ class VellumSettings extends PluginSettingTab {
         // who made a change, in History: the agent's name; an icon each, a Lucide name or a picture in the vault (a logo you
         // keep there: Vellum ships none, and fetches nothing). Their colours: Editor Theme → Agent, Not built
         const h = this.card(c, "History");
-        this.input(this.row(h, "Agent's Name", "", "user", "What History calls it: Claude, Codex, Gemini, or any name."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); }, { placeholder: "The agent" });
+        this.input(this.row(h, "Agent's Name", "", "user", "What History calls it: Claude, Codex, Gemini, or any name."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); refreshLook(); }, { placeholder: "The agent" });
         const look = "Its icon in History. Its colour: Editor Theme.";
-        this.icons(this.row(h, "Agent's Changes", "", "bot", look), ["bot", "sparkles", "wand", "terminal"], () => ed.agentIcon || "bot", (v) => { ed.agentIcon = v; this.save(); });
-        this.icons(this.row(h, "Edits Not Built", "", "hammer", look), ["hammer", "pencil", "user", "construction"], () => ed.youIcon || "hammer", (v) => { ed.youIcon = v; this.save(); });
+        this.icons(this.row(h, "Agent's Changes", "", "bot", look), ["bot", "sparkles", "wand", "terminal"], () => ed.agentIcon || "bot", (v) => { ed.agentIcon = v; this.save(); refreshLook(); });
+        this.icons(this.row(h, "Edits Not Built", "", "hammer", look), ["hammer", "pencil", "user", "construction"], () => ed.youIcon || "hammer", (v) => { ed.youIcon = v; this.save(); refreshLook(); });
         const o = this.card(c, "Vellum"), same = Object.keys(s.fonts).every((k) => s.fonts[k] === DEFAULTS.fonts[k]);
         this.opens(this.row(o, "Fonts", "", "type"), same ? "As Obsidian" : "Changed", "fonts");
         this.toggle(this.row(o, "Show What's New", "Once, after each update", "sparkles"), s.news, (v) => { s.news = v; this.save(); });
