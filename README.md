@@ -168,7 +168,7 @@ It ships with Vellum as `VELLUM.md` in the folder that holds your designs (`Vell
 1. Ask for two or three options of a screen. The agent writes them as sub screens marked `"mock": true`, with a `group` that says what they are options for ("Sort menu").
 2. They show as **Mock** everywhere: a dashed outline and its own colour in the Map, a tag in the list, and **N mocks to choose** in the top bar opens each in turn.
 3. Step through them in **Show** (<kbd>←</kbd> <kbd>→</kbd>), or side by side in **History → Mocks**, one group at a time: a screen can have options for its sort menu and for its chart, each compared on its own.
-4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Accept**) and deletes the others of that group.
+4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Accept**) and deletes that group's options once you accepted.
 </details>
 
 <sub>The screens of [Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) and Ledgerline were designed this way, with Claude Code.</sub>
