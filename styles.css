@@ -635,7 +635,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vls-keytop { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
 .vls-find { position: relative; }
 .vls-find > span { position: absolute; left: 10px; top: 0; height: 32px; display: flex; align-items: center; color: var(--text-muted); --icon-size: 16px; }
-.vl-settings .vls-find input.vls-input { height: 32px; padding-left: 34px; text-align: left; text-align-last: left; }
+.vl-settings .vls-find input.vls-input { display: block; height: 32px; padding-left: 34px; text-align: left; text-align-last: left; }
 .vls-keytip { display: flex; align-items: center; gap: 8px; font-size: var(--font-ui-smaller); color: var(--text-muted); --icon-size: 15px; }
 .vls-keytip span { display: flex; }
 .vls-keygrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
