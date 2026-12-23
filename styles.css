@@ -1468,6 +1468,22 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-foback { display: none; position: absolute; bottom: 3px; right: 3px; width: 14px; height: 14px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--interactive-accent); cursor: pointer; }
 .vl .vl-foback svg { width: 11px; height: 11px; }
 .vl .vl-num.is-changed .vl-foback { display: grid; place-items: center; }
+/* the Device window: the phone beside its numbers, the status bar a choice on one line */
+.vl-devwin.is-device:not(.is-sheet) { width: 320px; }
+.vl-devwin.is-device > .vl-devwinb { padding: 10px 14px 12px; }
+.vl-fosize { display: flex; flex-direction: column; gap: 6px; }
+.vl-folabel { padding: 12px 0 6px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.vl-foside { display: flex; gap: 6px; }
+.vl-foside > .vl-fopic { flex: none; width: 84px; box-sizing: border-box; padding: 0; align-items: center; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-secondary); }
+.vl-foside .vl-fos { border-width: 1px; }
+.vl .vl-foside > .vl-fonums { flex: 1; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; }
+.vl .vl-foside .vl-num { flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; height: 34px; padding: 0 8px; }
+.vl .vl-foside .vl-num:last-child { grid-column: 1 / -1; }   /* the corner: a line of its own */
+.vl .vl-foside .vl-num .vl-numv { justify-content: flex-end; }
+.vl .vl-foside .vl-num.is-changed { padding-right: 22px; } .vl .vl-foside .vl-foback { bottom: 9px; right: 4px; }
+.vl .vl-fo > .vl-frow { grid-template-columns: 82px minmax(0, 1fr); margin-top: 8px; }
+.vl .vl-fo > .vl-frow .vl-seg2 > button { height: 22px; padding: 0 2px; gap: 4px; }
+.vl-fo > .vl-frameinfo { margin: 8px 0 4px; }
 .vl .vl-custom .vl-kindsel { height: 28px; font-size: var(--font-ui-smaller); }
 
 /* Screen colours and Editor theme: one view each that fits the settings window (no pages, no scrolling at a usual size) */
