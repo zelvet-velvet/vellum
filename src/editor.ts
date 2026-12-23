@@ -2576,22 +2576,37 @@ class Editor {
     // sharp: on whole pixels of the display (a middle can fall between two)
     crisp(v: number) { const k = this.root?.win.devicePixelRatio || 1; return Math.round(v * k) / k; }
     crispAt(el: HTMLElement) { el.style.removeProperty("left"); el.style.removeProperty("top"); const b = el.getBoundingClientRect(); el.setCssStyles({ left: `${this.crisp(b.left) - b.left}px`, top: `${this.crisp(b.top) - b.top}px` }); }
-    // the options for one screen, side by side as they look
+    // the options for one screen as they look, in the grid that shows them largest: phones stand in a row, wide screens
+    // stack; a last row that is not full is centred. More than six: rows as for six, and it scrolls
     histOptions(el: HTMLElement, pages: Page[], id: string | undefined, again: (() => void)[]) {
-        const row = el.createDiv({ cls: "vl-hcards is-mock" });
-        for (const p of pages) {
-            const name = p.name.replace(/\s*·\s*mock$/i, ""), fig = this.histCard(row, name, p.id === id, name, () => this.histShow(p.id));
-            let was = 0;
-            again.push(() => {
-                const { W, H } = this.screen(p), k = Math.min(fig.clientWidth / W, fig.clientHeight / H), tw = Math.floor(W * k);
-                if (tw < 8 || tw === was) return;
-                was = tw; fig.empty();
+        const row = el.createDiv({ cls: "vl-hcards is-mock" }), GAP = 12, n = pages.length;
+        // names without what they all begin with ("Pay · one page", "Pay · in steps": One page, In steps)
+        const names = pages.map((p) => p.name.replace(/\s*·\s*mock$/i, "")), head = names[0].split(" · ")[0] + " · ";
+        const bare = n > 1 && names.every((x) => x.startsWith(head) && x.length > head.length);
+        const cards = pages.map((p, i) => {
+            const name = bare ? names[i].charAt(head.length).toUpperCase() + names[i].slice(head.length + 1) : names[i];
+            const fig = this.histCard(row, name, p.id === id, names[i], () => this.histShow(p.id));
+            return { p, fig, card: fig.parentElement!, tw: 0 };
+        });
+        again.push(() => {
+            const w = row.clientWidth, h = row.clientHeight, m = Math.min(n, 6); if (w < 40 || h < 40) return;
+            const cell = (c: number) => { const r = Math.ceil(m / c), cw = (w - (c - 1) * GAP) / c, ch = (h - (r - 1) * GAP) / r, small = cw < 150 || ch < 230; return { c, cw, ch, small, pw: cw - (small ? 16 : 24), ph: ch - (small ? 40 : 54) }; };
+            const area = (g: ReturnType<typeof cell>) => (g.pw < 24 || g.ph < 24 ? 0 : pages.reduce((t, p) => { const { W, H } = this.screen(p), k = Math.min(g.pw / W, g.ph / H); return t + W * k * H * k; }, 0));
+            let best = cell(1); for (let c = 2; c <= m; c++) { const g = cell(c); if (area(g) > area(best) * 1.02) best = g; }
+            const last = n % best.c, from = n - last;
+            row.toggleClass("is-small", best.small);
+            row.setCssStyles({ gridTemplateColumns: `repeat(${best.c * 2}, minmax(0, 1fr))`, gridAutoRows: `${Math.floor(best.ch)}px` });
+            for (const [i, x] of cards.entries()) {
+                x.card.setCssStyles({ gridColumn: `${last && i === from ? `${best.c - last + 1} / ` : ""}span 2` });
+                const { W, H } = this.screen(x.p), tw = Math.floor(W * Math.min(x.fig.clientWidth / W, x.fig.clientHeight / H));
+                if (tw < 8 || tw === x.tw) continue;
+                x.tw = tw; x.fig.empty();
                 // laid out at its small size (zoom), not drawn large and shrunk (a transform): its words and lines stay sharp
-                const el = this.pic(p, tw), scr = el.querySelector<HTMLElement>(".vl-screen"); scr?.style.removeProperty("transform"); scr?.style.setProperty("zoom", String(tw / W));
-                fig.appendChild(el); this.crispAt(el);
-            });
-        }
-        again.push(() => { const c = row.querySelector<HTMLElement>(".vl-hcard.is-on"); if (c && (c.offsetLeft < row.scrollLeft || c.offsetLeft + c.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = c.offsetLeft - 14; });
+                const el = this.pic(x.p, tw), scr = el.querySelector<HTMLElement>(".vl-screen"); scr?.style.removeProperty("transform"); scr?.style.setProperty("zoom", String(tw / W));
+                x.fig.appendChild(el); this.crispAt(el);
+            }
+            const on = cards.find((x) => x.p.id === id)?.card; if (on && on.offsetTop + on.offsetHeight > row.offsetTop + row.scrollTop + h) row.scrollTop = on.offsetTop - row.offsetTop;
+        });
     }
     // a change as two pictures at one scale: the screen as an outline, its blocks, the changed one filled in with its size
     // and its distances to the edges (in colour: those that changed). Under them, what a picture cannot say

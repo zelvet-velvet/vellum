@@ -772,9 +772,8 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-histwin > .vl-hmain { flex: 1 1 auto; min-height: 0; display: flex; }
 .vl-hpics { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px; }
 .vl-hcards { flex: 1 1 0; min-height: 0; display: flex; gap: 12px; }
-.vl-hcards.is-mock { overflow-x: auto; }
+.vl-hcards.is-mock { display: grid; overflow-y: auto; }
 .vl .vl-hcard { flex: 1 1 0; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; overflow: hidden; border: 1px solid var(--background-modifier-border); border-radius: 10px; background: var(--background-secondary); box-shadow: none; color: var(--text-muted); font-size: 14px; white-space: normal; cursor: pointer; }
-.vl .vl-hcards.is-mock > .vl-hcard { min-width: 150px; }
 .vl .vl-hcard:hover { border-color: var(--background-modifier-border-hover); background: var(--background-secondary); color: var(--text-normal); }
 .vl .vl-hcard.is-on { border-color: var(--text-normal); box-shadow: inset 0 0 0 0.5px var(--text-normal); color: var(--text-normal); }
 .vl .is-mock > .vl-hcard.is-on { border-color: var(--vl-hink); box-shadow: inset 0 0 0 1px var(--vl-hink); }
@@ -785,6 +784,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .is-mock > .vl-hcard .vl-heye { padding: 0; background: none; color: var(--vl-hink); } .is-mock > .vl-hcard .vl-heyet { display: none; }
 .vl-hfig { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; margin: 2px 12px 12px; }
 .vl-hfig > .vl-pthumb { flex: none; box-shadow: 0 0 0 1px var(--background-modifier-border-hover); }
+.is-small > .vl-hcard .vl-hcardh { height: 32px; padding: 0 8px 0 10px; font-size: 13px; } .is-small > .vl-hcard .vl-hfig { margin: 0 8px 8px; }   /* many options: less round each picture */
 .vl-hempty { color: var(--text-faint); }
 .vl-hframe { flex: none; position: relative; display: block; --vl-hc: var(--text-muted); font-variant-numeric: tabular-nums; } .vl-hframe.is-now { --vl-hc: var(--vl-hink); }
 .vl-hclip { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; background: var(--background-primary); box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover); }
