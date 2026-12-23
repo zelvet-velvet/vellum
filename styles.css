@@ -1397,11 +1397,9 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 
 /* Screen colours and Editor theme: one view each that fits the settings window (no pages, no scrolling at a usual size) */
 .vls-studio { margin-bottom: 8px; }
-.vls-sbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; padding: 10px var(--vls-pad); border-bottom: 1px solid var(--background-modifier-border); }
 .vls-sgrp { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .vls-sgrp.is-end { margin-left: auto; }
 .vls-slabel { font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); }
-.vl-settings .vls-sbar select.dropdown { height: 28px; font-size: var(--font-ui-small); }
 .vls-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .vl-settings .vls-pill { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .vl-settings .vls-pill.is-add { width: 28px; padding: 0; justify-content: center; --icon-size: 14px; }
@@ -1503,7 +1501,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vls-scroll.is-fill > .vls-studio.is-editor { flex: 1 1 0; min-height: 0; margin-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
 .vls-edsplit { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .vls-edsplit > .vls-prev { padding: 10px var(--vls-pad) 8px; border-bottom: 1px solid var(--background-modifier-border); }
-@media (max-height: 760px) { .vls-edsplit > .vls-prev > .vls-demo { zoom: 0.72; width: 640px; max-width: calc(100% / 0.72); margin: 0 auto; } }   /* a low window: small, so the colours have room */
+@media (max-height: 760px) { .vls-edsplit > .vls-prev > .vls-demo { zoom: 0.8; } }   /* a low window: less high (as wide), so the colours have room */
 .vls-edsplit > .vls-list { min-height: 0; display: flex; flex-direction: column; }
 .vls-edsplit > .vls-list > .vls-colbar { flex: none; }
 .vls-edsplit .vls-colbar > .vls-sgrp { flex: 0 1 auto; }   /* the themes, then the words at the right, by Reset and Save: the words give way first */
@@ -1524,7 +1522,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 @container (min-width: 980px) {
     .vls-edsplit { grid-template-rows: none; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); }
     .vls-edsplit > .vls-prev { overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--background-modifier-border); }
-    .vls-edsplit > .vls-prev > .vls-demo { zoom: 1; width: auto; max-width: none; }
+    .vls-edsplit > .vls-prev > .vls-demo { zoom: 1; }
 }
 
 /* Vellum alone in its own window: Obsidian's tab bar, the view's back / forward row and its window buttons are hidden;
