@@ -230,17 +230,38 @@ Items sit in their block by an anchor `g` (`tl t tr l c r bl b br`) and an inwar
 `"hug"` or `"fill"`. Colours are theme names (`paper text dim line tile loud accent`, and any the design's `_doc.json`
 adds) so the screen follows the design's or the user's theme; fonts are `ui display mono`.
 
-**The anchor is what the item stays attached to** when the block or the item changes size (the editor's Place panel
-shows it as the dot the item is anchored to). Choose it by intent, not by where the item happens to be: a value, a
-chevron or a switch at the right edge takes `r` (or `tr` / `br`), a centred title `t` or `c`, a button at the bottom
-`b`. Then a longer text or a wider card keeps it in place. When you build from a screen, the anchor is the alignment
-(SwiftUI `alignment`, Compose `Alignment`, CSS `justify-self` / `align-self`), and `dx dy` are the padding inward from
-that edge or corner, not coordinates. An item the user moved to the far side while its anchor stayed `tl` is still
-meant to sit where it is drawn: ask, or set the anchor that matches before you build.
+**You set the anchor of every item; the user should never have to.** The anchor is the side, corner or middle the item stays
+attached to when the block, the item or its words change size (the dot in the editor's Place panel). Left out, it is `tl`,
+which is right only for what starts at the top left. Choose it by what the item is for, before you work out any offset:
 
-**Check the anchors before you finish.** For every item right in a block: in the middle across, it has `t c b` with `dx: 0`;
-at the right edge `tr r br`; alone at the bottom `bl b br`. Never `tl` with a `dx` worked out to look centred or right
-aligned: it is off as soon as a word or a size changes. The editor points these out to the user (**Match their anchors**).
+| The item | `g` | `dx dy` |
+| :--- | :--- | :--- |
+| A title, a label, a leading icon at the left | `l` in the middle of the height, else `tl` / `bl` | The padding from the left (and the top or the bottom) |
+| A value, a price, a chevron, a switch, a trailing button | `r` in the middle of the height, else `tr` / `br` | The padding **from the right**: `16`, not `320` |
+| A centred title, a button's words, an empty state | `c`, or `t` / `b` | `dx: 0`; `dy` from that side (`c`: `0`) |
+| A button, a total or a tab row at the bottom | `b`, `bl` or `br` | `dy` is the padding **from the bottom** |
+| Something as wide as the block | `t`, `c` or `b` with `"w": "fill"` | `dx` is the margin at both ends |
+
+- **A `row`, a `col` and a `group` need their own `g` too**, the same way: a row of buttons at the right is `"type": "row", "g":
+  "r", "dx": 16`. Its `main` and `cross` only place what is inside it, not the row itself. The items in a row or a col take no
+  `g`; the items in a group do, and theirs is measured in the group.
+- `dx dy` are never coordinates. A price 16 pt from the right edge of a 361 pt card:
+  - Right: `{"id": "price", "type": "text", "v": "$4", "g": "r", "dx": 16}`
+  - Wrong: `{"id": "price", "type": "text", "v": "$4", "g": "l", "dx": 325}`. It looks the same until the price is `$1,240`: then it runs out of
+    the card.
+- When you build from a screen, the anchor is the alignment (SwiftUI `alignment`, Compose `Alignment`, CSS `justify-self` /
+  `align-self`), and `dx dy` the padding from that edge or corner. An item the user moved to the far side while its anchor
+  stayed `tl` is still meant to sit where it is drawn: ask, or set the anchor that matches before you build.
+
+**Check the anchors before you finish**, in every file you wrote. Look at each item right in a block, rows, cols and groups
+too, and change it when:
+- its `g` is on the left (`tl l bl`, or none) and its `dx` is more than half the block's `w`: it belongs to the right, or the middle;
+- its `g` is on the left and it has as much room at its left as at its right: it is centred, so `t c b` with `dx: 0`;
+- its `g` is at the top (`tl t tr`, or none), its `dy` is more than half the block's `h`, and nothing is above or below it: it
+  belongs to the bottom, or the middle.
+
+Setting another `g` means working out `dx dy` again from the new side, so that the item stays where it was. The editor points
+out to the user what you missed; a screen that is right has nothing pointed out.
 
 **A `"fill"` size ignores the anchor on that side**: the item stretches across the block (or its group), and `dx`
 (for `w`) or `dy` (for `h`) is the margin kept at both ends, as the Place panel's **Margin** shows it. A divider across
