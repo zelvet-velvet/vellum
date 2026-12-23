@@ -959,6 +959,10 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-adot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-muted); background: var(--background-primary); box-sizing: border-box; }
 .vl .vl-adot:hover::after { border-color: var(--text-normal); }
 .vl .vl-adot.is-on::after { width: 12px; height: 12px; border: 0; background: var(--interactive-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--interactive-accent) 30%, transparent); }
+.vl .vl-adot.is-next::after { width: 14px; height: 14px; border: 2px solid var(--interactive-accent); background: radial-gradient(circle, var(--interactive-accent) 2.5px, var(--background-primary) 3px); }   /* the anchor it should have */
+.vl-shift { display: flex; align-items: center; gap: 6px; height: 20px; margin: -4px 0 -4px auto; text-transform: none; letter-spacing: normal; font-weight: 400; color: var(--text-normal); }   /* in a section's title row, taking no room of its own */
+.vl-shifti { display: flex; --icon-size: 13px; }
+.vl .vl-shift button { height: 20px; padding: 0 8px; font-size: var(--font-ui-smaller); font-weight: 600; border-radius: 5px; box-shadow: none; border: 1px solid var(--background-modifier-border); background: color-mix(in srgb, var(--text-normal) 7%, var(--background-primary)); }
 .vl-aline { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .vl-aline line { stroke: var(--interactive-accent); stroke-width: 1.5; stroke-dasharray: 3 3; }
 /* a row: its label at the left, the control at the right */
