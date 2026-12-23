@@ -88,7 +88,7 @@ export default class VellumPlugin extends Plugin {
             const news = newsSince(seen, now);
             this.settings.seen = now; void this.save();
             void refreshGuides(this.app, now).catch(() => { /* the guides stay as they were */ });
-            if (news.length && this.settings.news) new NewsModal(this.app, news, () => { this.settings.news = false; void this.save(); }).open();
+            if (news.length && this.settings.news) new NewsModal(this.app, news, (on) => { this.settings.news = on; void this.save(); }).open();
         });
     }
     theme(): Theme { return { colors: { ...this.settings.colors }, fonts: { ...this.settings.fonts } }; }
