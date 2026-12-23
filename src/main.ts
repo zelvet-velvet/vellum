@@ -216,7 +216,7 @@ class VellumSettings extends PluginSettingTab {
     by<E extends HTMLElement>(el: E, ctl: HTMLElement): E { const id = ctl.parentElement?.querySelector(".vls-name > span")?.id; if (id) el.setAttr("aria-labelledby", id); return el; }
     // a row: an icon, its name, a few words (the whole story on hover: tip), its control
     row(parent: HTMLElement, name: string, desc = "", icon = "", tip = ""): HTMLElement {
-        const r = parent.createDiv({ cls: "vls-row" });
+        const r = parent.createDiv({ cls: "vls-row" + (desc ? "" : " is-bare") });
         const ic = r.createDiv({ cls: "vls-ricon" }); if (icon) setIcon(ic, icon);
         const l = r.createDiv({ cls: "vls-label" });
         const n = l.createDiv({ cls: "vls-name" }).createSpan({ text: name, attr: { id: `vls-n${++this.names}` } });
@@ -921,10 +921,10 @@ class VellumSettings extends PluginSettingTab {
         // who made a change, in History: the agent's name; an icon each, a Lucide name or a picture in the vault (a logo you
         // keep there: Vellum ships none, and fetches nothing). Their colours: Editor Theme → Agent, Not built
         const h = this.card(c, "History");
-        this.input(this.row(h, "Agent's Name", "", "user", "What History calls it: Claude, Codex, Gemini, or any name."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); }, { placeholder: "The agent" });
+        this.input(this.row(h, "Agent's Name", "", "user", "What History calls it: Claude, Codex, Gemini, or any name."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); refreshLook(); }, { placeholder: "The agent" });
         const look = "Its icon in History. Its colour: Editor Theme.";
-        this.icons(this.row(h, "Agent's Changes", "", "bot", look), ["bot", "sparkles", "wand", "terminal"], () => ed.agentIcon || "bot", (v) => { ed.agentIcon = v; this.save(); });
-        this.icons(this.row(h, "Edits Not Built", "", "hammer", look), ["hammer", "pencil", "user", "construction"], () => ed.youIcon || "hammer", (v) => { ed.youIcon = v; this.save(); });
+        this.icons(this.row(h, "Agent's Changes", "", "bot", look), ["bot", "sparkles", "wand", "terminal"], () => ed.agentIcon || "bot", (v) => { ed.agentIcon = v; this.save(); refreshLook(); });
+        this.icons(this.row(h, "Edits Not Built", "", "hammer", look), ["hammer", "pencil", "user", "construction"], () => ed.youIcon || "hammer", (v) => { ed.youIcon = v; this.save(); refreshLook(); });
         const o = this.card(c, "Vellum"), same = Object.keys(s.fonts).every((k) => s.fonts[k] === DEFAULTS.fonts[k]);
         this.opens(this.row(o, "Fonts", "", "type"), same ? "As Obsidian" : "Changed", "fonts");
         this.toggle(this.row(o, "Show What's New", "Once, after each update", "sparkles"), s.news, (v) => { s.news = v; this.save(); });
