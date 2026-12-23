@@ -928,7 +928,8 @@ class VellumSettings extends PluginSettingTab {
         this.opens(this.row(o, "Fonts", "", "type"), same ? "As Obsidian" : "Changed", "fonts");
         this.toggle(this.row(o, "Show What's New", "Once, after each update", "sparkles"), s.news, (v) => { s.news = v; this.save(); });
     }
-    // what the snapping and measure choices do, on two small pictures; returns their redraw
+    // what the snapping and measure choices do, on two small pictures; returns their redraw, and a settings row that
+    // outlines what it changes there while the pointer is on it (its place too when that part is hidden)
     snapPreview(c: HTMLElement) {
         const s = this.plugin.settings, pv = c.createDiv({ cls: "vls-pv", attr: { "aria-hidden": "true" } });
         const half = (icon: string, name: string) => { const h = pv.createDiv({ cls: "vls-pvh" }), t = h.createDiv({ cls: "vls-pvt" }); setIcon(t.createSpan(), icon); t.createSpan({ text: name }); return h.createDiv({ cls: "vls-pvs" }); };
@@ -938,7 +939,17 @@ class VellumSettings extends PluginSettingTab {
         const b = half("ruler", "Measuring"), me = b.createDiv({ cls: "vls-pm" });
         const rows = [["Green tea", "$4"], ["Oolong", ""]].map(([x, y]) => { const r = div(me, "vls-pmr"); r.createSpan({ text: x }); r.createSpan({ text: y }); return r; });
         div(me, "vls-pmn is-l", "16"); div(me, "vls-pmn is-g", "12"); const far = div(me, "vls-pmf"); far.createSpan({ text: "98" });
-        return () => {
+        const ring = (at: HTMLElement, use: string, cls = "") => at.createDiv({ cls: ("vls-ring " + cls).trim(), attr: { "data-use": use } });
+        ring(dr, "snap step", "is-drag"); ring(dr, "snap dist line", "is-l"); ring(dr, "snap line", "is-r"); ring(dr, "line", "is-n");
+        const edges = ring(dr, "to edges", "is-item");
+        ring(me, "area lines"); ring(me, "far", "is-far"); for (const r of rows) { ring(r, "frames lines"); ring(r, "content", "is-text"); }
+        const row = (use: string, ...o: Parameters<VellumSettings["row"]>) => {
+            const ctl = this.row(...o), r = ctl.parentElement!;
+            const lit = (on: boolean) => { pv.querySelectorAll(`[data-use~="${use}"]`).forEach((x) => x.toggleClass("is-lit", on)); edges.toggleClass("is-edges", on && use === "edges"); };
+            r.addEventListener("pointerenter", () => lit(true)); r.addEventListener("pointerleave", () => lit(false));
+            return ctl;
+        };
+        const paint = () => {
             const sn = s.snap, ms = s.measure, on = sn.on && (sn.frame || sn.others);
             drag.toggleClass("is-loose", !on); for (const l of lines) l.toggle(on && sn.guides);
             const step = Math.max(4, ms.step || sn.grid), ink = "var(--interactive-accent)", mix = (n: number) => `color-mix(in srgb, ${ink} ${Math.round(n)}%, transparent)`, edge = mix(ms.strength);
@@ -946,46 +957,49 @@ class VellumSettings extends PluginSettingTab {
             me.setCssStyles({ border: `${ms.weight}px solid ${edge}`, backgroundImage: back.join(", ") || "none" });
             for (const r of rows) { r.setCssStyles({ border: `${ms.weight}px ${ms.frames} ${edge}` }); r.querySelectorAll<HTMLElement>("span").forEach((x) => x.setCssStyles({ opacity: ms.content === "hide" ? "0" : ms.content === "dim" ? String(ms.dim / 100) : "1" })); }
             far.toggle(ms.far !== "hide"); far.setCssStyles({ borderTopWidth: `${ms.weight}px`, borderColor: edge, opacity: ms.far === "faint" ? "0.45" : "1" });
+            // the edge lines, shown while the pointer is on their row
+            edges.empty(); for (const m of sn.margins.filter((n) => n < 110)) { edges.createDiv().setCssStyles({ left: `${m}px` }); edges.createDiv().setCssStyles({ right: `${m}px` }); }
         };
+        return { paint, row };
     }
-    snapping(c: HTMLElement) {
-        const s = this.plugin.settings, sn = s.snap, ms = s.measure, paint = this.snapPreview(c), done = () => { this.save(); paint(); };
+    snapping(c: HTMLElement, top: HTMLElement) {
+        const s = this.plugin.settings, sn = s.snap, ms = s.measure, { paint, row } = this.snapPreview(top), done = () => { this.save(); paint(); };
         const sp = this.card(c, "Snapping");
-        this.toggle(this.row(sp, "Snap", "Hold Alt to drag without it", "magnet", "Blocks and items snap to the lines near them. The magnet under the phone switches it too."), sn.on, (v) => { sn.on = v; rest.toggleClass("is-off", !v); done(); });
+        this.toggle(row("snap", sp, "Snap", "Hold Alt to drag without it", "magnet", "Blocks and items snap to the lines near them. The magnet under the phone switches it too."), sn.on, (v) => { sn.on = v; rest.toggleClass("is-off", !v); done(); });
         const rest = sp.createDiv({ cls: "vls-rest" + (sn.on ? "" : " is-off") });
-        const to = this.row(rest, "Snap To", "", "crosshair", "The frame: an item's block, or a block's screen and safe area.").createDiv({ cls: "vls-pair" });
+        const to = row("to", rest, "Snap To", "", "crosshair", "The frame: an item's block, or a block's screen and safe area.").createDiv({ cls: "vls-pair" });
         for (const [k, text, icon] of [["frame", "Frame", "frame"], ["others", "Other Items", "layers"]] as const) {
             const b = to.createEl("button"); setIcon(b.createSpan(), icon); b.createSpan({ text });
             const lit = () => { b.toggleClass("is-on", sn[k]); b.setAttr("aria-pressed", String(sn[k])); }; lit();
             b.addEventListener("click", () => { sn[k] = !sn[k]; lit(); done(); });
         }
-        this.range(this.row(rest, "Snap Distance", "", "ruler", "How near a line pulls, in screen pixels."), sn.dist, "px", (v) => { sn.dist = v; done(); }, 2, 16);
-        this.num(this.row(rest, "Free Step", "With no line near. 1: any place", "layout-grid", "Points a drag steps by when no line is near; Shift + arrow keys too."), sn.grid, "pt", (n) => { sn.grid = n; done(); }, { min: 1, max: 64 });
-        this.input(this.row(rest, "Edge Lines", "Inside each edge, such as 16, 24", "square-dashed", "In points, with commas between."), sn.margins.join(", "), (v) => { sn.margins = v.split(/[,\s]+/).map(Number).filter((n) => n > 0 && n < 400); done(); }, { cls: "is-mono", placeholder: "None" });
-        this.toggle(this.row(rest, "Show Snap Line", "", "align-center-vertical"), sn.guides, (v) => { sn.guides = v; done(); });
+        this.range(row("dist", rest, "Snap Distance", "", "ruler", "How near a line pulls, in screen pixels."), sn.dist, "px", (v) => { sn.dist = v; done(); }, 2, 16);
+        this.num(row("step", rest, "Free Step", "With no line near. 1: any place", "layout-grid", "Points a drag steps by when no line is near; Shift + arrow keys too."), sn.grid, "pt", (n) => { sn.grid = n; done(); }, { min: 1, max: 64 });
+        this.input(row("edges", rest, "Edge Lines", "Inside each edge, such as 16, 24", "square-dashed", "In points, with commas between."), sn.margins.join(", "), (v) => { sn.margins = v.split(/[,\s]+/).map(Number).filter((n) => n > 0 && n < 400); done(); }, { cls: "is-mono", placeholder: "None" });
+        this.toggle(row("line", rest, "Show Snap Line", "", "align-center-vertical"), sn.guides, (v) => { sn.guides = v; done(); });
         // measure (M or Alt held, then a drag)
         const mc = this.card(c, "Measure");
-        this.options(this.row(mc, "Content Under It", "", "eye", "Faded, the measures read first. Hidden: frames only."), [["show", "As It Is"], ["dim", "Faded"], ["hide", "Hidden"]], () => ms.content, (v) => { ms.content = v; done(); });
-        this.options(this.row(mc, "Lines", "", "minus", "Their width on the monitor. Their colour: Editor Theme → Measure."), [["1", "Thin"], ["1.5", "Normal"], ["2.5", "Bold"]], () => String(ms.weight) as "1" | "1.5" | "2.5", (v) => { ms.weight = Number(v); done(); });
-        this.options(this.row(mc, "Stripes", "", "hash", "In the blocks' empty space."), [["off", "None"], ["light", "Light"], ["strong", "Strong"]], () => ms.stripes, (v) => { ms.stripes = v; if (v === "light" || v === "strong") Object.assign(ms, STRIPES[v]); done(); });
-        this.options(this.row(mc, "Long Distances", "", "move-horizontal", "More room than spacing, such as a short text's line to the far edge."), [["faint", "Faded"], ["hide", "Hidden"]], () => ms.far, (v) => { ms.far = v; done(); });
-        this.toggle(this.row(mc, "Show The Grid", "", "layout-grid", "Its step is Free Step. Hidden when zoomed out too far to read."), ms.grid, (v) => { ms.grid = v; done(); });
-        this.opens(this.row(mc, "Advanced", "", "settings-2"), "Exact Numbers", "measure");
+        this.options(row("content", mc, "Content Under It", "", "eye", "Faded, the measures read first. Hidden: frames only."), [["show", "As It Is"], ["dim", "Faded"], ["hide", "Hidden"]], () => ms.content, (v) => { ms.content = v; done(); });
+        this.options(row("lines", mc, "Lines", "", "minus", "Their width on the monitor. Their colour: Editor Theme → Measure."), [["1", "Thin"], ["1.5", "Normal"], ["2.5", "Bold"]], () => String(ms.weight) as "1" | "1.5" | "2.5", (v) => { ms.weight = Number(v); done(); });
+        this.options(row("area", mc, "Stripes", "", "hash", "In the blocks' empty space."), [["off", "None"], ["light", "Light"], ["strong", "Strong"]], () => ms.stripes, (v) => { ms.stripes = v; if (v === "light" || v === "strong") Object.assign(ms, STRIPES[v]); done(); });
+        this.options(row("far", mc, "Long Distances", "", "move-horizontal", "More room than spacing, such as a short text's line to the far edge."), [["faint", "Faded"], ["hide", "Hidden"]], () => ms.far, (v) => { ms.far = v; done(); });
+        this.toggle(row("area", mc, "Show The Grid", "", "layout-grid", "Its step is Free Step. Hidden when zoomed out too far to read."), ms.grid, (v) => { ms.grid = v; done(); });
+        this.opens(row("area", mc, "Advanced", "", "settings-2"), "Exact Numbers", "measure");
         paint();
     }
     // Snapping & Measure → Exact Numbers: the numbers behind measure's choices
-    exact(c: HTMLElement) {
-        const s = this.plugin.settings, ms = s.measure, paint = this.snapPreview(c), done = () => { this.save(); paint(); }, box = this.card(c);
-        const slide = (name: string, desc: string, icon: string, unit: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void) => this.range(this.row(box, name, desc, icon), get(), unit, (v) => { set(v); done(); }, min, max, step);
+    exact(c: HTMLElement, top: HTMLElement) {
+        const s = this.plugin.settings, ms = s.measure, { paint, row } = this.snapPreview(top), done = () => { this.save(); paint(); }, box = this.card(c);
+        const slide = (use: string, name: string, desc: string, icon: string, unit: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void) => this.range(row(use, box, name, desc, icon), get(), unit, (v) => { set(v); done(); }, min, max, step);
         const stripe = (v: () => void) => { v(); if (ms.stripes !== "off") ms.stripes = "custom"; };
-        slide("Faded Content", "How much of it shows", "sun-dim", "%", 10, 90, 5, () => ms.dim, (v) => { ms.dim = v; });
-        this.options(this.row(box, "Frames", "Around blocks and items", "square-dashed", "The area's own edge stays dashed."), [["dashed", "Dashed"], ["solid", "Solid"]], () => ms.frames, (v) => { ms.frames = v; done(); });
-        slide("Line Strength", "How solid the lines are", "contrast", "%", 20, 100, 5, () => ms.strength, (v) => { ms.strength = v; });
-        slide("Stripe Gap", "Space between stripes", "hash", "px", 2, 16, 1, () => ms.hatch, (v) => stripe(() => { ms.hatch = v; }));
-        slide("Stripe Width", "Each stripe", "minus", "px", 0.5, 4, 0.5, () => ms.hatchW, (v) => stripe(() => { ms.hatchW = v; }));
-        slide("Stripe Strength", "How solid the stripes are", "contrast", "%", 5, 80, 5, () => ms.hatchS, (v) => stripe(() => { ms.hatchS = v; }));
-        this.num(this.row(box, "Grid Step", "Empty: as Free Step", "layout-grid"), ms.step || "", "pt", (n) => { ms.step = n; done(); }, { min: 1, max: 64, empty: String(s.snap.grid) });
-        slide("Long From", "Share of the block", "move-horizontal", "%", 10, 60, 5, () => ms.farAt, (v) => { ms.farAt = v; });
+        slide("content", "Faded Content", "How much of it shows", "sun-dim", "%", 10, 90, 5, () => ms.dim, (v) => { ms.dim = v; });
+        this.options(row("frames", box, "Frames", "Around blocks and items", "square-dashed", "The area's own edge stays dashed."), [["dashed", "Dashed"], ["solid", "Solid"]], () => ms.frames, (v) => { ms.frames = v; done(); });
+        slide("lines", "Line Strength", "How solid the lines are", "contrast", "%", 20, 100, 5, () => ms.strength, (v) => { ms.strength = v; });
+        slide("area", "Stripe Gap", "Space between stripes", "hash", "px", 2, 16, 1, () => ms.hatch, (v) => stripe(() => { ms.hatch = v; }));
+        slide("area", "Stripe Width", "Each stripe", "minus", "px", 0.5, 4, 0.5, () => ms.hatchW, (v) => stripe(() => { ms.hatchW = v; }));
+        slide("area", "Stripe Strength", "How solid the stripes are", "contrast", "%", 5, 80, 5, () => ms.hatchS, (v) => stripe(() => { ms.hatchS = v; }));
+        this.num(row("area", box, "Grid Step", "Empty: as Free Step", "layout-grid"), ms.step || "", "pt", (n) => { ms.step = n; done(); }, { min: 1, max: 64, empty: String(s.snap.grid) });
+        slide("far", "Long From", "Share of the block", "move-horizontal", "%", 10, 60, 5, () => ms.farAt, (v) => { ms.farAt = v; });
         const foot = c.createDiv({ cls: "vls-foot" }), back = foot.createEl("button", { cls: "vls-follow is-end" });
         setIcon(back.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); back.createSpan({ text: "Back To Defaults" });
         back.addEventListener("click", () => { Object.assign(ms, MEASURE_DEFAULT); this.save(); this.display(); });
@@ -1003,10 +1017,12 @@ class VellumSettings extends PluginSettingTab {
         const c = root.createDiv({ cls: "vls-scroll" });
         const pads = () => { const pad = root.win.getComputedStyle(root); root.setCssProps({ "--vls-pr": pad.paddingRight, "--vls-pb": pad.paddingBottom, "--vls-sb": `${c.offsetWidth - c.clientWidth}px` }); };
         pads(); root.win.requestAnimationFrame(pads);
+        // what stays in view over the part that scrolls (Snapping & Measure: its preview)
+        const still = () => { const e = root.createDiv({ cls: "vls-still" }); root.insertBefore(e, c); return e; };
         if (tab === "general" && this.sub === "fonts") { this.subHead(c, "General", "Fonts"); this.fonts(c); }
-        else if (tab === "snapping" && this.sub === "measure") { this.subHead(c, "Snapping & Measure", "Exact Numbers"); this.exact(c); }
+        else if (tab === "snapping" && this.sub === "measure") { const top = still(); this.subHead(top, "Snapping & Measure", "Exact Numbers"); this.exact(c, top); }
         else if (tab === "general") this.general(c);
-        else if (tab === "snapping") this.snapping(c);
+        else if (tab === "snapping") this.snapping(c, still());
         else if (tab === "keys") this.keys(c);
         else if (tab === "screens") this.screenColours(c);
         else this.editorTheme(c);

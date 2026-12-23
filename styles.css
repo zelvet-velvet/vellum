@@ -639,6 +639,16 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vls-pmn.is-l { left: -2px; top: 22px; } .vls-pmn.is-g { left: 112px; top: 42px; }
 .vls-pmf { position: absolute; left: 146px; right: 0; top: 71px; border-top: 1px solid var(--interactive-accent); }
 .vls-pmf > span { position: absolute; left: 50%; top: -8px; transform: translateX(-50%); background: var(--interactive-accent); }
+/* the pointer on a settings row: a ring round what it changes, as in the two colour tabs */
+.vls-ring { position: absolute; inset: -4px; border-radius: 6px; pointer-events: none; visibility: hidden; }
+.vls-ring.is-lit { visibility: visible; outline: 2px solid var(--color-blue); }
+.vls-ring.is-drag { inset: 50px auto auto -2px; width: 134px; height: 38px; } .vls-ring.is-item { inset: 0 -2px auto; height: 38px; }
+.vls-ring.is-l { inset: -8px auto -8px -4px; width: 9px; } .vls-ring.is-r { inset: -8px -4px -8px auto; width: 9px; }
+.vls-ring.is-n { inset: 35px auto auto 58px; width: 27px; height: 19px; }
+.vls-ring.is-far { inset: 60px -1px auto 146px; height: 22px; }
+.vls-pmr { position: relative; } .vls-pmr > .vls-ring { inset: -1px; border-radius: 4px; } .vls-pmr > .vls-ring.is-text { inset: 4px 7px; }
+.vls-ring > div { position: absolute; top: 2px; bottom: 2px; border-left: 1px dashed var(--vlu-guide, var(--color-pink, #e93147)); display: none; }
+.vls-ring.is-edges > div { display: block; }
 /* Keys: cards two by two, every key one size in one column */
 .vls-keytop { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
 .vls-find { position: relative; }
@@ -696,15 +706,17 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 }
 @container (max-width: 440px) {
     .vl-settings .vls-row { --vls-ctl: 150px; }
-    .vls-pv { grid-template-columns: minmax(0, 1fr); }
-    .vls-pvh + .vls-pvh { border-left: 0; border-top: 1px solid var(--vls-line); }
 }
+/* the snapping preview stays in view: its pictures get smaller on a slim pane, side by side still, so the settings have room */
+@container (max-width: 540px) { .vls-pvh { height: 124px; } .vls-pvs > div { zoom: 0.72; } }
+@container (max-width: 400px) { .vls-pvh { height: 108px; } .vls-pvs > div { zoom: 0.6; } }
 .vls-card { margin-bottom: 12px; border: 1px solid var(--background-modifier-border); border-radius: 10px; background: var(--background-primary); overflow: clip; }
 /* the tabs: words with a line under the one open, on the settings' own background; pinned to the top while they scroll */
 /* the tabs as tiles, three to a row: every tab in view at any width, nothing to scroll */
 /* the pane: the tiles on top, the tab's own part under them scrolls (its scrollbar starts below the tiles) */
 .vertical-tab-content.vls-split { display: flex; flex-direction: column; overflow: hidden; }
 .vls-split > .vls-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-top: 10px; margin-right: calc(-1 * var(--vls-pr, 0px)); padding-right: max(0px, calc(var(--vls-pr, 0px) - var(--vls-sb, 0px))); margin-bottom: calc(-1 * var(--vls-pb, 0px)); padding-bottom: 12px; }
+.vls-split > .vls-still { flex: none; padding-top: 10px; }   /* stays over the part that scrolls: the preview of Snapping & Measure */
 /* a second row of tabs inside one (General: Screens, Editing, Updates) */
 /* every tab keeps its width: each row's tabs are equal, and a name holds room for its bold self (a hidden bold copy) */
 .vls-sum { margin-left: auto; font-size: var(--font-ui-smaller); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
