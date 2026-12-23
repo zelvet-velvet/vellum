@@ -2531,6 +2531,7 @@ class Editor {
             const top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
             const place = (x: number, y: number) => {
                 const c = { x: Math.max(8, Math.min(R.clientWidth - w.offsetWidth - 8, x)), y: Math.max(8, Math.min(R.clientHeight - w.offsetHeight - 8, y)) };
+                c.x = this.crisp(c.x); c.y = this.crisp(c.y);
                 w.setCssStyles({ left: `${c.x}px`, top: `${c.y}px` });
                 return c;
             };
@@ -2572,6 +2573,9 @@ class Editor {
         setTooltip(c, tip, { placement: "top" }); c.addEventListener("click", () => { go(); this.histWin?.focus({ preventScroll: true }); });
         return c.createSpan({ cls: "vl-hfig" });
     }
+    // sharp: on whole pixels of the display (a middle can fall between two)
+    crisp(v: number) { const k = this.root?.win.devicePixelRatio || 1; return Math.round(v * k) / k; }
+    crispAt(el: HTMLElement) { el.setCssStyles({ position: "relative", left: "0", top: "0" }); const b = el.getBoundingClientRect(); el.setCssStyles({ left: `${this.crisp(b.left) - b.left}px`, top: `${this.crisp(b.top) - b.top}px` }); }
     // the options for one screen, side by side as they look
     histOptions(el: HTMLElement, pages: Page[], id: string | undefined, again: (() => void)[]) {
         const row = el.createDiv({ cls: "vl-hcards is-mock" });
@@ -2581,7 +2585,10 @@ class Editor {
             again.push(() => {
                 const { W, H } = this.screen(p), k = Math.min(fig.clientWidth / W, fig.clientHeight / H), tw = Math.floor(W * k);
                 if (tw < 8 || tw === was) return;
-                was = tw; fig.empty(); fig.appendChild(this.pic(p, tw));
+                was = tw; fig.empty();
+                // laid out at its small size (zoom), not drawn large and shrunk (a transform): its words and lines stay sharp
+                const el = this.pic(p, tw), scr = el.querySelector<HTMLElement>(".vl-screen"); scr?.setCssStyles({ transform: "none" }); scr?.style.setProperty("zoom", String(tw / W));
+                fig.appendChild(el); this.crispAt(el);
             });
         }
         again.push(() => { const c = row.querySelector<HTMLElement>(".vl-hcard.is-on"); if (c && (c.offsetLeft < row.scrollLeft || c.offsetLeft + c.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = c.offsetLeft - 14; });
@@ -2602,23 +2609,26 @@ class Editor {
             fig.empty(); if (!p) { fig.createSpan({ cls: "vl-hempty", text }); return; }
             const s = size(p), k = Math.min((fig.clientWidth - 76) / Math.max(was ? sa.W : 0, now ? sb.W : 0), (fig.clientHeight - 24) / Math.max(was ? sa.H : 0, now ? sb.H : 0)); if (k <= 0) return;
             const fr = fig.createSpan({ cls: "vl-hframe" + (hot ? " is-now" : "") }), clip = fr.createSpan({ cls: "vl-hclip" }), q = me(p);
-            fr.setCssStyles({ width: `${s.W * k}px`, height: `${s.H * k}px` });
-            const box = (o: Block, cls: string) => { clip.createSpan({ cls }).setCssStyles({ left: `${o.x * k}px`, top: `${o.y * k}px`, width: `${o.w * k}px`, height: `${o.h * k}px` }); };
+            fr.setCssStyles({ width: `${this.crisp(s.W * k)}px`, height: `${this.crisp(s.H * k)}px` }); this.crispAt(fr);
+            const at = (e: HTMLElement, x: number, y: number) => e.setCssStyles({ left: `${this.crisp(x)}px`, top: `${this.crisp(y)}px` });   // its top left corner
+            const mid = (e: HTMLElement, x: number, y: number) => at(e, x - e.offsetWidth / 2, y - e.offsetHeight / 2);
+            const box = (o: Block, cls: string) => { const e = clip.createSpan({ cls }), l = this.crisp(o.x * k), t = this.crisp(o.y * k); at(e, l, t); e.setCssStyles({ width: `${this.crisp((o.x + o.w) * k) - l}px`, height: `${this.crisp((o.y + o.h) * k) - t}px` }); };
             for (const o of blocks(p)) box(o, o === q ? "vl-hbox is-me" : "vl-hbox");
             if (!q || !mine) {
                 const same = !!was && !!now && sa.W === sb.W && sa.H === sb.H;
-                fr.createSpan({ cls: "vl-hsize", text: part?.id ? (hot ? "Removed" : "Not there yet") : `${s.W} × ${s.H}` }).toggleClass("is-same", same || !!part?.id); return;
+                const z = fr.createSpan({ cls: "vl-hsize", text: part?.id ? (hot ? "Removed" : "Not there yet") : `${s.W} × ${s.H}` }); z.toggleClass("is-same", same || !!part?.id); mid(z, s.W * k / 2, s.H * k / 2); return;
             }
             const cx = Math.max(0, Math.min(s.W, q.x + q.w / 2)) * k, cy = Math.max(0, Math.min(s.H, q.y + q.h / 2)) * k;
             for (const [i, side] of ["l", "t", "r", "b"].entries()) {
                 const c = fr.createSpan({ cls: `vl-hnum is-${side}`, text: num(mine[i], other?.[i]) }); c.toggleClass("is-same", !!other && mine[i] === other[i]);
-                if (side === "l" || side === "r") c.setCssStyles({ top: `${cy}px` }); else c.setCssStyles({ left: `${cx}px` });
+                if (side === "l") mid(c, 5 - c.offsetWidth / 2, cy); else if (side === "r") mid(c, s.W * k - 5 + c.offsetWidth / 2, cy); else mid(c, cx, side === "t" ? 0 : s.H * k);
             }
             const o = me(p === was ? now : was), z = fr.createSpan({ cls: "vl-hsize", text: `${num(q.w, o?.w)} × ${num(q.h, o?.h)}` });
             z.toggleClass("is-same", !!o && o.w === q.w && o.h === q.h);
             // on the block when it fits there, else under it (or over it, at the foot of the screen)
             const fits = q.w * k > z.offsetWidth + 6 && q.h * k > z.offsetHeight, below = (q.y + q.h) * k + 13;
-            z.setCssStyles({ left: `${Math.max(z.offsetWidth / 2 + 2, Math.min(s.W * k - z.offsetWidth / 2 - 2, cx))}px`, top: `${fits ? cy : below < s.H * k - 18 ? below : q.y * k - 13}px` }); if (!fits) z.addClass("is-out");
+if (!fits) z.addClass("is-out");
+            mid(z, Math.max(z.offsetWidth / 2 + 2, Math.min(s.W * k - z.offsetWidth / 2 - 2, cx)), fits ? cy : below < s.H * k - 18 ? below : q.y * k - 13);
         };
         again.push(() => { paint(a, was, "Not there yet", ea, eb, false); paint(b, now, "Deleted", eb, ea, true); });
         if (!part?.tags.length) return;
