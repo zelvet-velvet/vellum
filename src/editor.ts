@@ -2297,18 +2297,23 @@ class Editor {
     histGo(id: string) {
         this.histSel[this.histTab] = id;
         const p = this.page(id); if (!p) { this.drawHistory(); return; }   // a deleted one: nothing to open
+        const had = this.histHas();
         if (this.v.map || this.v.show) this.setMode("edit");
         this.openPage(p);
+        if (had) this.histWin?.focus({ preventScroll: true });   // drawn anew: the next key still goes to it
     }
+    histHas() { return !!this.histWin?.contains(this.root?.doc.activeElement ?? null); }
     histStep(n: number) { const l = this.histList(this.histTab), i = l.indexOf(this.histId() ?? ""), to = l[i + n]; if (to) this.histGo(to); }
     // Accept, Revert or Built on the chosen screen, then the next one: open in its place (the Map stays the Map)
     async histAct(what: "keep" | "undo" | "built") {
         const t = this.histTab, l = this.histList(t), id = this.histId(t, l); if (!id) return;
         const p = this.page(id), next = l[l.indexOf(id) + 1] ?? l[l.indexOf(id) - 1];
         if (what === "undo" && (this.dirty || !p)) { if (p) await this.undoChange(p); return; }   // unsaved work: it says so
+        const had = this.histHas();
         this.histSel[t] = next;
         if (what === "keep") await this.keepChange([id]); else if (what === "built") await this.markBuilt([id]); else if (p) await this.undoChange(p);
         if (next && this.histOpen && !this.v.map) this.histGo(next);
+        if (had) this.histWin?.focus({ preventScroll: true });
     }
     // the chosen screen as it was, while the button is held (the Before key does the same)
     histBefore() {
@@ -2358,7 +2363,7 @@ class Editor {
     // the blocks a screen's change touched, ringed in the stage while History has it chosen
     ringChanged() {
         this.wall?.querySelectorAll(".vl-block.is-chg").forEach((e) => e.removeClass("is-chg", "is-you"));
-        const st = this.store, who = this.histTab; if (!st || !this.histOpen || who === "mock") return;
+        const st = this.store, who = this.histTab; if (!st || !this.histOpen || this.v.map || who === "mock") return;
         const id = this.histId(), p = this.page(id ?? ""); if (!id || !p || this.current()?.id !== id) return;
         const was = who === "agent" ? st.befores.get(id)?.page : (() => { const e = st.edits.get(id); return e?.kind === "edited" ? parseDoc(`{"pages": [${e.text}]}`).doc.pages[0] : undefined; })();
         if (!was) return;
@@ -2372,7 +2377,7 @@ class Editor {
         setIcon(el, v || def); if (!el.querySelector("svg")) setIcon(el, def);
     }
     drawHistory(focus = false) {
-        const R = this.root, had = !!this.histWin?.contains(R?.doc.activeElement ?? null);
+        const R = this.root, had = this.histHas();
         const keep = this.histWin?.dataset.tab === this.histTab ? this.histWin.querySelector(".vl-histb")?.scrollTop ?? 0 : 0;
         this.histWin?.remove(); this.histWin = null; this.histOff?.(); this.histOff = null;
         if (!R?.isConnected || !this.histOpen || !this.store) return;
