@@ -783,22 +783,24 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl .vl-hrow.is-on { padding-bottom: 9px; background: var(--background-modifier-hover); }
 .vl .vl-hrow.is-on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--vl-changed-ink); }
 .vl .vl-hrow.is-on.is-you::before { background: var(--vl-edited-ink); } .vl .vl-hrow.is-on.is-mock::before { background: var(--vl-mock-ink); }
-.vl .vl-hrow.is-mk, .vl .vl-hrow.is-mk.is-on { padding-top: 7px; padding-bottom: 7px; }
 .vl-hrt { display: flex; align-items: baseline; gap: 12px; }
-.vl-hrn { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; } .vl-hrow.is-mk:not(.is-on) .vl-hrn { font-weight: normal; }
-.vl-hrw { flex: none; font-size: 14px; color: var(--text-faint); }
+.vl-hrn { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.vl-hrw { flex: none; font-size: 15px; color: var(--text-faint); }
 .vl-hsum { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text-muted); }
-/* the chosen screen's changes: the block at the left, what about it at the right, wrapped, never cut off */
-.vl-hch { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; font-size: 14px; }
-.vl-hci { flex: none; align-self: flex-start; display: inline-flex; height: 1.35em; align-items: center; color: var(--vl-changed-ink); } .vl-hci svg { width: 16px; height: 16px; }
-.vl-hrow.is-you .vl-hci { color: var(--vl-edited-ink); }
-.vl-hct { flex: 0 1 auto; min-width: 72px; overflow-wrap: anywhere; } .vl-hck { flex: 1 1 50%; min-width: 0; text-align: right; color: var(--text-muted); }
+.vl-hnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; margin-top: 4px; line-height: 1.5; color: var(--text-muted); }   /* what a mock is about; whole in the screen's panel */
+/* the chosen screen's changes, part by part: its name, then a label and what changed, in two columns all the way down */
+.vl-hpart { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--background-modifier-border); }
+.vl-hpn { display: flex; align-items: baseline; gap: 10px; margin-bottom: 2px; font-weight: 600; } .vl-hpn > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.vl-hline { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; line-height: 1.55; }
+.vl-hlab { font-size: 14px; color: var(--text-muted); }
+.vl-hval { display: flex; flex-wrap: wrap; column-gap: 14px; font-variant-numeric: tabular-nums; }
+.vl-hbit { min-width: 0; overflow-wrap: anywhere; } .vl-hbit.is-add { color: var(--text-success); } .vl-hbit.is-rem { color: var(--text-error); }
 .vl-hgrp { padding: 8px 14px 3px; font-size: 14px; font-weight: 600; color: var(--text-faint); } .vl-hgrp:first-child { padding-top: 2px; }
 .vl-histacts { display: flex; gap: 6px; padding: 8px 7px 7px; border-top: 1px solid var(--background-modifier-border); }
 .vl .vl-histacts > button { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 10px; font-size: 15px; }
 .vl .vl-histacts > button.mod-cta { flex-grow: 2; font-weight: 700; }
 .vl .vl-histacts > button.is-hold { flex: 0 0 auto; touch-action: none; }
-.vl-histacts button > span { display: block; white-space: nowrap; }
+.vl-histacts button > span { display: block; white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; min-width: 0; }
 .vl-histacts button svg { display: block; width: 17px; height: 17px; }
 .vl-histacts .mod-cta svg { stroke-width: 3px; }
 .vl-hkey { font-weight: 600; opacity: 0.65; } .mod-cta > .vl-hkey { font-weight: 700; opacity: 0.75; }
