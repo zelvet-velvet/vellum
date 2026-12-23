@@ -1969,7 +1969,7 @@ class Editor {
         const R = this.root!, open = R.querySelector(".vl-menu.is-ovl");
         R.querySelectorAll(".vl-menu:not(.is-ovl)").forEach((x) => x.remove());
         if (open) { open.remove(); return; }
-        const m = R.createDiv({ cls: "vl-menu is-ovl", attr: { role: "dialog", "aria-label": "Overlays" } });
+        const m = R.createDiv({ cls: "vl-menu is-ovl", attr: { role: "dialog", "aria-labelledby": "vl-ovtitle" } });
         const place = () => { const rr = R.getBoundingClientRect(), ar = anchor.getBoundingClientRect(); m.style.left = `${Math.max(8, Math.min(rr.width - m.offsetWidth - 8, ar.left - rr.left - 140))}px`; m.style.bottom = `${rr.bottom - ar.top + 10}px`; };
         const ov = this.ov;
         const apply = () => { this.keepOv(); this.drawPages(); };
@@ -1977,7 +1977,7 @@ class Editor {
             const top = m.querySelector(".vl-ovbody")?.scrollTop ?? 0;
             m.empty();
             const head = m.createDiv({ cls: "vl-ovhead" });
-            head.createSpan({ cls: "vl-ovtitle", text: "Overlays" }); head.createSpan({ cls: "vl-ovsub", text: "over every screen" });
+            head.createSpan({ cls: "vl-ovtitle", text: "Overlays", attr: { id: "vl-ovtitle" } }); head.createSpan({ cls: "vl-ovsub", text: "over every screen" });
             const toggle = (at: HTMLElement, label: string, on: boolean, set: (v: boolean) => void) => { const t = new ToggleComponent(at).setValue(on).onChange((v) => { set(v); apply(); }); t.toggleEl.setAttr("aria-label", label); return t; };
             toggle(head, `Show / hide them all (${keyText(keyOf("overlay"))})`, ov.show, (v) => { ov.show = v; });
             this.btn(head, "x", "Close", () => m.remove()).addClass("vl-close");
