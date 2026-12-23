@@ -69,7 +69,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**: one key copies the chosen screen, block or item as `[file › block (id)]`, ready to paste with what to change.
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks**: pinned notes, named areas and guide lines on the screen, for you and the agent. The agent can answer with marks of its own.
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **History** (<kbd>Tab</kbd>) lists every change waiting, with when and what changed.
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **History** (<kbd>Tab</kbd>) lists every change waiting, your own edits and the mocks, a tab each: click a screen to open it and see what changed, then <kbd>A</kbd> accepts, <kbd>R</kbd> reverts, and the next one opens.
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options as sub screens, keep the one you like.
 
 ### See the whole app, and what changed
@@ -111,7 +111,7 @@ flowchart LR
 ```
 
 - **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **From the agent**: hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**, there or in **History** (<kbd>Tab</kbd>).
-- **You edit, the agent builds.** Once the agent builds the app from the screens, set **Built into code** to Yes in **History**. Then the screens you move and restyle by hand show **Not built**: **Copy the changes** there, paste it to the agent and say "build it".
+- **You edit, the agent builds.** Once the agent builds the app from the screens, switch on **Track My Edits** in **History**, under **My Edits**. Then the screens you move and restyle by hand show **Not built**: **Copy For Agent** there, paste it to the agent and say "build it".
 
 <p align="center"><img src="assets/agent.png" alt="1: Copy reference on the Dock block, its hint showing. 2: the reference pasted into Claude Code with what to change, a one-line reply, the next request typed. 3: the Dock on the phone, its search button now solid ink"><br><sub><b>1</b> Copy reference on a block, <b>2</b> paste it to the agent with what to change, <b>3</b> the block on the phone changes with its file.</sub></p>
 

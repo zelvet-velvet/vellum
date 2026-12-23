@@ -337,12 +337,12 @@ ask you to change that one thing. They can only do that to a part that is **its 
 
 ### Edits to build: what the user changed since the last build
 Only in a design built into code: `"build": true` in its `_doc.json`. The user switches it in Vellum's History window
-(**Built into code**); don't set it yourself. Without it, Vellum keeps no copies and nothing waits to be built.
+(**My Edits**, **Track My Edits**); don't set it yourself. Without it, Vellum keeps no copies and nothing waits to be built.
 
 When the user saves a change to a screen in Vellum, Vellum copies the screen as it was into `_edited/<its file name>`
 (once: later saves keep that first copy). Vellum lists it as **Not built** in its History window. When asked to build
 the user's edits (or "read my Vellum edits"):
-- The user may paste what Vellum copied (**Copy the changes**): each screen's path and kind (edited, new, deleted), then
+- The user may paste what Vellum copied (**Copy For Agent**, or **Copy the changes** in a screen's panel): each screen's path and kind (edited, new, deleted), then
   its changes block by block, `field: old → new`. Build from it; read the screen's file for anything shortened with "…".
   The copies in `_edited/` still go once built.
 - Each `.json` in the design's `_edited/` is one screen to build; its `id` says which. Three kinds:
