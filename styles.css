@@ -688,9 +688,10 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 }
 @container (max-width: 440px) {
     .vl-settings .vls-row { --vls-ctl: 150px; }
-    .vls-pv { grid-template-columns: minmax(0, 1fr); }
-    .vls-pvh + .vls-pvh { border-left: 0; border-top: 1px solid var(--vls-line); }
 }
+/* the snapping preview stays in view: its pictures get smaller on a slim pane, side by side still, so the settings have room */
+@container (max-width: 540px) { .vls-pvh { height: 124px; } .vls-pvs > div { zoom: 0.72; } }
+@container (max-width: 400px) { .vls-pvh { height: 108px; } .vls-pvs > div { zoom: 0.6; } }
 .vls-card { margin-bottom: 12px; border: 1px solid var(--background-modifier-border); border-radius: 10px; background: var(--background-primary); overflow: clip; }
 /* the tabs: words with a line under the one open, on the settings' own background; pinned to the top while they scroll */
 /* the tabs as tiles, three to a row: every tab in view at any width, nothing to scroll */
