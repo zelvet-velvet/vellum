@@ -361,7 +361,6 @@ class VellumSettings extends PluginSettingTab {
         const undo = bar.createEl("button", { text: "Undo" }); undo.hide();
         const follow = bar.createEl("button", { cls: "vls-follow", attr: { "aria-label": `Every colour back to ${from}` } });
         setIcon(follow.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); follow.createSpan({ text: `Follow ${from}` });
-        if (!followAll) follow.hide();
         const sum = body.closest(".vls-card")?.querySelector(".vls-sum");
         const rows = new Map<string, { e: Swatch; chip: HTMLElement; paint: () => void; warn: HTMLElement; field: HTMLElement }>();
         // pages of colours, ‹ › between them (one page: no arrows)
@@ -428,7 +427,7 @@ class VellumSettings extends PluginSettingTab {
             }
             const n = all.filter((e) => !e.drop && e.get()).length;
             sum?.setText(n ? `${n} changed` : `Following ${from}`);
-            follow.disabled = !n;
+            follow.toggle(followAll && n > 0);   // nothing changed: nothing to take back
         });
         let timer = 0;
         const calm = () => { window.clearTimeout(timer); msg.setText(blurb); undo.hide(); };
@@ -612,7 +611,7 @@ class VellumSettings extends PluginSettingTab {
         }));
         const reset = cb.createEl("button", { text: "Reset", attr: { "aria-label": "Back to the colours last saved" } });
         const save = cb.createEl("button", { cls: "mod-cta", text: "Save" });
-        state = () => { const on = this.uiDrafts.has(part); reset.toggle(on); save.toggle(on); if (on) msg.setText("Colours changed"); else if (msg.getText() === "Colours changed") msg.setText(blurb); };
+        state = () => { const on = this.uiDrafts.has(part); reset.toggle(on); save.toggle(on); if (on) msg.setText(part ? "Colours changed" : ""); else if (["", "Colours changed"].includes(msg.getText())) msg.setText(blurb); };   // (Obsidian's chip has Follow Obsidian there: no room for words)
         reset.addEventListener("click", () => { this.uiDrafts.delete(part); this.display(); });
         save.addEventListener("click", () => {
             const d = this.uiDrafts.get(part); if (!d) return;
