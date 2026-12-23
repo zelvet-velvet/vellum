@@ -33,12 +33,19 @@ export async function writeSkill(app: App, version: string): Promise<string> {
     await a.write(SKILL_PATH, skill(version));
     return SKILL_PATH;
 }
-// after an update: every guide this plugin wrote before, written again for this version (one the user wrote is left)
+// a guide Vellum wrote that says something else than this version's. Not one the user wrote, nor one a newer Vellum wrote
+// (a vault synced with a computer that is updated already); line ends don't count (git may change them)
+const isOld = (text: string, now: string, version: string) => {
+    const by = writtenBy(text); if (!by) return false;
+    const a = by.split(".").map(Number), b = version.split(".").map(Number), i = a.findIndex((n, k) => n !== b[k]);
+    return (i < 0 || a[i] < b[i]) && text.replace(/\r\n/g, "\n") !== now.replace(/\r\n/g, "\n");
+};
+// at every start: the guides Vellum wrote before, written again when they are old. One that can't be written doesn't stop
+// the others, and is tried again at the next start
 export async function refreshGuides(app: App, version: string) {
+    const text = stamp(version) + GUIDE, a = app.vault.adapter;
     for (const f of app.vault.getFiles().filter((x) => x.name === GUIDE_FILE)) {
-        const by = writtenBy(await app.vault.cachedRead(f));
-        if (by && by !== version) await app.vault.modify(f, stamp(version) + GUIDE);
+        try { if (isOld(await app.vault.read(f), text, version)) await app.vault.modify(f, text); } catch { /* the next start */ }
     }
-    const a = app.vault.adapter;
-    if (await a.exists(SKILL_PATH)) { const by = writtenBy(await a.read(SKILL_PATH)); if (by && by !== version) await a.write(SKILL_PATH, skill(version)); }
+    try { if (await a.exists(SKILL_PATH) && isOld(await a.read(SKILL_PATH), skill(version), version)) await a.write(SKILL_PATH, skill(version)); } catch { /* the next start */ }
 }
