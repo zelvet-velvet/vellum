@@ -1498,7 +1498,8 @@ class Editor {
         // A scope of the editor's, on top while its window has the focus, takes Esc first and gives it to the editor
         if (R.win !== window && !Platform.isMobile) {
             const app = this.plugin.app, scope = new Scope(app.scope);
-            scope.register([], "Escape", (e) => { if (R.isConnected) run(e); return false; });
+            // (a field being typed in hears it itself: Esc puts its old value back)
+            scope.register([], "Escape", (e) => { const t = R.doc.activeElement; if (t && R.contains(t) && t.matches("input, textarea, select, [contenteditable]")) return true; if (R.isConnected) run(e); return false; });
             let on = false;
             const push = () => { if (!on && R.isConnected) { app.keymap.pushScope(scope); on = true; } };
             const pop = () => { if (on) { app.keymap.popScope(scope); on = false; } };
