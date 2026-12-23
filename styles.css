@@ -112,8 +112,8 @@
 /* one block chosen: its path and the way out, then its kind and the actions */
 .vl-crumb.is-solo { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; }
 .vl-cline { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.vl-cline > button:not(.vl-btn, .vl-kchip) { flex: 0 1 auto; min-width: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vl-cline > button.is-on:not(.vl-btn) { flex-shrink: 0.3; }
+.vl-cline > button:not(.vl-btn, .vl-kchip) { flex: 0 4 auto; min-width: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-cline > button.is-on:not(.vl-btn, .vl-kchip) { flex-shrink: 1; }   /* a long path: the screen's name gives way first */
 .vl-cline > .vl-close { margin-left: auto; }
 .vl .vl-cline > .vl-rename { cursor: text; border-radius: 5px; } .vl .vl-cline > .vl-rename:hover { background: var(--background-modifier-hover); }
 .vl .vl-cline > .vl-ptitlein { min-width: 80px; height: 24px; font-size: var(--font-ui-small); }
