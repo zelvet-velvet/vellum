@@ -2575,7 +2575,7 @@ class Editor {
     }
     // sharp: on whole pixels of the display (a middle can fall between two)
     crisp(v: number) { const k = this.root?.win.devicePixelRatio || 1; return Math.round(v * k) / k; }
-    crispAt(el: HTMLElement) { el.setCssStyles({ position: "relative", left: "0", top: "0" }); const b = el.getBoundingClientRect(); el.setCssStyles({ left: `${this.crisp(b.left) - b.left}px`, top: `${this.crisp(b.top) - b.top}px` }); }
+    crispAt(el: HTMLElement) { el.style.removeProperty("left"); el.style.removeProperty("top"); const b = el.getBoundingClientRect(); el.setCssStyles({ left: `${this.crisp(b.left) - b.left}px`, top: `${this.crisp(b.top) - b.top}px` }); }
     // the options for one screen, side by side as they look
     histOptions(el: HTMLElement, pages: Page[], id: string | undefined, again: (() => void)[]) {
         const row = el.createDiv({ cls: "vl-hcards is-mock" });
@@ -2587,7 +2587,7 @@ class Editor {
                 if (tw < 8 || tw === was) return;
                 was = tw; fig.empty();
                 // laid out at its small size (zoom), not drawn large and shrunk (a transform): its words and lines stay sharp
-                const el = this.pic(p, tw), scr = el.querySelector<HTMLElement>(".vl-screen"); scr?.setCssStyles({ transform: "none" }); scr?.style.setProperty("zoom", String(tw / W));
+                const el = this.pic(p, tw), scr = el.querySelector<HTMLElement>(".vl-screen"); scr?.style.removeProperty("transform"); scr?.style.setProperty("zoom", String(tw / W));
                 fig.appendChild(el); this.crispAt(el);
             });
         }
