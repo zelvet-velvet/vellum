@@ -2856,10 +2856,10 @@ class Editor {
         const p = this.current();
         if (this.v.map || this.v.show) this.devOpen = false;   // no device to set there: it stays closed on the way back
         if (!R?.isConnected || !this.devOpen || !p) return;
-        const w = (this.devWin = R.createDiv({ cls: "vl-devwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Device" } }));
+        const w = (this.devWin = R.createDiv({ cls: "vl-devwin is-device" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Device" } }));
         const head = w.createDiv({ cls: "vl-devwinh" });
         head.createSpan({ text: "Device" });
-        head.createSpan({ cls: "vl-devwinsub", text: "every screen of this design" });
+        head.createSpan({ cls: "vl-devwinsub", text: "every screen" });
         this.btn(head, "x", "Close (Esc)", () => this.openDevice(false)).addClass("vl-close");
         const body = w.createDiv({ cls: "vl-devwinb" });
         this.devicePanel(body, p);
@@ -2905,8 +2905,8 @@ class Editor {
     }
     devicePanel(body: HTMLElement, p: Page) {
         const devc = deviceOf(this.doc.device);
-        const sec = this.section(body, "Size");
-        const dev = sec.createEl("button", { cls: "vl-dev" });
+        const sec = body.createDiv({ cls: "vl-fosize" });
+        const dev = sec.createEl("button", { cls: "vl-dev", attr: { "aria-label": "The size of every screen: a phone, a tablet, or one of your own" } });
         dev.createSpan({ text: devc.name }); setIcon(dev.createSpan({ cls: "vl-chev" }), "chevron-down");
         dev.addEventListener("click", () => {
             const R = this.root!; const open = R.querySelector(".vl-menu");
@@ -2970,12 +2970,13 @@ class Editor {
         const dv = deviceOf(p.device ?? this.doc.device), ownR = dv.radius, bar = this.doc.bar ?? {}, defBar = barOf(dv), bs = bar.style ?? defBar;
         const phoneish = dv.kind === "phone" || dv.kind === "tablet";
         const own = screenOf(dv, this.land).safe, key = this.land ? "safeLand" : "safe";
-        const fb = this.section(foot, "Corner, bar, safe areas");
-        fb.createDiv({ cls: "vl-frameinfo", text: this.land ? "Landscape" : "Portrait" });
+        const fb = foot.createDiv({ cls: "vl-fo" });
+        fb.createDiv({ cls: "vl-folabel", text: `Corner And Safe Areas${phoneish && this.land ? ", Landscape" : ""}` });
         // a picture of the screen: its corner and its safe areas shaded; pointing at a number lights its side here and on
         // the phone
-        const { W, H } = screenOf(dv, this.land), k = Math.min(200 / W, 96 / H);
-        const pic = fb.createDiv({ cls: "vl-fopic" });
+        const { W, H } = screenOf(dv, this.land), side = H > W, k = side ? Math.min(60 / W, 96 / H) : Math.min(200 / W, 96 / H);
+        const at = side ? fb.createDiv({ cls: "vl-foside" }) : fb;   // an upright one beside its numbers
+        const pic = at.createDiv({ cls: "vl-fopic" });
         const scr = pic.createDiv({ cls: "vl-fos" });
         Object.assign(scr.style, { width: `${Math.round(W * k)}px`, height: `${Math.round(H * k)}px` });
         const shade: Record<string, HTMLElement> = {};
@@ -2995,7 +2996,7 @@ class Editor {
         };
         scr.addEventListener("mouseenter", () => lit("all")); scr.addEventListener("mouseleave", () => lit());
         // the numbers, as Place's tiles
-        const nums = fb.createDiv({ cls: "vl-nums vl-fonums" });
+        const nums = at.createDiv({ cls: "vl-nums vl-fonums" });
         const tile = (name: string, get: () => number, set: (v: number) => void, ownV: number, max: number, side: string) => {
             let n: HTMLElement | null = null;
             const mark = () => n?.toggleClass("is-changed", get() !== ownV);
@@ -3007,7 +3008,6 @@ class Editor {
             mark();
             n.addEventListener("mouseenter", () => lit(side)); n.addEventListener("mouseleave", () => lit());
         };
-        tile("Corner", () => this.doc.radius ?? ownR, (v) => { if (v === ownR) delete this.doc.radius; else this.doc.radius = v; }, ownR, 200, "corner");
         // the safe areas: the device's, or set for this doc (every screen, this orientation)
         for (const [s, name] of [["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"]] as const) {
             tile(name, () => this.screen(p).safe[s], (v) => {
@@ -3016,15 +3016,15 @@ class Editor {
                 if (Object.keys(o).length) this.doc[key] = o; else delete this.doc[key];
             }, own[s], 400, s);
         }
+        tile("Corner", () => this.doc.radius ?? ownR, (v) => { if (v === ownR) delete this.doc.radius; else this.doc.radius = v; }, ownR, 200, "corner");
         // the status bar: a phone's or a tablet's only (a window or a web page draws its title bar as a block)
         if (!phoneish) return;
         const setBar = (k: keyof Bar, v?: string) => { const o: Bar = { ...this.doc.bar }; if (v && v !== "none") o[k] = v as never; else delete o[k]; if (Object.keys(o).length) this.doc.bar = o; else delete this.doc.bar; };
-        fb.createDiv({ cls: "vl-frameinfo", text: "Status bar" });
-        this.seg(fb, [["ios", "iOS", "apple"], ["android", "Android", "bot"], ["none", "None", "ban"]], bs, (v) => {
+        this.seg(this.frow(fb, "Status Bar"), [["ios", "iOS", "apple"], ["android", "Android", "bot"], ["none", "None", "ban"]], bs, (v) => {
             const o: Bar = { ...this.doc.bar };
             if (v === defBar) delete o.style; else o.style = v as Bar["style"];
             if (Object.keys(o).length) this.doc.bar = o; else delete this.doc.bar;
-        }).addClass("is-stack");
+        });
         if (bs === "android") {
             this.text(this.frow(fb, "Clock"), () => bar.time ?? "12:00", (v) => setBar("time", v.trim() && v.trim() !== "12:00" ? v.trim() : undefined), { title: "The time on the bar" });
             fb.createDiv({ cls: "vl-frameinfo", text: "Bar colour" });
