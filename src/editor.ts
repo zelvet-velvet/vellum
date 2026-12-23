@@ -3,7 +3,7 @@ import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type D
 import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
 import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, endsOf, joinLines, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
-import { figOf, FolderStore, designIn, srcOf } from "./store";
+import { isStarted, figOf, FolderStore, designIn, srcOf } from "./store";
 import { describeEdit, summarise } from "./diff";
 import { canUngroup, ungroupBlock } from "./flatten";
 import { Box, Edges, gapStops, GapStop, nearStop, sameGaps, sameSize } from "./snapgap";
@@ -275,7 +275,7 @@ class VellumWindow extends ItemView {
             // a window put back by Obsidian (a reload, the vault opened again) on an app folder that is gone: a note, no
             // editor (building one for a deleted folder froze the window)
             const dir = k.includes(".md:") ? "" : k.replace(/^vellum:/, "");
-            const gone = !editors.has(k) && dir !== "" && !(await folderThere(this.app, dir));
+            const gone = !editors.has(k) && dir !== "" && !isStarted(dir) && !(await folderThere(this.app, dir));
             const ed = gone ? undefined : editors.get(k) ?? (dir ? await folderEditor(dir) : undefined);
             if (ed) { this.frame(); ed.mount(this.contentEl); this.raiseAfterReload(); }
             else { this.contentEl.empty(); this.contentEl.createDiv({ cls: "vl-err", text: gone ? `The folder ${dir} is gone: it was moved or deleted. Close this window and open the design again.` : "Open the note with this Vellum block, then Open editor." }); }

@@ -31,6 +31,8 @@ const DOC = "_doc.json";
 // the device a new design was made for, kept on this device until its first save writes it into _doc.json
 const startKey = (dir: string) => `start:${dir}`;
 export const startOn = (dir: string, device: string) => setLocal(startKey(dir), device);
+// made and not saved yet: it has no folder, and is not a deleted one
+export const isStarted = (dir: string) => !!getLocal(startKey(dir));
 // _before/: an agent's copy of a screen as it was before it changed it (the version the user last approved), waiting for
 // the user to keep the change (the copy goes) or undo it (the copy is put back). Never a screen of its own
 export const BEFORE = "_before";
