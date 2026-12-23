@@ -631,6 +631,16 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vls-pmn.is-l { left: -2px; top: 22px; } .vls-pmn.is-g { left: 112px; top: 42px; }
 .vls-pmf { position: absolute; left: 146px; right: 0; top: 71px; border-top: 1px solid var(--interactive-accent); }
 .vls-pmf > span { position: absolute; left: 50%; top: -8px; transform: translateX(-50%); background: var(--interactive-accent); }
+/* the pointer on a settings row: a ring round what it changes, as in the two colour tabs */
+.vls-ring { position: absolute; inset: -4px; border-radius: 6px; pointer-events: none; visibility: hidden; }
+.vls-ring.is-lit { visibility: visible; outline: 2px solid var(--color-blue); }
+.vls-ring.is-drag { inset: 50px auto auto -2px; width: 134px; height: 38px; } .vls-ring.is-item { inset: 0 -2px auto; height: 38px; }
+.vls-ring.is-l { inset: -8px auto -8px -4px; width: 9px; } .vls-ring.is-r { inset: -8px -4px -8px auto; width: 9px; }
+.vls-ring.is-n { inset: 35px auto auto 58px; width: 27px; height: 19px; }
+.vls-ring.is-far { inset: 60px -1px auto 146px; height: 22px; }
+.vls-pmr { position: relative; } .vls-pmr > .vls-ring { inset: -1px; border-radius: 4px; } .vls-pmr > .vls-ring.is-text { inset: 4px 7px; }
+.vls-ring > div { position: absolute; top: 2px; bottom: 2px; border-left: 1px dashed var(--vlu-guide, var(--color-pink, #e93147)); display: none; }
+.vls-ring.is-edges > div { display: block; }
 /* Keys: cards two by two, every key one size in one column */
 .vls-keytop { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
 .vls-find { position: relative; }
