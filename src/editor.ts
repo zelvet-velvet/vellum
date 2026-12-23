@@ -52,6 +52,7 @@ const ovls = new Map<string, OvlCfg>();
 export interface EditCfg { arrow: number; hold: boolean; markSize: number; labelSize: number; noteW: number; noteStack: boolean; agentName: string; agentIcon: string; youIcon: string }
 export const EDIT_DEFAULT: EditCfg = { arrow: 1, hold: true, markSize: 11, labelSize: 11, noteW: 0, noteStack: true, agentName: "", agentIcon: "bot", youIcon: "hammer" };
 let editCfg: EditCfg = { ...EDIT_DEFAULT };
+let winNo = 0;
 export const setEdit = (c: EditCfg) => { editCfg = c; };
 // the editor's keys: each action and its key, set in Settings → Keys. The editor handles them itself: it runs in its own
 // window, where Obsidian's Hotkeys don't reach. A key is written as "Mod+Shift+Z" (Mod: Ctrl, or Cmd on a Mac)
@@ -534,7 +535,10 @@ class Editor {
         this.lookFrom(host); this.paintLook(this.card);
         if (!this.root) { this.drawCard(); return; }
         this.paintLook(this.root); this.thumbs.clear(); this.drawPanel(); this.drawPages();
+        if (this.histOpen) this.drawHistory();   // the agent's name and the icons are settings
     }
+    // a window named by its own title: an aria-label would show as Obsidian's hover hint all over it
+    namedBy(w: HTMLElement, title: HTMLElement) { title.id = `vl-win-${++winNo}`; w.setAttr("aria-labelledby", title.id); }
     paint(e: HTMLElement) { this.paintLook(e); for (const ev of ["pointerdown", "mousedown", "click", "touchstart", "dblclick"]) e.addEventListener(ev, (x) => x.stopPropagation()); }
 
     // ---- state, undo, drafts, save
@@ -2308,10 +2312,10 @@ class Editor {
         if (!R?.isConnected || !this.histOpen || !this.store) return;
         const st = this.store, rounds = this.histRounds();
         if (this.histStep && !this.histStep.ids.some((id) => (this.histStep!.who === "agent" ? st.befores.has(id) : st.edits.has(id)))) this.histStep = null;
-        const w = (this.histWin = R.createDiv({ cls: "vl-devwin vl-histwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "History" } }));
+        const w = (this.histWin = R.createDiv({ cls: "vl-devwin vl-histwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog" } }));
         // the title bar: dragged to move the window
         const head = w.createDiv({ cls: "vl-histh" });
-        head.createSpan({ text: "History" });
+        this.namedBy(w, head.createSpan({ text: "History" }));
         this.btn(head, "x", `Close (${keyText(keyOf("history"))} or Esc)`, () => this.openHistory(false)).addClass("vl-close");
         const body = w.createDiv({ cls: "vl-devwinb vl-histb" });
         const go = (id: string) => { const p = this.page(id); if (!p) return; if (this.v.map || this.v.show) this.setMode("edit"); this.openPage(p); };
@@ -2488,9 +2492,9 @@ class Editor {
         const had = !!this.lookWin && this.lookWin.contains(R?.doc.activeElement ?? null);
         this.lookWin?.remove(); this.lookWin = null; this.lookOff?.(); this.lookOff = null;
         if (!R?.isConnected || !this.lookOpen) return;
-        const w = (this.lookWin = R.createDiv({ cls: "vl-devwin vl-lookwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Colours" } }));
+        const w = (this.lookWin = R.createDiv({ cls: "vl-devwin vl-lookwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog" } }));
         const head = w.createDiv({ cls: "vl-devwinh" });
-        head.createSpan({ text: "Colours" });
+        this.namedBy(w, head.createSpan({ text: "Colours" }));
         head.createSpan({ cls: "vl-devwinsub" });
         this.btn(head, "x", "Close (Esc)", () => this.openLooks(false)).addClass("vl-close");
         w.createDiv({ cls: "vl-lookbar" });
@@ -2856,9 +2860,9 @@ class Editor {
         const p = this.current();
         if (this.v.map || this.v.show) this.devOpen = false;   // no device to set there: it stays closed on the way back
         if (!R?.isConnected || !this.devOpen || !p) return;
-        const w = (this.devWin = R.createDiv({ cls: "vl-devwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Device" } }));
+        const w = (this.devWin = R.createDiv({ cls: "vl-devwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog" } }));
         const head = w.createDiv({ cls: "vl-devwinh" });
-        head.createSpan({ text: "Device" });
+        this.namedBy(w, head.createSpan({ text: "Device" }));
         head.createSpan({ cls: "vl-devwinsub", text: "every screen of this design" });
         this.btn(head, "x", "Close (Esc)", () => this.openDevice(false)).addClass("vl-close");
         const body = w.createDiv({ cls: "vl-devwinb" });
