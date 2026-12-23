@@ -747,7 +747,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-lookwin { width: 320px; }
 /* History: a window of its own. Its title row (which drags it), the tabs as in the settings, the list, and at the foot the
    buttons for the chosen screen. Only the list scrolls. Everything keeps two edges: 8 px for boxes, 22 px for words */
-.vl-histwin { width: 380px; min-width: 300px; min-height: 150px; resize: both; overflow: hidden; font-size: 15px; }   /* resized at its corner */
+.vl-histwin { width: 380px; min-width: 320px; min-height: 150px; resize: both; overflow: hidden; font-size: 15px; }   /* resized at its corner */
 .vl-histwin.is-sheet { min-width: 0; resize: none; }
 .vl-histwin > * { flex: none; }
 .vl-histwin.is-moving { opacity: 0.92; }
