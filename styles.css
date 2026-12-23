@@ -755,7 +755,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-histwin.is-moving { opacity: 0.92; }
 .vl-histh { display: flex; align-items: center; height: 44px; padding: 2px 12px 0 20px; font-size: 16px; font-weight: 600; cursor: grab; user-select: none; touch-action: none; }
 .vl-histwin.is-moving .vl-histh { cursor: grabbing; }
-.vl-histh .vl-close { margin-left: auto; }
+.vl-histh .vl-close { margin-left: auto; align-self: center; }
 .vl .vl-review.vl-histbtn.is-quiet { border-color: transparent; padding: 0 7px; }   /* nothing waiting: a plain button */
 .vl .vl-review.vl-histbtn.is-quiet svg { color: var(--text-muted); }
 .vl .vl-review.vl-histbtn.is-on { background: var(--background-modifier-hover); }
