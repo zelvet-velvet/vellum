@@ -165,10 +165,10 @@ It ships with Vellum as `VELLUM.md` in the folder that holds your designs (`Vell
 <details>
 <summary><b>The mock workflow</b>: options to compare, one to keep</summary>
 
-1. Ask for two or three options of a screen. The agent writes them as sub screens marked `"mock": true`.
+1. Ask for two or three options of a screen. The agent writes them as sub screens marked `"mock": true`, with a `group` that says what they are options for ("Sort menu").
 2. They show as **Mock** everywhere: a dashed outline and its own colour in the Map, a tag in the list, and **N mocks to choose** in the top bar opens each in turn.
-3. Step through them in **Show** (<kbd>←</kbd> <kbd>→</kbd>), or side by side in the Map.
-4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Accept**) and deletes the others.
+3. Step through them in **Show** (<kbd>←</kbd> <kbd>→</kbd>), or side by side in **History → Mocks**, one group at a time: a screen can have options for its sort menu and for its chart, each compared on its own.
+4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Accept**) and deletes the others of that group.
 </details>
 
 <sub>The screens of [Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) and Ledgerline were designed this way, with Claude Code.</sub>
@@ -208,7 +208,7 @@ Show the screens in a note with a code block `vellum` holding `design: Remote`, 
 | Level | Fields |
 | :--- | :--- |
 | **Doc** | `device` (a phone's id, or a custom size `custom-<w>x<h>`, ending `-tablet`, `-window` or `-web` for those: a window and a web page are square, with no bar and no safe areas); `safe`, `safeLand` (`top bottom left right`, each optional); `radius` (the screen's corner, `0` for a square screen; else the device's); `bar` (the status bar: `style` `ios`, `android` or `none`, `fill`, `ink`, `time`; as high as `safe.top` when that is set); `colors` (this app's colours by name, over the settings); `themes` (named palettes over those, `light`, `dark`…) and `theme` (the one it opens in, or `auto`: as Obsidian is light or dark; none: your Obsidian colours); `build` (`true`: the app is built into code, so your edits are kept in `_edited/` for the agent; set in History) |
-| **Page** | `id` (unique in the design, never changed; `order` in `_doc.json` lists these), `name`, `note`, `parent`, `link` (how you get there), `inherit` (`true`: the parent is its frame), `device`, `bg`, `mock`, `blocks`, `land` (the landscape layout), `marks` |
+| **Page** | `id` (unique in the design, never changed; `order` in `_doc.json` lists these), `name`, `note`, `parent`, `link` (how you get there), `inherit` (`true`: the parent is its frame), `device`, `bg`, `mock` (an option to choose from), `group` (what a mock is an option for: those of one screen and group are compared), `blocks`, `land` (the landscape layout), `marks` |
 | **Block** | `id` (unique in the screen, never changed), `name`, `kind` (`hero nav card list tiles action float`), `note`, `x y w h` (screen points), `bleed` (`true`: may go into the safe areas; a block wholly outside the screen is a **draft**, kept beside it in the editor and not built), its own look: `fill stroke sw r` and `sides` (the outline on some sides only: `"b"`, `"tb"`…), `lock` (`true`: drawn, but a click on the screen goes through it; chosen from the Blocks list), `items` |
 | **Any item** | `id` (unique in the screen, never changed), `type` (`text rect ellipse line img icon row col group`), `g` (anchor: `tl t tr l c r bl b br`), `dx dy`, `w h` (a number, `"hug"` or `"fill"`; with `"fill"`, `dx` / `dy` is the margin at both ends and the anchor does not count on that side), `op` (opacity, 0 – 100: `40` is 40 %; a value under 1 is read as a fraction, `0.4` as 40 %), `note`, `lock` (as on a block) |
 | `text` | `v size wt font color ls lh upper`, `align` (`left center right`) and `valign` (`top middle bottom`): where the words sit in its `w h`, apart from its anchor; and a box of its own: `fill stroke sw r pad` (a chip, a tile, a button; with a set `h` the text sits in its middle) |

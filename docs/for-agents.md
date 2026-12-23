@@ -27,7 +27,8 @@ like this:
 4. **You answer.** Read the files again first: the user may have moved things since. Change only what a reference or a
    mark points at. Options are mock sub screens (section 3); a change to a real screen waits for review (`_before/`,
    section 3). Answer marks with marks of your own (section 6).
-5. **The user keeps or undoes** each change in the Map, keeps one option, and you delete the other options.
+5. **The user keeps or undoes** each change in the Map, keeps one option of each group, and you delete
+   that group's other options (section 3).
 6. **Build from the screens** (section 8) once the user says a screen is ready, or when they ask you to build their
    edits: in a design built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's History
    window), every screen they changed since the last build has a copy in `_edited/` (section 8, Edits to build). Ask
@@ -166,13 +167,26 @@ before the first screen:
 ## 3. When the user wants options: mocks, not an artifact
 For "show me a few ways this could look", make the options **in Vellum**, not as an HTML page or image: they land on the
 phone frame, next to the real screens, in the same format you will build from.
-- Write two or three sub screens: `"parent": "<the screen's id>"`, `"mock": true`, names like `Home · option A`, ids
-  like `home-option-a`, each file named after its screen (`Home · option A.json`). Put them in `order` right after the
-  screen. No `link` is needed: they are options for that screen, not a way to it.
-- Each is a whole screen. The user compares them in the editor and the **Map**, keeps one, and you delete the rest.
+- Write two or three sub screens: `"parent": "<the screen's id>"`, `"mock": true`, ids like
+  `home-sort-chips`, each file named after its screen (`Home · Sort menu · as chips.json`). Put them in `order` right
+  after the screen. No `link` is needed: they are options for that screen, not a way to it.
+- **Give each a `group`: what it is an option for**, in a word or three, the same on every option of that question:
+  `"group": "Sort menu"`. The user compares the options of one group side by side (**History → Mocks**), so:
+  - One question, one group. Options for the sort menu and options for the chart of the same screen are two groups,
+    `"Sort menu"` and `"Chart"`, never one group of four. Two or three options in each, five at most.
+  - Options in a group differ only in what the group names; the rest of the screen is the same in all of them, so the
+    difference is what the user sees. The whole screen in question: `"group": "Layout"`.
+  - Every option in a group has the same `parent`: the real screen it is for, never another mock.
+  - Name them `<Screen> · <group> · <what sets it apart>`: `Home · Sort menu · as chips`, `Home · Sort menu · as a list`.
+    The user sees only the last part under each picture: "as chips" helps to choose, "option A" doesn't.
+  - More options for a question still open join its group, with the same words; a new question gets a new group. Mocks
+    from before without a group: add one when you next work on them.
+- Each is a whole screen. The user compares them in History, the editor and the **Map**, and keeps one of each group.
 - **The one kept becomes the real screen**: copy the screen to `_before/` (a change, as below), put the option's blocks
-  in it (the screen keeps its own `id`, `name`, `parent`, `link`; no `mock`), then delete every option's file and take
-  them out of `order`. The user reviews it as any change.
+  in it (the screen keeps its own `id`, `name`, `parent`, `link`; no `mock`, no `group`), then delete the files of
+  **that group's** options and take them out of `order`. The screen's other groups are still open: leave them, and put
+  what was just chosen into each of their options too, so they are compared on the screen as it now is. The user
+  reviews the changed screen as any change.
 
 ### A change to a screen that exists: it waits for review
 For "change it", change the real screen, and leave its old version where Vellum can show it:
@@ -317,6 +331,9 @@ ask you to change that one thing. They can only do that to a part that is **its 
 ## 6. Talking to the user
 - **References**: the user may paste `[Vellum/Remote/Home.json › Card (card-1)]`: the file, the block (and item) they
   mean, by name and `(id)`. Change only that. If the id isn't in the file, match the name, and say so.
+- **"Keep this mock: …"**: what **Copy "Keep This One"** in History copies: the option they chose, its file, its group and
+  screen, and the options not chosen. Put it in the real screen and delete that group's options, as section 3 says; the
+  screen's other groups stay.
 - **Marks** are notes on the screen, never part of the design: read the user's (`marks` on a page), and answer with your
   own, `"by": "agent"`: a `note` pinned at `x y`, an `area` (`w h`), a guide `line`.
 - A mark's `color` tells the user what it is at a glance: `yellow` (the default) a remark, `red` a problem or something
@@ -338,7 +355,7 @@ ask you to change that one thing. They can only do that to a part that is **its 
 
 ## 7. Rules
 - Keep `id`s stable: the user's references and marks point at them.
-- Keep each file's layout: the screen's own fields (`id name note parent link mock marks`…) on the first line, then
+- Keep each file's layout: the screen's own fields (`id name note parent link mock group marks`…) on the first line, then
   one block per line, as in the example in section 4.
 - A block wholly outside the screen is a **draft** the user parked there: leave it, don't build it.
 - `"lock": true` on a block or an item means the user locked it so clicks on the screen go through it (a background, a
@@ -396,5 +413,7 @@ Check each screen you wrote:
 - No shape drawn as a character (`●`, `•`, `→`): an `ellipse`, `line` or `icon` instead.
 - A card's parts in `group`s by section; whatever must stay centred or in line (an icon in a tile, a button, a chip,
   a label and its value) in a `row` with `main` / `cross`, not placed by offsets.
+- Each mock has a `group` that says what it is an option for, the same words on all of that group, the real screen as its
+  `parent`, and a name that ends in what sets it apart.
 - Your marks have a `color` that says what they are, and `"by": "agent"`; each note's text box is off the design
   (`tx ty side`), with a `w`.

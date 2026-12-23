@@ -828,6 +828,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-hset.is-on { padding-bottom: 6px; background: var(--background-modifier-hover); } .vl-hset.is-on.is-mock { padding-bottom: 0; }
 .vl-hset.is-on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--vl-hink); }
 .vl .vl-hrow, .vl .vl-hpart { display: flex; align-items: baseline; justify-content: flex-start; gap: 10px; width: 100%; height: auto; padding: 8px 12px; border: 0; border-radius: 10px; background: none; box-shadow: none; text-align: left; font-size: 15px; line-height: 1.4; color: var(--text-normal); white-space: normal; cursor: pointer; }
+.vl-hgrp { padding: 12px 12px 4px; font-size: 13px; font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; } .vl-hgrp:first-child { padding-top: 4px; }   /* a screen's name over its groups of mocks */
 .vl .vl-hset:not(.is-on) > .vl-hrow:hover { background: var(--background-modifier-hover); }
 .vl-hset.is-on > .vl-hrow { font-weight: 600; }
 .vl .vl-hpart { width: calc(100% - 16px); margin: 0 8px 2px; padding: 5px 12px 5px 14px; border-radius: 7px; font-size: 14px; color: var(--text-muted); }

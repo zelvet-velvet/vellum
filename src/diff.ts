@@ -112,7 +112,8 @@ export function changesOf(was: Page, now: Page): Change[] {
     if (f.includes("note")) tags.push({ text: now.note ? (was.note ? "Note reworded" : "Note added") : "Note removed" });
     if (f.includes("parent") || f.includes("link")) tags.push({ text: "Opens from another place" });
     if (f.includes("mock")) tags.push({ text: now.mock ? "Now a mock" : "Now a real screen" });
-    if (f.some((k) => !["name", "device", "bg", "note", "parent", "link", "mock"].includes(k))) tags.push({ text: "Other settings" });
+    else if (f.includes("group")) tags.push({ text: "In another group of options" });
+    if (f.some((k) => !["name", "device", "bg", "note", "parent", "link", "mock", "group"].includes(k))) tags.push({ text: "Other settings" });
     const order = (x: Block[] | undefined, y: Block[] | undefined) => { const has = new Set((y ?? []).map((q) => q.id)); return (x ?? []).map((q) => q.id).filter((q) => has.has(q)).join(); };
     if (order(was.blocks, now.blocks) !== order(now.blocks, was.blocks) || order(was.land, now.land) !== order(now.land, was.land)) tags.push({ text: "Blocks in a new order" });
     for (const [land, x, y] of [[false, was.blocks, now.blocks], [true, was.land, now.land]] as const) {
