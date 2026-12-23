@@ -916,6 +916,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
 .vl-gdlive { display: none; }
 /* an upright screen beside its numbers */
 .vl-pside { display: flex; gap: 6px; }
+.vl .vl-pside + .vl-frow { grid-template-columns: 90px minmax(0, 1fr); }   /* in line with the numbers */
 .vl-pside > .vl-gdia { flex: none; width: 92px; box-sizing: border-box; padding: 0; align-items: center; border-radius: 8px; }
 .vl-pside .vl-gphone { border-width: 1px; border-radius: 8px; } .vl-pside .vl-gsafe.is-top { border-radius: 7px 7px 0 0; } .vl-pside .vl-gsafe.is-bottom { border-radius: 0 0 7px 7px; }
 .vl .vl-pside .vl-gdist { height: 16px; min-width: 20px; padding: 0 3px; font-size: 10px; line-height: 14px; }

@@ -5641,10 +5641,10 @@ class Editor {
             Object.assign(me.style, { left: `${b.x * k}px`, top: `${b.y * k}px`, width: `${b.w * k}px`, height: `${b.h * k}px` });
             const pr = ph.offsetLeft, pt = ph.offsetTop;
             tags.l.setText(String(gap.l())); tags.r.setText(String(gap.r())); tags.t.setText(String(gap.t())); tags.b.setText(String(gap.b()));
-            // the distances: halfway across each gap; on the small one, on the screen's edges
+            // the distances: halfway across each gap; on the small one, at the screen's edges, off the block's corner
             const cx = pr + (b.x + b.w / 2) * k, cy = pt + (b.y + b.h / 2) * k, at = (t: HTMLElement, x: number, y: number) => t.setCssStyles({ left: `${x}px`, top: `${y}px` });
-            at(tags.l, side ? pr : pr + (room.l + gap.l() / 2) * k, cy); at(tags.r, side ? pr + W * k : pr + (b.x + b.w + gap.r() / 2) * k, cy);
-            at(tags.t, cx, side ? pt : pt + (room.t + gap.t() / 2) * k); at(tags.b, cx, side ? pt + H * k : pt + (b.y + b.h + gap.b() / 2) * k);
+            at(tags.l, side ? pr - 7 : pr + (room.l + gap.l() / 2) * k, cy); at(tags.r, side ? pr + W * k + 7 : pr + (b.x + b.w + gap.r() / 2) * k, cy);
+            at(tags.t, cx, side ? pt - 3 : pt + (room.t + gap.t() / 2) * k); at(tags.b, cx, side ? pt + H * k + 3 : pt + (b.y + b.h + gap.b() / 2) * k);
         };
         // drag the block (or its corner) on the diagram: the same snapping and safe room as on the phone
         const drag = (el: HTMLElement, resize: boolean) => el.addEventListener("pointerdown", (e) => {
