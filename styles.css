@@ -1523,6 +1523,9 @@ body.is-mobile .vl-chead { align-items: flex-start; }
     .vls-edsplit { grid-template-rows: none; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); }
     .vls-edsplit > .vls-prev { overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--background-modifier-border); }
     .vls-edsplit > .vls-prev > .vls-demo { zoom: 1; }
+    .vls-edsplit > .vls-list > .vls-colbar { flex-wrap: wrap; }   /* a slim column: the themes on a line of their own */
+    .vls-edsplit .vls-colbar > .vls-sgrp { flex-basis: 100%; margin-right: 0; }
+    .vls-edsplit .vls-colbar > span { text-align: left; }
 }
 
 /* Vellum alone in its own window: Obsidian's tab bar, the view's back / forward row and its window buttons are hidden;
