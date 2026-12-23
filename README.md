@@ -69,7 +69,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**: one key copies the chosen screen, block or item as `[file › block (id)]`, ready to paste with what to change.
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks**: pinned notes, named areas and guide lines on the screen, for you and the agent. The agent can answer with marks of its own.
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **History** (<kbd>Tab</kbd>) lists every change waiting, with when and what changed.
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **History** (<kbd>Tab</kbd>) has every change waiting, your own edits and the mocks, a tab each: a change as two pictures, before and after, and mocks side by side. Click a picture to see it on the screen; **Undo Last** takes the last step back.
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options as sub screens, keep the one you like.
 
 ### See the whole app, and what changed
@@ -90,7 +90,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 ## <img src="assets/icons/h/play.svg" width="14" height="19" alt=""> Quick start
 
-1. Click **Vellum** in the ribbon. The editor opens on a new, empty design (**New design**, in the list at its top left, starts another).
+1. Click **Vellum** in the ribbon. The editor opens on a new, empty design (**New Design**, in the list at its top left, starts another and asks what it is for: a phone, a tablet or a window).
 2. **New Screen**, add a block, place items in it.
 3. **Ctrl+S** to save.
 
@@ -112,7 +112,7 @@ flowchart LR
 ```
 
 - **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **From the agent**: hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**, there or in **History** (<kbd>Tab</kbd>).
-- **You edit, the agent builds.** Once the agent builds the app from the screens, set **Built into code** to Yes in **History**. Then the screens you move and restyle by hand show **Not built**: **Copy the changes** there, paste it to the agent and say "build it".
+- **You edit, the agent builds.** Once the agent builds the app from the screens, switch on **Track My Edits** in **History**, under **My Edits**. Then the screens you move and restyle by hand show **Not built**: **Copy For Agent** there, paste it to the agent and say "build it".
 
 <p align="center"><img src="assets/agent.png" alt="1: Copy reference on the Dock block, its hint showing. 2: the reference pasted into Claude Code with what to change, a one-line reply, the next request typed. 3: the Dock on the phone, its search button now solid ink"><br><sub><b>1</b> Copy reference on a block, <b>2</b> paste it to the agent with what to change, <b>3</b> the block on the phone changes with its file.</sub></p>
 
@@ -175,7 +175,7 @@ It ships with Vellum as `VELLUM.md` in the folder that holds your designs (`Vell
 
 ## <img src="assets/icons/h/braces.svg" width="16" height="19" alt=""> File format
 
-One folder per design, one small file per screen, the designs side by side with the agent guide. The folder that holds them is set in **Settings → Vellum → Designs folder** (`Vellum` at first), with what the ribbon button opens:
+One folder per design, one small file per screen, the designs side by side with the agent guide. The folder that holds them is set in **Settings → Vellum → Designs Folder** (`Vellum` at first), with what the ribbon button opens:
 
 ```text
 Vellum/
@@ -221,7 +221,7 @@ Show the screens in a note with a code block `vellum` holding `design: Remote`, 
 
 **Frames.** A page with `"inherit": true` draws its parent's blocks under its own. An own block with the same `id` replaces the parent's one; the page stores only its own blocks.
 
-**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. A design can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen colours with the design chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor theme: Light and Dark to start (Ledgerline's colours, as in the pictures here), and any you add or copy. The editor theme never changes a screen.
+**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. A design can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen Colours with the design chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor theme: Light and Dark to start (Ledgerline's colours, as in the pictures here), and any you add or copy. The editor theme never changes a screen.
 
 </details>
 
