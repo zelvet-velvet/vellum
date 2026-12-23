@@ -2856,13 +2856,13 @@ class Editor {
         const p = this.current();
         if (this.v.map || this.v.show) this.devOpen = false;   // no device to set there: it stays closed on the way back
         if (!R?.isConnected || !this.devOpen || !p) return;
-        const w = (this.devWin = R.createDiv({ cls: "vl-devwin is-device" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Device" } }));
+        const w = (this.devWin = R.createDiv({ cls: "vl-devwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "aria-label": "Device" } }));
         const head = w.createDiv({ cls: "vl-devwinh" });
         head.createSpan({ text: "Device" });
-        head.createSpan({ cls: "vl-devwinsub", text: "every screen" });
+        head.createSpan({ cls: "vl-devwinsub", text: "every screen of this design" });
         this.btn(head, "x", "Close (Esc)", () => this.openDevice(false)).addClass("vl-close");
         const body = w.createDiv({ cls: "vl-devwinb" });
-        this.devicePanel(body, p);
+        w.addClass("is-device"); this.devicePanel(body, p);
         body.scrollTop = keep;
         // beside the rail, its foot level with the button that opened it
         const btn = this.rail?.querySelector<HTMLElement>(".vl-devbtn");
