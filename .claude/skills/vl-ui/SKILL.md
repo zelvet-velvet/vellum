@@ -12,6 +12,7 @@ Every panel uses one system. Reuse these before adding a control:
 | `frow(parent, label)` | A row with its label on the left |
 | `seg()` | A choice between a few options, in words |
 | `menu()` | A dropdown |
+| `popMenu(at, build)` / `showMenu()` | Obsidian's menu in the editor's colours; a second click on its button closes it. Never `showAtPosition` alone |
 | `num()` + `numberExtras()` | A number box |
 | `colors()` / `openPicker()` | A colour bar, named tiles, the picker |
 | `hint(text, at)` | A small toast by the button that caused it |
@@ -22,7 +23,9 @@ Every panel uses one system. Reuse these before adding a control:
 - **Two sets of colours in the settings.** Editor theme (`UI_COLORS` in `render.ts`) overrides Obsidian's variables on the editor only. Screen colours are the phones' named colours. A screen colour naming an overridden variable reads a `--vlr--…` copy of Obsidian's value, so the editor theme never changes a screen.
 - **Settings colour cards** show their preview above the colours, never pinned while scrolling (it looked like a glitch); long lists are pages with ‹ › arrows, and the cards start folded. Pointing at a colour outlines every part of the preview it paints (`data-use`); hover colours switch their element into that state (`data-state`).
 - **Esc never closes the editor.** It lets go one level at a time (item, block, screen) and stops there; closing is the window's or the phone's close button.
-- **History folds into a bar** over the stage (`drawHistBar`) when Before or After is clicked, or with its key: a smaller window or one that moves aside still covered a wide screen. The bar has its own strip, so a fitted screen fits under it. Mocks close instead: the mock stays on the screen. It opens on the tab used last.
+- **Review is a real window of its own** (called History until 0.14, and still in the code) on a computer (`HistoryWindow`, a pop-out the editor draws in; a sheet on a phone): 760 × 500 the first time, dragged and resized by its edges as any window, its place and size kept. Its pin makes it a child of the editor's window: in front of the editor, not of other programs. The line between the pictures and the list (232) drags; narrower by default was tried and cut too many names. No counts in the list; a name that is cut shows all of it on hover (`full`).
+- **Before and After are the real screens, drawn small** (`histPair`, `picSharp`), as the mocks are, the changed block ringed. Outlines were tried: a block that changed its look but not its size looked the same twice. Distances and sizes show only when they changed.
+- **Review folds into a bar** over the stage (`drawHistBar`) with its key, or when Before or After is clicked while its window lies over the screen (`histOver`); beside the screen, the window stays. The bar has its own strip, so a fitted screen fits under it. Mocks close with the key instead: the mock stays on the screen. It opens on the tab used last.
 - **No eyedropper.** It was built three ways and removed: Chromium's magnifier ring is red and can't be restyled, it vanishes across monitors, and capturing the screen ourselves meant a snapshot of the user's desktop.
 - Choices are words (Real / Mock, Across / Down), not unexplained icons.
 - The right panel shouldn't look like a copy of a well-known design tool's inspector. The Gravity panel's phone diagram is the kind of thing that makes it Vellum's own.
