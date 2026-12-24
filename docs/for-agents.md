@@ -326,8 +326,8 @@ ask you to change that one thing. They can only do that to a part that is **its 
   A character standing in for a shape sits where its font puts it (low in its line), is hard to click and has no size
   or colour of a shape.
 - **A number or letter in a circle** (a step, a count) is one `text` with its own round box: `w` and `h` the same, `r` half of
-  that, a `fill`, and a centred `g` (`c`, `t` or `b`: on `l` / `r` anchors the words go to that side). Or an `ellipse` with a
-  `text` over it, both anchored `c` with the same `dx dy`. Vellum centres the digit itself: no `dy` to nudge it.
+  that, a `fill` and `"align": "center"`. The same in a `row` beside its label, where it takes no `g`. Or an `ellipse` with a
+  `text` over it, both anchored `c` with the same `dx dy`. Vellum centres the digit up and down itself: no `dy` to nudge it.
 - **Group a card by its sections** as the user sees them: a header, a hand-off, a list of facts, each a `group` placed
   in the block (`st-head`, `st-hand`, `st-facts`), and a button the block's own item. The user moves a section as one,
   or clicks into it and moves one part; ungrouped, twenty loose items in a card are hard to choose and to keep in line.
