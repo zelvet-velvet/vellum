@@ -104,6 +104,8 @@ Want sample screens? Copy [`examples/Vellum Demo.md`](examples/Vellum%20Demo.md)
 
 Vellum is built for working with a coding agent: you and the agent edit the same files. Any agent that reads and writes files works (Claude Code, Codex, Cursor); no plugin API, no server.
 
+Start your agent with this; the [guide for agents](docs/for-agents.md) tells it what Vellum can do:
+
 ```text
 Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 Write each page of my app as a Vellum screen in Vellum/<app name>, then tell me the folder.
@@ -126,8 +128,6 @@ flowchart LR
 
 - **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **From the agent**: hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**, there or in **Review** (<kbd>Tab</kbd>).
 - **You edit, the agent builds.** Once the agent builds the app from the screens, switch on **Track My Edits** in **Review**, under **My Edits**. Then the screens you move and restyle by hand show **Not built**: **Copy For Agent** there, paste it to the agent and say "build it".
-
-Start your agent with this; the [guide for agents](docs/for-agents.md) tells it what Vellum can do:
 </details>
 
 <details>

@@ -104,6 +104,8 @@
 
 Vellum 為與 coding agent 協作而設計：你與 agent 修改同一批檔案。可讀寫檔案的 agent 皆可使用（Claude Code、Codex、Cursor），不需外掛 API 或伺服器。
 
+以下列內容開始；[給 agent 的說明](docs/for-agents.md)列出 Vellum 支援的功能：
+
 ```text
 Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 將 app 的每一頁寫為 Vellum 畫面，存於 Vellum/<app 名稱>，完成後告訴我資料夾位置。
@@ -126,8 +128,6 @@ flowchart LR
 
 - **agent 修改，你確認。** 選取 block，按 **Copy reference**，說明要改的地方（或在畫面上釘註記）。agent 修改過的畫面標示 **From the agent**：按住 <kbd>B</kbd> 檢視修改前，再於畫面或 **Review**（<kbd>Tab</kbd>）選 **Accept** 或 **Revert**。
 - **你修改，agent 實作。** agent 依畫面實作 app 後，在 **Review** 的 **My Edits** 開啟 **Track My Edits**。之後你親手移動、調整的畫面標示 **Not built**：在那裡按 **Copy For Agent**，貼給 agent 並說「實作」。
-
-以下列內容開始；[給 agent 的說明](docs/for-agents.md)列出 Vellum 支援的功能：
 </details>
 
 <details>
