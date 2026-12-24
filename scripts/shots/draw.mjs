@@ -47,7 +47,9 @@ for (const b of drawnBlocks(doc.pages, p, false)) {
   el.setCssStyles({ left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" }); applyLook(t, el.style, b);
   for (const it of b.items) drawItem(t, el, it);
 }
-joinLines(scr);`;
+joinLines(scr);
+// a large picture is read before the page counts as loaded, so it is in the shot
+for (const im of document.images) { im.loading = "eager"; im.decoding = "sync"; }`;
 const js = (await build({ stdin: { contents: entry, resolveDir: root, loader: "ts" }, bundle: true, write: false, format: "iife", plugins: [{ name: "obsidian", setup(b) {
     b.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "shim" })); b.onLoad({ filter: /.*/, namespace: "shim" }, () => ({ contents: shim })); } }] })).outputFiles[0].text;
 
@@ -55,7 +57,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vl-draw-")), html = path.join
 const win = "/mnt/c/Windows/Fonts", fonts = fs.existsSync(win) ? win : "C:/Windows/Fonts";
 const face = (f, wt, file) => `@font-face{font-family:"${f}";font-weight:${wt};src:url("${pathToFileURL(path.join(fonts, file)).href}")}`;
 fs.writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>${face("UI", 400, "segoeui.ttf")}${face("UI", 600, "seguisb.ttf")}${face("UI", 700, "segoeuib.ttf")}${face("Mono", 400, "consola.ttf")}
-*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:UI;--font-interface:UI;--font-monospace:Mono}${fs.readFileSync(path.join(root, "styles.css"), "utf8")}</style><body><script>
+*{box-sizing:border-box;transition:none!important}body{margin:0;overflow:hidden;font-family:UI;--font-interface:UI;--font-monospace:Mono}${fs.readFileSync(path.join(root, "styles.css"), "utf8")}</style><body><script>
 window.onerror=(m)=>{document.title=m;document.body.textContent="Not drawn: "+m;};window.DOC=${safe(doc)};window.NAME=${safe(name)};window.THEME=${safe(theme ?? "")};window.SIZE=[${w},${h}];window.ICONS=${safe(used)};window.VAULT=${safe(pathToFileURL(path.resolve(vault)).href)};${helpers}</script><script>${js.replace(/<\/script/g, "<\\/script")}</script>`);
 const cache = path.join(os.homedir(), ".cache/ms-playwright"), shell = !process.env.CHROME && fs.existsSync(cache) && fs.readdirSync(cache).filter((d) => d.startsWith("chromium_headless_shell-")).sort().pop();
 const chrome = process.env.CHROME ?? (shell && path.join(cache, shell, fs.readdirSync(path.join(cache, shell)).find((d) => d.startsWith("chrome-")), "chrome-headless-shell"));
