@@ -12,7 +12,7 @@
 - **指定元件提出修改**：一鍵複製 block 給 agent，說明要改的地方，於手機外框上確認結果
 - **完整流程**：Map 顯示畫面之間的連結，可與 agent 一起整理 app 的邏輯，而非只有排版
 
-<p align="center"><img src="assets/cards/design.png" alt="桌面視窗與手機畫面並列，皆以 Vellum 排版"><br><sub>兩個以 Vellum 製作的設計：<a href="https://github.com/zelvet-velvet/CuttingBoard">CuttingBoard</a>，Windows 上的 Magic Trackpad 工具；Ledgerline，手機上的記帳 app。</sub></p>
+<p align="center"><img src="assets/cards/design.png" alt="Vellum 編輯器中的網站、平板 app、手機 app 與筆記插圖；名為 You 的箭頭指著手機，名為 Agent 的箭頭指著插圖"><br><sub>網站、平板 app、手機 app 與筆記插圖，皆以 Vellum 排版。帶名稱的箭頭僅用於說明誰在編輯，編輯器中不會出現。</sub></p>
 
 <table>
   <tr>
@@ -72,15 +72,19 @@
 - <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**。**Review**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容；在電腦上它是獨立視窗，可拖到任何位置或另一個螢幕，視窗與其中的清單都能調整大小，圖釘讓它保持在編輯器前面；點 **Before** 或 **After** 直接在畫面上比較，視窗若擋住畫面，會收成上方的一條列，可逐一檢視（再按 <kbd>Tab</kbd> 展開）
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 以子畫面產生兩到三個方案，保留選定的版本
 
-<p align="center"><img src="assets/cards/file.png" alt="一個小視窗的三個區塊，各自對應檔案中的名稱、位置與尺寸"><br><sub><b>一個畫面一個檔案</b>：每個區塊皆有名稱、位置與尺寸（內容已節錄）</sub></p>
+<p align="center"><img src="assets/cards/ask.png" alt="1：在手機畫面上選取清單；2：區塊面板的連結按鈕；3：附上連結向 agent 提出修改；右側為修改後的同一畫面"><br><sub><b>指定並提出修改</b>：點選 block，複製 reference，說明要改的地方</sub></p>
 
-<p align="center"><img src="assets/cards/built.png" alt="CuttingBoard 的 Overview 頁面：左為 Vellum 中的設計，右為執行中的 app"><br><sub><b>從設計到 app</b>：Vellum 中的 CuttingBoard Overview，與依此設計完成的 app 截圖</sub></p>
+<p align="center"><img src="assets/cards/review.png" alt="agent 修改過的畫面，與並列修改前後的 Review 視窗，下方為 Revert 與 Accept"><br><sub><b>Review</b>：並列 agent 修改前後的畫面；按下 Accept 才算定案</sub></p>
+
+<p align="center"><img src="assets/cards/mocks.png" alt="向 agent 要求三個方案，Review 視窗並列三者，已選取第一個"><br><sub><b>Mock</b>：請 agent 提出幾個方案，並排比較後保留一個</sub></p>
+
+<p align="center"><img src="assets/cards/file.png" alt="手機畫面上標示 1 到 3 的三個區塊，以及檔案中對應的名稱、類型、位置與尺寸"><br><sub><b>一個畫面一個檔案</b>：每個區塊皆有名稱、位置與尺寸（內容已節錄）</sub></p>
 
 ### 檢視整個 app 與變更
 
-<p align="center"><img src="assets/cards/map.png" alt="地圖：最上方為系統匣視窗，其下為開啟的七個頁面，再下一層為五個畫面"><br><sub><b>地圖</b>：所有畫面以樹狀顯示並標示進入方式；點選即開啟</sub></p>
+<p align="center"><img src="assets/cards/map.png" alt="地圖：app 的三個畫面，各自的下方為其開啟的兩個畫面"><br><sub><b>地圖</b>：所有畫面以樹狀顯示並標示進入方式；點選即開啟</sub></p>
 
-<p align="center"><img src="assets/cards/themes.png" alt="Colours 視窗，旁邊為同一畫面的 Tomato、Oak、Aluminium、Night 與 Ink 主題，以及留給自訂主題的空位"><br><sub><b>主題</b>：設計的顏色皆有名稱；切換主題，所有畫面隨之變更</sub></p>
+<p align="center"><img src="assets/cards/themes.png" alt="主題按鈕選取 tomato，下方為同一手機畫面的 oak、aluminium、tomato、night 與 ink 主題"><br><sub><b>主題</b>：設計的顏色皆有名稱；切換主題，所有畫面隨之變更</sub></p>
 
 - <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map 與 Show**：以樹狀檢視所有畫面，或逐一預覽，以 <kbd>←</kbd> <kbd>→</kbd> 切換
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **共用版型**：多個畫面共用同一版型，各畫面僅儲存修改的部分

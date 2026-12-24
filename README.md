@@ -12,7 +12,7 @@ Lay out an app's screens on a real device frame, in your vault: no design app, n
 - **Point and ask**: copy a block for the agent in one click, say what to change, watch the phone update.
 - **The whole flow**: the Map shows how the screens connect, so you and the agent work out the app's logic, not just its pixels.
 
-<p align="center"><img src="assets/cards/design.png" alt="Design apps. In Obsidian. A desktop window and a phone screen side by side, both laid out in Vellum"><br><sub>Two designs made in Vellum: <a href="https://github.com/zelvet-velvet/CuttingBoard">CuttingBoard</a>, a Windows app for the Magic Trackpad, and Ledgerline, a finance app on a phone.</sub></p>
+<p align="center"><img src="assets/cards/design.png" alt="Any design. In Obsidian. A website, a tablet app, a phone app and a figure for a note, inside Vellum's editor; an arrow named You on the phone, one named Agent on the figure"><br><sub>A website, a tablet app, a phone app and a note's figure, all laid out in Vellum. The named arrows are only here to show who edits what.</sub></p>
 
 <table>
   <tr>
@@ -72,15 +72,19 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 - <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **Review** (<kbd>Tab</kbd>) has every change waiting, your own edits and the mocks, a tab each: a change as two pictures, before and after, and mocks side by side. On a computer it is a window of its own: drag it anywhere, also onto another monitor, resize it and the list in it, and its pin keeps it in front of the editor. Click **Before** or **After** to see it on the screen itself; when the window lies over the screen, it folds into a bar over the stage, where you step through the changes (<kbd>Tab</kbd> brings the window back); **Undo Last** takes the last step back.
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options as sub screens, keep the one you like.
 
-<p align="center"><img src="assets/cards/file.png" alt="One screen. One small file. A small window with three blocks, and beside each block its lines in the file: its name, place and size"><br><sub><b>One file a screen</b>: every block by name, with its place and size (shortened here)</sub></p>
+<p align="center"><img src="assets/cards/ask.png" alt="Point at it. Then ask. 1: a list chosen on a phone screen. 2: the link button in the block's panel. 3: the request to the agent, with the link in it. Beside it the same screen, the list changed"><br><sub><b>Point and ask</b>: click a block, copy its reference, say what to change</sub></p>
 
-<p align="center"><img src="assets/cards/built.png" alt="Designed here. Then built. The Overview page of CuttingBoard as laid out in Vellum, and the same page in the running app"><br><sub><b>From design to app</b>: CuttingBoard's Overview in Vellum, and a screenshot of the app built from it</sub></p>
+<p align="center"><img src="assets/cards/review.png" alt="See it first. Then accept. A screen the agent changed, and the Review window with the screen before and after, and Revert and Accept"><br><sub><b>Review</b>: the agent's change, before and after; nothing is final until you accept</sub></p>
+
+<p align="center"><img src="assets/cards/mocks.png" alt="Three ideas. Keep one. A request for three ideas, and the Review window with the three side by side, the first one chosen"><br><sub><b>Mocks</b>: ask for a few ideas, compare them side by side, keep one</sub></p>
+
+<p align="center"><img src="assets/cards/file.png" alt="One screen. One small file. A phone screen with three blocks marked 1 to 3, and the same three in its file: name, kind, place and size"><br><sub><b>One file a screen</b>: every block by name, with its place and size (shortened here)</sub></p>
 
 ### See the whole app, and what changed
 
-<p align="center"><img src="assets/cards/map.png" alt="Every screen, one map. The Map: the tray window at the top, the seven pages it opens under it, and five more under those"><br><sub><b>Map</b>: every screen as a tree, joined by how you get there; a click opens one</sub></p>
+<p align="center"><img src="assets/cards/map.png" alt="Your screens, one map. Three screens of an app, each with the two it opens under it"><br><sub><b>Map</b>: every screen as a tree, joined by how you get there; a click opens one</sub></p>
 
-<p align="center"><img src="assets/cards/themes.png" alt="One design. Five themes. The Colours window beside the same screen in Tomato, Oak, Aluminium, Night and Ink, and an empty place for your own"><br><sub><b>Themes</b>: a design's colours by name; pick a theme and every screen follows</sub></p>
+<p align="center"><img src="assets/cards/themes.png" alt="One design. Five themes. The theme buttons with tomato chosen, over the same phone screen in oak, aluminium, tomato, night and ink"><br><sub><b>Themes</b>: a design's colours by name; pick a theme and every screen follows</sub></p>
 
 - <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map and Show**: the screens as a tree, or one at a time as a preview with <kbd>←</kbd> <kbd>→</kbd> to the next.
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
