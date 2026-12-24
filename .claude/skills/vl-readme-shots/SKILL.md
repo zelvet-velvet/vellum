@@ -43,7 +43,8 @@ large words come out thin and wide: look at every card.
   `readme-banner.py`'s `floor` and `belt8`. Only card 1, the editor, has the editor's black. A screenshot is cut out of its background
   (`…-cut.png`), and a real window keeps a grey edge (`#6A6A73`, 2 px).
 - **Card 5's file is drawn as an editor window** (the one window that isn't Vellum's): the file's name in a tab, keys, words and numbers in
-  a colour each, and the same green corners round a part as on the phone.
+  a colour each, and the same green corners round a part as on the phone,
+  joined by a two-way arrow. No numbers: they are for steps.
 - **Lock what the card stands on** (the belt picture, a screenshot, a dimming layer), each a block of its own, and the small
   shapes a mark is made of: a click then takes the phone, the words or the whole mark.
 - A speech bubble's tail points at who is speaking.

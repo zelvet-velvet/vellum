@@ -78,7 +78,7 @@
 
 <p align="center"><img src="assets/cards/mocks.png" alt="向 agent 要求三個方案，Review 視窗並列三者，已選取第一個"><br><sub><b>Mock</b>：請 agent 提出幾個方案，並排比較後保留一個</sub></p>
 
-<p align="center"><img src="assets/cards/file.png" alt="手機畫面上標示 1 到 3 的三個區塊，以及檔案中對應的名稱、類型、位置與尺寸"><br><sub><b>一個畫面一個檔案</b>：每個區塊皆有名稱、位置與尺寸（內容已節錄）</sub></p>
+<p align="center"><img src="assets/cards/file.png" alt="手機畫面上標示的三個區塊，各以箭頭連到檔案中對應的名稱、類型、位置與尺寸"><br><sub><b>一個畫面一個檔案</b>：每個區塊皆有名稱、位置與尺寸（內容已節錄）</sub></p>
 
 ### 檢視整個 app 與變更
 

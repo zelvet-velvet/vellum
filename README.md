@@ -78,7 +78,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 <p align="center"><img src="assets/cards/mocks.png" alt="Three ideas. Keep one. A request for three ideas, and the Review window with the three side by side, the first one chosen"><br><sub><b>Mocks</b>: ask for a few ideas, compare them side by side, keep one</sub></p>
 
-<p align="center"><img src="assets/cards/file.png" alt="One screen. One small file. A phone screen with three blocks marked 1 to 3, and the same three in its file: name, kind, place and size"><br><sub><b>One file a screen</b>: every block by name, with its place and size (shortened here)</sub></p>
+<p align="center"><img src="assets/cards/file.png" alt="One screen. One small file. A phone screen with three blocks marked, and an arrow from each to its lines in the file: name, kind, place and size"><br><sub><b>One file a screen</b>: every block by name, with its place and size (shortened here)</sub></p>
 
 ### See the whole app, and what changed
 
