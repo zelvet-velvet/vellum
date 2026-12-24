@@ -6766,7 +6766,7 @@ if (!fits) z.addClass("is-out");
         const sized = (v: Item["w"]) => typeof v === "number" || v === "fill";
         if (!sized(it.w) && !sized(it.h) && !(it.v ?? "").includes("\n")) return;   // as big as its words: nowhere to move them
         const h = parentOf(b.items, it.id), ax = axes(it.g)[0], flow = h && h.type !== "group";
-        const across = flow ? (h.type === "col" ? ({ start: "left", center: "center", end: "right" } as const)[h.cross ?? "start"] : "left") : ax < 0 ? "left" : ax > 0 ? "right" : "center", down = it.fill || it.sw || it.pad ? "middle" : "top";
+        const across = flow && ax ? (h.type === "col" ? ({ start: "left", center: "center", end: "right" } as const)[h.cross ?? "start"] : "left") : ax < 0 ? "left" : ax > 0 ? "right" : "center", down = it.fill || it.sw || it.pad ? "middle" : "top";
         this.seg(s, [["left", "Left", "align-left"], ["center", "Centre", "align-center"], ["right", "Right", "align-right"]], it.align ?? across, (v) => { it.align = v === across ? undefined : v as Item["align"]; });
         if (sized(it.h)) this.seg(s, [["top", "Top"], ["middle", "Middle"], ["bottom", "Bottom"]], it.valign ?? down, (v) => { it.valign = v === down ? undefined : v as Item["valign"]; });
     }
