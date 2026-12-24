@@ -770,7 +770,7 @@ body.is-mobile .vl-chead { align-items: flex-start; }
    the right, and the foot: what the buttons act on, and the buttons. Orange is for the open tab and the main button; each
    tab's own things are in its colour (--vl-hink), as the marks on the screens */
 .vl-histroot { position: absolute; inset: 0; overflow: hidden; color: var(--text-normal); background: var(--background-primary); }
-.vl-histwin { inset: 0; width: auto; overflow: hidden; border: 0; box-shadow: none; font-size: 15px; --vl-hink: var(--vl-changed-ink); --vl-hline: color-mix(in srgb, var(--text-muted) 50%, transparent); }   /* fills its own window; opened at 680 × 500, what the pictures and the list are laid out for */
+.vl-histwin { inset: 0; width: auto; overflow: hidden; border: 0; box-shadow: none; font-size: 15px; --vl-hink: var(--vl-changed-ink); --vl-hline: color-mix(in srgb, var(--text-muted) 50%, transparent); }   /* fills its own window; opened at 760 × 500 the first time, what the pictures and the list are laid out for */
 .vl-histwin[data-tab="you"] { --vl-hink: var(--vl-edited-ink); } .vl-histwin[data-tab="mock"] { --vl-hink: var(--vl-mock-ink); }
 .vl-histwin.is-sheet { inset: auto 0 0; height: 80%; border: 1px solid var(--background-modifier-border); box-shadow: var(--shadow-l); max-height: 80%; border-radius: 14px 14px 0 0; }
 .vl-histwin > * { flex: none; }
@@ -823,8 +823,10 @@ body.mod-macos .vl-histroot .vl-histh { padding-left: 80px; }   /* the Mac's own
 .vl-htag.is-add { color: var(--text-success); } .vl-htag.is-rem { color: var(--text-error); } .vl-htag > .is-was { color: var(--text-muted); }
 .vl-htagi { display: inline-flex; color: var(--text-muted); } .vl-htagi svg { width: 12px; height: 12px; }
 .vl-hdot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover); } .vl-hdot.is-none { background: linear-gradient(135deg, transparent 46%, var(--text-error) 46% 54%, transparent 54%); }
-.vl-hside { flex: 0 0 152px; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--vl-hline); }
-.vl-hsh { flex: none; display: flex; align-items: center; height: 46px; padding: 4px 8px 0 20px; font-size: 13px; white-space: nowrap; color: var(--text-muted); } .vl-hsh > button { margin-left: auto; }
+.vl-hside { position: relative; flex: 0 0 min(var(--vl-hsidew, 232px), calc(100% - 280px)); min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--vl-hline); }
+.vl-hgrip { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 3; touch-action: none; } .vl-hgrip::after { content: ""; position: absolute; left: 2px; top: 0; bottom: 0; width: 3px; background: var(--interactive-accent); opacity: 0; } .vl-hgrip:hover::after, .vl-hgrip.is-on::after { opacity: 1; }
+.is-narrow .vl-hgrip { display: none; }
+.vl-hsh { flex: none; display: flex; align-items: center; height: 46px; padding: 4px 8px 0 20px; font-size: 13px; white-space: nowrap; color: var(--text-muted); } .vl-hsh > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .vl-hsh > button { flex: none; margin-left: auto; }
 .vl-histb { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 8px 8px; }
 .vl-hset { position: relative; border-radius: 10px; } .vl-hset + .vl-hset { margin-top: 2px; }
 .vl-hset.is-on { padding-bottom: 6px; background: var(--background-modifier-hover); } .vl-hset.is-on.is-mock { padding-bottom: 0; }
