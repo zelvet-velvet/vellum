@@ -5,6 +5,19 @@ import { App, Modal, setIcon, ToggleComponent } from "obsidian";
 export interface News { version: string; items: [string, string, string][] }   // [icon, title, words]
 export const NEWS: News[] = [
     {
+        version: "0.15.0",
+        items: [
+            ["list-checks", "Review", "History's new name: a window of its own, with real pictures."],
+            ["git-fork", "Mocks Side By Side", "Compare your agent's options in Review, one question at a time."],
+            ["download", "Export", "Screens or the Map as PNG, a design as one JSON file."],
+            ["sticky-note", "Screens In Your Notes", "Show one screen, or the Map, in any note."],
+            ["move-up-right", "Arrows And Lines", "At any angle, attached to items and blocks."],
+            ["plus", "New Design", "Made for a phone, a tablet, a window or a web page."],
+            ["scan", "Fit, Width And Full", "F steps through them."],
+            ["settings", "Clearer Settings", "One page a tab, live previews, and keys you can search."],
+        ],
+    },
+    {
         version: "0.14.0",
         items: [
             ["history", "History", "Tab: what the agent changed, and your edits not built yet."],
