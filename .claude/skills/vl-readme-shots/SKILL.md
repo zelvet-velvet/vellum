@@ -35,7 +35,8 @@ large words come out thin and wide: look at every card.
 - **You** is orange, **Agent** is yellow with the terminal icon, on every card: one size, the tag always at the lower
   right of its arrow, never over a number. Green is for the steps.
 - What a step points at gets **four green corners**, never a full frame; on a light screen they have a dark edge. The rest of
-  that phone screen is dimmed (36%); the marked part keeps its full brightness. Things to
+  that phone screen is dimmed (36%); the marked part keeps its full brightness. On the map
+  card every screen is dimmed but the two being edited. Things to
   compare get a bracket under them. The number is at the left, centred on what it marks.
 - A speech bubble's tail points at who is speaking.
 
