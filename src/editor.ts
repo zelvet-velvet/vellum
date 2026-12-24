@@ -268,35 +268,9 @@ const VIEW = "vellum-editor";
 const editors = new Map<string, Editor>();   // the newest editor of each doc (the one its window shows)
 const live = new Set<Editor>();              // every card on screen (one note open in two panes = two), told about outside changes
 const windows = new Map<string, VellumWindow>();
-class VellumWindow extends ItemView {
+// a window of Vellum's own (the editor's, History's)
+abstract class OwnWindow extends ItemView {
     key = "";
-    getViewType() { return VIEW; }
-    getDisplayText() { return "Vellum" + (this.key ? " · " + (this.key.split(":")[1] ?? "").replace(/\.md$/, "") : ""); }
-    getIcon() { return "vellum"; }
-    getState() { return { key: this.key }; }
-    async setState(state: unknown, result: ViewStateResult) {
-        const k = (state as { key?: string })?.key ?? "";
-        if (k && k !== this.key) {
-            this.key = k; windows.set(k, this);
-            // a window put back by Obsidian (a reload, the vault opened again) on an app folder that is gone: a note, no
-            // editor (building one for a deleted folder froze the window)
-            const dir = k.includes(".md:") ? "" : k.replace(/^vellum:/, "");
-            const gone = !editors.has(k) && dir !== "" && !isStarted(dir) && !(await folderThere(this.app, dir));
-            const ed = gone ? undefined : editors.get(k) ?? (dir ? await folderEditor(dir) : undefined);
-            if (ed) { this.frame(); ed.mount(this.contentEl); this.raiseAfterReload(); }
-            else { this.contentEl.empty(); this.contentEl.createDiv({ cls: "vl-err", text: gone ? `The folder ${dir} is gone: it was moved or deleted. Close this window and open the design again.` : "Open the note with this Vellum block, then Open editor." }); }
-            this.retitle();
-        }
-        return super.setState(state, result);
-    }
-    // another design in the same window: Obsidian writes a window's title and a tab's name only when the tab changes, so
-    // both kept the old design's name. Its own ways to write them (not in its public API: skipped where they are missing)
-    retitle() {
-        (this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
-        (this.leaf.getContainer() as unknown as { updateTitle?: () => void }).updateTitle?.();
-    }
-    async onClose() { if (windows.get(this.key) === this) windows.delete(this.key); editors.get(this.key)?.unmount(); }
-    async onOpen() { this.registerEvent(this.app.workspace.on("layout-change", () => { void this.alone(); if (this.frame()) editors.get(this.key)?.drawBar(); })); }
     // its window keeps to the editor: a note or anything else opened there (a link, the quick switcher, a tab dragged in)
     // goes to Obsidian's main window, as it was (scrolled where it was), and shows there; an empty new tab just closes
     moving = false;
@@ -333,6 +307,35 @@ class VellumWindow extends ItemView {
         body.toggleClass("vl-own-window", alone);
         return was !== alone;
     }
+}
+class VellumWindow extends OwnWindow {
+    getViewType() { return VIEW; }
+    getDisplayText() { return "Vellum" + (this.key ? " · " + (this.key.split(":")[1] ?? "").replace(/\.md$/, "") : ""); }
+    getIcon() { return "vellum"; }
+    getState() { return { key: this.key }; }
+    async setState(state: unknown, result: ViewStateResult) {
+        const k = (state as { key?: string })?.key ?? "";
+        if (k && k !== this.key) {
+            this.key = k; windows.set(k, this);
+            // a window put back by Obsidian (a reload, the vault opened again) on an app folder that is gone: a note, no
+            // editor (building one for a deleted folder froze the window)
+            const dir = k.includes(".md:") ? "" : k.replace(/^vellum:/, "");
+            const gone = !editors.has(k) && dir !== "" && !isStarted(dir) && !(await folderThere(this.app, dir));
+            const ed = gone ? undefined : editors.get(k) ?? (dir ? await folderEditor(dir) : undefined);
+            if (ed) { this.frame(); ed.mount(this.contentEl); this.raiseAfterReload(); }
+            else { this.contentEl.empty(); this.contentEl.createDiv({ cls: "vl-err", text: gone ? `The folder ${dir} is gone: it was moved or deleted. Close this window and open the design again.` : "Open the note with this Vellum block, then Open editor." }); }
+            this.retitle();
+        }
+        return super.setState(state, result);
+    }
+    // another design in the same window: Obsidian writes a window's title and a tab's name only when the tab changes, so
+    // both kept the old design's name. Its own ways to write them (not in its public API: skipped where they are missing)
+    retitle() {
+        (this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
+        (this.leaf.getContainer() as unknown as { updateTitle?: () => void }).updateTitle?.();
+    }
+    async onClose() { if (windows.get(this.key) === this) windows.delete(this.key); editors.get(this.key)?.unmount(); }
+    async onOpen() { this.registerEvent(this.app.workspace.on("layout-change", () => { void this.alone(); if (this.frame()) editors.get(this.key)?.drawBar(); })); }
     // a reload (Ctrl+R) with the editor's window in front: Obsidian opens the main window on top of it again. As the main
     // window unloads (noteFocus) the editor's notes on the device that it had the focus; once Obsidian has put it back,
     // its window is raised (#98). Only when the main window really took the focus, and once: raising it on a timer (twice)
@@ -360,6 +363,29 @@ class VellumWindow extends ItemView {
         });
     }
 }
+// History's window: a pop-out beside the editor's, which draws in it (box). Opened by its editor only: one Obsidian puts back
+// by itself (a restart) closes again
+const HIST = "vellum-history";
+class HistoryWindow extends OwnWindow {
+    box: HTMLElement | null = null;
+    getViewType() { return HIST; }
+    getDisplayText() { return "Vellum history"; }
+    getIcon() { return "history"; }
+    getState() { return { key: this.key }; }
+    async setState(state: unknown, result: ViewStateResult) {
+        this.key = (state as { key?: string })?.key ?? "";
+        if (editors.get(this.key)?.histLeaf !== this.leaf) { window.setTimeout(() => this.leaf.detach()); return; }
+        this.contentEl.empty(); this.box = this.contentEl.createDiv({ cls: "vl vl-histroot" });
+        this.frame();
+        return super.setState(state, result);
+    }
+    async onOpen() { this.registerEvent(this.app.workspace.on("layout-change", () => { void this.alone(); this.frame(); })); }
+    async onClose() { const ed = editors.get(this.key); this.box = null; if (ed?.histLeaf === this.leaf) ed.histClosed(); }
+}
+// Electron's side of a window (a pop-out in Obsidian on a computer)
+type OwnWin = ElectronWin & { id?: number; getBounds?(): Rect; setBounds?(b: Rect): void; setOpacity?(o: number): void; hide?(): void; setMinimumSize?(w: number, h: number): void };
+const electronOf = (win: Window) => (win === window ? undefined : (win as Window & { electronWindow?: OwnWin }).electronWindow);
+const HIST_W = 680, HIST_H = 500;
 const RAISE_KEY = "vellum:raise-after-reload";
 // the main window unloading (a reload or quit): an editor window that has the focus is noted, to be raised again
 const noteFocus = () => {
@@ -485,6 +511,7 @@ class Editor {
             if (!this.root?.isConnected) return;
             // a save re-draws the block: the new editor takes the window over within a moment; else the window closes
             reopen.set(key, { at: Date.now(), sel: this.sel, past: this.past, future: this.future });
+            this.histOpen = false; this.histShut();
             this.root.remove(); this.root = null;
             if (!Platform.isMobile) window.setTimeout(() => { if (!editors.has(key)) windows.get(key)?.leaf.detach(); }, 3000);
         };
@@ -514,7 +541,7 @@ class Editor {
     }
     paintLook(e: HTMLElement) {
         for (const c of Object.keys(this.theme.colors)) e.style.setProperty(`--vl-${c}`, this.theme.colors[c]);
-        const obsidian = getComputedStyle(e.doc.body), own = e === this.root;   // (only the editor takes the colours; a note's preview just the copies)
+        const obsidian = getComputedStyle(e.doc.body), own = e === this.root || e === this.histView()?.box;   // (only the editor takes the colours; a note's preview just the copies)
         // the editor's colours go on its tab (the view's header with them: the back and forward row), or on the editor alone
         // when it lies over the app (a phone)
         const at = own ? e.closest<HTMLElement>(".workspace-leaf-content") ?? e : null;
@@ -645,7 +672,7 @@ class Editor {
     // a short note under the Save button for a few seconds (floats: nothing moves)
     // a short note by the button it is about (else under Save): a mark and a few words, gone after a moment
     hint(text: string, at?: HTMLElement, ok = true) {
-        const R = this.root; if (!R?.isConnected) return;
+        const box = this.histView()?.box, R = at?.isConnected && box?.contains(at) ? box : this.root; if (!R?.isConnected) return;
         R.querySelector(".vl-hint")?.remove();
         const a = at?.isConnected ? at : this.bar?.querySelector<HTMLElement>(".is-savebtn");
         const h = R.createDiv({ cls: "vl-hint" + (ok ? " is-ok" : "") });
@@ -653,7 +680,8 @@ class Editor {
         h.createSpan({ text });
         if (a) {
             const rr = R.getBoundingClientRect(), ar = a.getBoundingClientRect();
-            h.style.top = `${ar.bottom - rr.top + 8}px`;
+            const up = ar.bottom - rr.top + 8 + h.offsetHeight > rr.height;   // no room under it: over it
+            h.toggleClass("is-up", up); h.style.top = `${up ? ar.top - rr.top - h.offsetHeight - 8 : ar.bottom - rr.top + 8}px`;
             const left = Math.min(rr.width - h.offsetWidth - 8, Math.max(8, ar.left - rr.left + ar.width / 2 - h.offsetWidth / 2));
             h.style.left = `${left}px`;
             h.style.setProperty("--arrow", `${ar.left - rr.left + ar.width / 2 - left}px`);
@@ -786,7 +814,7 @@ class Editor {
             return `${p.name} (${file(st.files.get(p.id))}): edited\n${lines.length ? lines.join("\n") : "- no change to the design"}`;
         }).filter(Boolean);
         const text = parts.join("\n\n") + "\n";
-        (this.root?.win ?? window).navigator.clipboard.writeText(text).then(() => this.hint("Changes copied", at), () => this.writer("Copy the changes", text, () => { /* */ }));
+        (at?.win ?? this.root?.win ?? window).navigator.clipboard.writeText(text).then(() => this.hint("Changes copied", at), () => this.writer("Copy the changes", text, () => { /* */ }));
     }
     async markBuilt(ids: string[]) {
         if (!this.store) return;
@@ -1504,21 +1532,11 @@ class Editor {
         R.win.addEventListener("keydown", onKey, true);
         // Esc in a pop-out window: Obsidian's keymap takes it before any listener (and brings the main window to the front).
         // A scope of the editor's, on top while its window has the focus, takes Esc first and gives it to the editor
-        if (R.win !== window && !Platform.isMobile) {
-            const app = this.plugin.app, scope = new Scope(app.scope);
-            // (a field being typed in hears it itself: Esc puts its old value back)
-            scope.register([], "Escape", (e) => { const t = R.doc.activeElement; if (t && R.contains(t) && t.matches("input, textarea, select, [contenteditable]")) return true; if (R.isConnected) run(e); return false; });
-            let on = false;
-            const push = () => { if (!on && R.isConnected) { app.keymap.pushScope(scope); on = true; } };
-            const pop = () => { if (on) { app.keymap.popScope(scope); on = false; } };
-            this.escOff = () => { pop(); R.win.removeEventListener("focus", push); R.win.removeEventListener("blur", pop); };
-            R.win.addEventListener("focus", push); R.win.addEventListener("blur", pop);
-            if (R.doc.hasFocus()) push();
-        }
+        this.escOff = this.escScope(R, run);
         // the Measure key is held until any key goes up or the window loses focus
         // while it is held, a small "M + drag" tag follows the pointer
         const unhold = () => { if (!R.isConnected) { R.win.removeEventListener("keyup", unhold, true); R.win.removeEventListener("blur", unhold); return; } if (this.measuring) { this.measuring = false; R.removeClass("is-measuring"); R.querySelectorAll(".vl-meas-hint").forEach((h) => h.remove()); } if (this.holdBefore) { this.holdBefore = false; this.drawPages(); if (this.histBar) this.drawHistory(); } };
-        R.win.addEventListener("keyup", unhold, true); R.win.addEventListener("blur", unhold);
+        R.win.addEventListener("keyup", unhold, true); R.win.addEventListener("blur", unhold); this.unhold = unhold;
         // a button held (a drag running): Alt then turns snapping off, it doesn't start a measure
         R.win.addEventListener("pointerdown", (e) => {
             this.ptrDown = true;
@@ -1552,7 +1570,20 @@ class Editor {
         R.focus({ preventScroll: true });
     }
     escOff: (() => void) | null = null;
-    unmount() { this.escOff?.(); this.escOff = null; this.end(); this.root?.remove(); this.root = null; this.panel = null; this.drawCard(); }
+    escScope(R: HTMLElement, run: (e: KeyboardEvent) => void): (() => void) | null {
+        if (R.win === window || Platform.isMobile) return null;
+        const app = this.plugin.app, win = R.win, scope = new Scope(app.scope);
+        // (a field being typed in hears it itself: Esc puts its old value back)
+        scope.register([], "Escape", (e) => { const t = R.doc.activeElement; if (t && R.contains(t) && t.matches("input, textarea, select, [contenteditable]")) return true; if (R.isConnected) run(e); return false; });
+        let on = false;
+        const push = () => { if (!on && R.isConnected) { app.keymap.pushScope(scope); on = true; } };
+        const pop = () => { if (on) { app.keymap.popScope(scope); on = false; } };
+        win.addEventListener("focus", push); win.addEventListener("blur", pop);
+        if (R.doc.hasFocus()) push();
+        return () => { pop(); win.removeEventListener("focus", push); win.removeEventListener("blur", pop); };
+    }
+    unhold: (() => void) | null = null;   // the keys held (Measure, Before) let go
+    unmount() { this.escOff?.(); this.escOff = null; this.histOpen = false; this.histShut(); this.end(); this.root?.remove(); this.root = null; this.panel = null; this.drawCard(); }
     // its own tab or window closes with it (an empty one would be left on a phone too); over the app, it only goes
     // its window: gone at once (see-through first, so it isn't seen emptying)
     closeWs() {
@@ -2295,7 +2326,8 @@ class Editor {
     // by side), the list at the right, and at the foot what the buttons act on, and the buttons. A click on a picture
     // shows it on the screen. The chosen screen is always the one on show: a tab opens its screen, and a screen that is
     // not in the list chooses none.
-    // A window of its own over the stage: dragged by its title row, kept where it was put; Tab or Esc closes it
+    // A real window of its own on a computer: dragged anywhere, also off the editor, and kept where it was put; its pin keeps
+    // it in front of the editor. Tab or Esc closes it. On a phone: a sheet over the editor
     histOpen = false; histWin: HTMLElement | null = null; histOff: (() => void) | null = null;
     histTab: HistTab = "agent";
     histLast: Partial<Record<HistTab, string>> = {};   // each tab's screen shown last
@@ -2309,8 +2341,88 @@ class Editor {
             this.openDevice(false); if (this.lookOpen) this.openLooks(false);
             const last = getLocal("vellum:histTab");   // the tab used last (kept on this device); none yet: the first with something in it
             this.histLast = {}; this.histPick(HIST_TABS.find((t) => t === last) ?? HIST_TABS.find((t) => this.histList(t).length) ?? "agent");
-        } else { this.drawHistory(); if (old) this.drawPages(); }
+        } else { this.histShut(true); this.drawHistory(); if (old) this.drawPages(); }
         this.drawBar(); this.ringChanged();
+    }
+    histLeaf: WorkspaceLeaf | null = null; histKeysOff: (() => void) | null = null; histHid = false; histMenuAt = 0;   // its menu shut last
+    histView(): HistoryWindow | null { const v = this.histLeaf?.view; return v instanceof HistoryWindow && v.box?.isConnected ? v : null; }
+    // where History is drawn: the phone's editor, or its own window; none yet: it is opened, and drawn once it is there
+    histHost(R: HTMLElement): HTMLElement | null {
+        if (Platform.isMobile) return R;
+        const v = this.histView(); if (v?.box) { this.paintLook(v.box); return v.box; }
+        if (this.histLeaf) return null;
+        const at = this.histPlace(R.win), leaf = (this.histLeaf = this.plugin.app.workspace.openPopoutLeaf({ x: at.x, y: at.y, size: { width: at.width, height: at.height } }));
+        const win = leaf.getContainer().win, ew = electronOf(win);
+        // see-through until it is drawn, in its place and size
+        try { ew?.setOpacity?.(0); ew?.setMinimumSize?.(360, 360); ew?.setBounds?.(at); } catch { /* not Electron */ }
+        this.histHid = false;
+        const show = () => { try { ew?.setOpacity?.(1); } catch { /* */ } };
+        void leaf.setViewState({ type: HIST, active: true, state: { key: this.draftKey() } }).then(() => {
+            const box = this.histView()?.box; if (this.histLeaf !== leaf || !box) { if (this.histLeaf === leaf) this.histLeaf = null; leaf.detach(); return; }
+            this.histFront(); this.histKeysOn(box);
+            this.drawHistory(true); show();
+        }, () => { if (this.histLeaf === leaf) this.histLeaf = null; leaf.detach(); });
+        return null;
+    }
+    // its place: where it was left, on a monitor that is there; else at the right in the editor's window, under its top bar
+    histPlace(by: Window): Rect {
+        const z = Math.max(0.5, by.outerWidth / by.innerWidth || 1), k = Math.abs(z - 1) < 0.04 ? 1 : z;   // Obsidian's own zoom
+        const w = Math.round(HIST_W * k), h = Math.round(HIST_H * k);
+        let r: Rect = { x: Math.round(by.screenX + by.outerWidth - w - 16), y: Math.round(by.screenY + 60 * k), width: w, height: h };
+        try { const q = JSON.parse(getLocal("vellum:histWin") ?? "null") as Rect | null; if (q && [q.x, q.y, q.width, q.height].every(Number.isFinite)) r = q; } catch { /* */ }
+        let a: Rect | undefined;
+        try { a = (remoteOf(window) as { screen?: { getDisplayMatching(r: Rect): { workArea: Rect } } } | null)?.screen?.getDisplayMatching(r).workArea; } catch { /* not Electron */ }
+        if (!a) { const sc = by.screen as Screen & { availLeft?: number; availTop?: number }; a = { x: sc.availLeft ?? 0, y: sc.availTop ?? 0, width: sc.availWidth, height: sc.availHeight }; }
+        const width = Math.min(r.width, a.width), height = Math.min(r.height, a.height);
+        return { x: Math.max(a.x, Math.min(a.x + a.width - width, r.x)), y: Math.max(a.y, Math.min(a.y + a.height - height, r.y)), width, height };
+    }
+    // pinned: it stays in front of the editor (not of other programs), and goes with it when that is minimised
+    get histPin() { return getLocal("vellum:histPin") !== "off"; }
+    histFront() {
+        const win = this.histView()?.containerEl.win, by = this.root?.win; if (!win || !by) return;
+        // (both by their ids, from one place: a window as another window knows it is refused as a parent)
+        const a = electronOf(win)?.id, b = electronOf(by)?.id, all = (remoteOf(window) as { BrowserWindow?: { fromId(id: number): { setParentWindow(w: unknown): void } | null } } | null)?.BrowserWindow;
+        if (all && a !== undefined && b !== undefined) try { all.fromId(a)?.setParentWindow(this.histPin ? all.fromId(b) : null); } catch { /* not Electron */ }
+    }
+    // its keys: the editor's, as when it was a part of it; Esc and its own key are History's
+    histKeysOn(box: HTMLElement) {
+        this.histKeysOff?.();
+        const win = box.win, seen = new WeakSet<KeyboardEvent>();
+        const run = (e: KeyboardEvent) => {
+            if (seen.has(e) || (e.key === "Escape" && Date.now() - this.histMenuAt < 150)) return; seen.add(e);   // (that Esc shut its menu)
+            if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); this.openHistory(false); return; }
+            this.key(e);
+        };
+        const up = () => this.unhold?.(), esc = this.escScope(box, run);
+        win.addEventListener("keydown", run, true); win.addEventListener("keyup", up, true); win.addEventListener("blur", up);
+        this.histKeysOff = () => { esc?.(); win.removeEventListener("keydown", run, true); win.removeEventListener("keyup", up, true); win.removeEventListener("blur", up); };
+    }
+    histKeep() {
+        const win = this.histView()?.containerEl.win; if (!win) return;
+        try { const b = electronOf(win)?.getBounds?.(); if (b) setLocal("vellum:histWin", JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height })); } catch { /* */ }
+    }
+    // its window closed by the editor; back: the editor has the keys again
+    histShut(back = false) {
+        const l = this.histLeaf; if (!l) return;
+        const had = l.view.containerEl.doc.hasFocus();
+        this.histKeep(); this.histKeysOff?.(); this.histKeysOff = null; this.histWin?.remove(); this.histLeaf = null; l.detach();
+        if (back && had && this.root) { raise(this.root.win); this.root.focus({ preventScroll: true }); }
+    }
+    // closed by its window (Alt+F4, the system's button)
+    histClosed() { this.histKeep(); this.histKeysOff?.(); this.histKeysOff = null; this.histLeaf = null; if (this.histOpen) this.openHistory(false); }
+    // folded into the bar, its window waits out of sight (made anew, it would blink)
+    histHide(on: boolean) {
+        const win = this.histView()?.containerEl.win; if (!win || this.histHid === on) return;
+        this.histHid = on; const ew = electronOf(win);
+        try { if (on) { this.histKeep(); ew?.hide?.(); if (this.root) raise(this.root.win); } else { ew?.show?.(); ew?.focus?.(); } } catch { /* not Electron */ }
+    }
+    // it lies over the screen on show, so a click on Before or After has to fold it for them to be seen
+    // (a moment later: the screen has taken its place)
+    histAside() { if (Platform.isMobile) this.histFold(true); else window.setTimeout(() => { if (this.histOpen && !this.histBar && this.histOver()) this.histFold(true); }, 60); }
+    histOver(): boolean {
+        const win = this.histView()?.containerEl.win, by = this.root?.win, s = this.wall?.querySelector<HTMLElement>(".vl-screen"); if (!win || !by || !s) return true;
+        const k = by.outerWidth / by.innerWidth || 1, r = s.getBoundingClientRect(), l = by.screenX + r.left * k, t = by.screenY + r.top * k;
+        return win.screenX < l + r.width * k && win.screenX + win.outerWidth > l && win.screenY < t + r.height * k && win.screenY + win.outerHeight > t;
     }
     // the History key: opens it; then, on a changed screen, between the window and the bar (Mocks: closed, the mock stays on show)
     histToggle() {
@@ -2360,7 +2472,7 @@ class Editor {
     }
     // a click on its row: from the Map, opened
     histGo(id: string) { if (this.v.map && this.page(id)) { this.setView({ page: id }); this.setMode("edit"); } this.histShow(id); }
-    histHas() { return !!this.histWin?.contains(this.root?.doc.activeElement ?? null); }
+    histHas() { return !!this.histWin?.contains(this.histWin.doc.activeElement); }
     // the arrows: the next changed block, then the next screen; the next mock
     histStep(n: number) {
         const l = this.histList(this.histTab), id = this.histId(), i = l.indexOf(id ?? "");
@@ -2453,32 +2565,44 @@ class Editor {
         const folded = this.histOpen && this.histBar && !!this.store;
         if (R?.isConnected && R.hasClass("has-histbar") !== folded) { R.toggleClass("has-histbar", folded); if (this.v.fit || this.v.map) this.drawPages(); }
         if (!R?.isConnected || !this.histOpen || !this.store) return;
+        this.histHide(folded);
         if (folded) { this.drawHistBar(focus || had); return; }
+        const H = this.histHost(R); if (!H) return;
         const st = this.store, tab = this.histTab, list = this.histList(tab), id = this.histId(tab, list);
-        const w = (this.histWin = R.createDiv({ cls: "vl-devwin vl-histwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "data-tab": tab } }));
+        const w = (this.histWin = H.createDiv({ cls: "vl-devwin vl-histwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "data-tab": tab } }));
         // the window's own row: its name and the way out; dragged to move the window
         const head = w.createDiv({ cls: "vl-histh" });
         this.namedBy(w, head.createSpan({ text: "History" }));
+        if (!Platform.isMobile) {
+            const on = this.histPin, pin = this.btn(head, "pin", on ? "Stays in front of the editor" : "Keep in front of the editor", () => { try { setLocal("vellum:histPin", on ? "off" : "on"); } catch { /* */ } this.histFront(); this.drawHistory(true); });
+            pin.addClass("vl-hpin"); pin.toggleClass("is-on", on); pin.setAttr("aria-pressed", String(on));
+        }
         this.btn(head, "x", this.histTab === "mock" ? `Close (${keyText(keyOf("history"))} or Esc)` : "Close (Esc)", () => this.openHistory(false)).addClass("vl-close");
         // the tabs, as in the settings: an icon (who: as set there), a word, how many
-        const bar = w.createDiv({ cls: "vl-htabs", attr: { role: "tablist" } });
+        const bar = w.createDiv({ cls: "vl-htabs", attr: { role: "tablist" } }), names: [HTMLElement, HTMLElement][] = [];
         for (const t of HIST_TABS) {
             const n = this.histList(t).length, on = t === tab;
             const b = bar.createEl("button", { cls: "vl-htab" + (on ? " is-on" : ""), attr: { role: "tab", "aria-selected": String(on) } });
             const ic = b.createSpan({ cls: "vl-htabi" }); if (t === "mock") setIcon(ic, "git-fork"); else this.whoIcon(ic, t);
-            b.createSpan({ cls: "vl-htabt", text: t === "agent" ? editCfg.agentName.trim() || "Agent" : t === "you" ? "My Edits" : "Mocks" });
+            const tt = b.createSpan({ cls: "vl-htabt", text: t === "agent" ? editCfg.agentName.trim() || "Agent" : t === "you" ? "My Edits" : "Mocks" });
             if (n) b.createSpan({ cls: "vl-htabn is-" + t, text: String(n) });
-            b.addEventListener("click", () => this.histPick(t));
+            names.push([tt, b]); b.addEventListener("click", () => this.histPick(t));
         }
         const main = w.createDiv({ cls: "vl-hmain" }), pics = main.createDiv({ cls: "vl-hpics" });
         const again: (() => void)[] = [];   // what is drawn to the window's size: drawn again as it changes
-        const track = (el: HTMLElement) => {   // track my edits (an app built into code)
-            const ft = el.createDiv({ cls: "vl-hfoot" }), lb = ft.createSpan({ text: "Track My Edits" });
+        // words that may be cut: all of them on hover, only while they are (by: what the pointer rests on)
+        const full = (el: HTMLElement, by = el, tip = "") => again.push(() => {
+            const cut = el.scrollWidth > el.clientWidth, t = cut ? [el.textContent, tip].filter(Boolean).join(" · ") : tip;
+            if (t) setTooltip(by, t, { placement: "top" }); else by.removeAttribute("aria-label");
+        });
+        const track = (el: HTMLElement, text = "Track My Edits") => {   // track my edits (an app built into code)
+            const ft = el.createDiv({ cls: "vl-hfoot" }), lb = ft.createSpan({ text });
             setTooltip(lb, "On once the agent builds the app from these screens: from then on, every screen that changes waits here until the agent builds it. Switching it on or off starts the record again.", { placement: "top" });
             new ToggleComponent(ft).setValue(!!this.doc.build).onChange((on) => { void this.setBuild(on); });
         };
+        for (const [el, by] of names) full(el, by);
         const f = w.createDiv({ cls: "vl-histf" }), on = this.page(id ?? "");
-        const foot = (name: string, sub: string) => { const d = f.createDiv({ cls: "vl-hwho" }); d.createDiv({ cls: "vl-hwhon", text: name }); if (sub) d.createDiv({ cls: "vl-hwhos", text: sub }); };
+        const foot = (name: string, sub: string) => { const d = f.createDiv({ cls: "vl-hwho" }); full(d.createDiv({ cls: "vl-hwhon", text: name })); if (sub) full(d.createDiv({ cls: "vl-hwhos", text: sub })); };
         const act = (icon: string, text: string, tip: string, cta: boolean, go: (b: HTMLElement) => void) => {
             const b = f.createEl("button", { cls: cta ? "mod-cta" : "" }); setIcon(b.createSpan(), icon); b.createSpan({ text });
             setTooltip(b, tip, { placement: "top" }); b.addEventListener("click", () => go(b));
@@ -2489,19 +2613,20 @@ class Editor {
         let list0: HTMLElement | null = null;
         if (list.length) {
             const side = main.createDiv({ cls: "vl-hside" }), sh = side.createDiv({ cls: "vl-hsh" }), groups = tab === "mock" ? this.histMocks() : [];
-            sh.createSpan({ text: tab === "agent" ? `${plural(list.length, "screen")} to review` : tab === "you" ? `${plural(list.length, "screen")} not built` : `${plural(list.length, "option")} in ${plural(groups.length, "group")}` });
+            sh.createSpan({ text: tab === "agent" ? `${list.length} to review` : tab === "you" ? `${list.length} not built` : plural(list.length, "option") });
             if (tab !== "mock") {
                 const more = this.btn(sh, "ellipsis", "For all of them", () => {
                     const m = new Menu(), r = more.getBoundingClientRect(), add = (t: string, i: string, go: () => void) => m.addItem((x) => x.setTitle(t).setIcon(i).onClick(go));
                     if (tab === "agent") { add("Accept All", "check-check", () => { void this.keepChange(list); }); add("Revert All", "undo-2", () => { void this.undoChanges(list); }); }
                     else { add("Copy All For Agent", "clipboard-copy", () => this.copyEdits()); add("Mark All Built", "check-check", () => { void this.markBuilt(list); }); }
                     if (st.last) { m.addSeparator(); add(`Undo: ${st.last.text}`, "rotate-ccw", () => { void this.undoLast(); }); }
+                    m.onHide(() => { this.histMenuAt = Date.now(); });
                     m.showAtPosition({ x: r.left, y: r.bottom + 4 }, more.doc);
                 });
             }
             const body = (list0 = side.createDiv({ cls: "vl-histb" }));
             const row = (el: HTMLElement, cls: string, name: string, right: string, tone: string, go: () => void) => {
-                const b = el.createEl("button", { cls }); b.createSpan({ cls: "vl-hrn", text: name }); if (right) b.createSpan({ cls: "vl-hrw" + tone, text: right });
+                const b = el.createEl("button", { cls }); full(b.createSpan({ cls: "vl-hrn", text: name }), b); if (right) b.createSpan({ cls: "vl-hrw" + tone, text: right });
                 b.addEventListener("click", () => { go(); this.histWin?.focus({ preventScroll: true }); });
                 return b;
             };
@@ -2510,18 +2635,18 @@ class Editor {
                 const alone = "On Their Own", first = !i || groups[i - 1].of !== g.of, titled = groups.some((x) => x.name);
                 if (titled && first) body.createDiv({ cls: "vl-hgrp", text: g.screen || alone });
                 const has = g.pages.some((p) => p.id === id), last = this.histLast.mock ?? "";
-                const b = row(body.createDiv({ cls: "vl-hset is-mock" + (has ? " is-on" : "") }), "vl-hrow", g.name || (titled ? "Whole Screen" : g.screen || alone), plural(g.pages.length, "option"), "", () => { if (!has) this.histShow(g.pages.find((p) => p.id === last)?.id ?? g.pages[0].id); });
+                const b = row(body.createDiv({ cls: "vl-hset is-mock" + (has ? " is-on" : "") }), "vl-hrow", g.name || (titled ? "Whole Screen" : g.screen || alone), "", "", () => { if (!has) this.histShow(g.pages.find((p) => p.id === last)?.id ?? g.pages[0].id); });
                 if (has) b.setAttr("aria-current", "true");
             }
             else for (const pid of list) {
                 const parts = this.histChanges(tab, pid), kind = tab === "you" ? st.edits.get(pid)?.kind : undefined, mine = pid === id;
-                const set = body.createDiv({ cls: `vl-hset is-${tab}` + (mine ? " is-on" : "") }), n = parts.filter((c) => c.id).length;
-                const b = row(set, "vl-hrow", this.histName(pid), kind === "removed" ? "Deleted" : kind === "new" ? "New" : mine ? "" : n ? plural(n, "block") : "", kind === "removed" ? " is-rem" : kind === "new" ? " is-add" : "", () => this.histGo(pid));
+                const set = body.createDiv({ cls: `vl-hset is-${tab}` + (mine ? " is-on" : "") });
+                const b = row(set, "vl-hrow", this.histName(pid), kind === "removed" ? "Deleted" : kind === "new" ? "New" : "", kind === "removed" ? " is-rem" : kind === "new" ? " is-add" : "", () => this.histGo(pid));
                 if (!mine) continue;
                 b.setAttr("aria-current", "true"); const cur = this.histChosen(pid, parts);
                 for (const c of parts) row(set, "vl-hpart" + (c === cur ? " is-on" : ""), c.name, c.state ?? "", c.state === "New" ? " is-add" : " is-rem", () => { this.histPart = { id: pid, at: this.partKey(c) }; this.drawHistory(); });
             }
-            if (tab === "you") track(side);
+            if (tab === "you") track(side, "Track Edits");
             const to = list.includes(this.histLast[tab] ?? "") ? this.histLast[tab]! : list[0], name = this.histName(id ?? to).replace(/\s*·\s*mock$/i, "");
             if (tab === "mock") {
                 const g = groups.find((x) => x.pages.some((p) => p.id === (id ?? to)))!;
@@ -2572,48 +2697,20 @@ class Editor {
         }
         if (list0) list0.scrollTop = keep;
         const chosen = list0?.querySelector<HTMLElement>(".vl-hpart.is-on") ?? list0?.querySelector<HTMLElement>(".vl-hset.is-on");
-        // where it was put (kept on this device), else at the right under the top bar; inside the editor either way
-        const rr = R.getBoundingClientRect();
         if (!Platform.isMobile) {
-            let at: { x: number; y: number } | null = null;
-            try { at = JSON.parse(getLocal("vellum:histAt") ?? "null") as { x: number; y: number } | null; } catch { /* */ }
-            // one size, the one it is laid out for (styles.css); only an editor too small for it makes it smaller. Dragged,
-            // or the editor made smaller: all of it stays inside
-            const top = (this.bar?.getBoundingClientRect().bottom ?? rr.top + 48) - rr.top + 8;
-            const place = (x: number, y: number) => {
-                const c = { x: Math.max(8, Math.min(R.clientWidth - w.offsetWidth - 8, x)), y: Math.max(8, Math.min(R.clientHeight - w.offsetHeight - 8, y)) };
-                c.x = this.crisp(c.x); c.y = this.crisp(c.y);
-                w.setCssStyles({ left: `${c.x}px`, top: `${c.y}px` });
-                return c;
-            };
-            const put = () => place(at?.x ?? R.clientWidth, at?.y ?? top);
-            w.toggleClass("is-narrow", w.offsetWidth < 560); put();
+            // its window made larger or smaller (its own observer: one from Obsidian's main window never hears a pop-out)
             let was = `${w.offsetWidth} ${w.offsetHeight}`;
-            // the editor's window's own observer (one from Obsidian's main window never hears a pop-out)
             const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => {
-                if (!w.isConnected) return;
-                w.toggleClass("is-narrow", w.offsetWidth < 560); if (!w.hasClass("is-moving")) put();
-                const now = `${w.offsetWidth} ${w.offsetHeight}`; if (now === was) return;
-                was = now; for (const go of again) go();
+                const now = `${w.offsetWidth} ${w.offsetHeight}`; if (!w.isConnected || now === was) return;
+                was = now; w.toggleClass("is-narrow", w.offsetWidth < 560); for (const go of again) go();
             });
-            ro.observe(R); this.histOff = () => ro.disconnect();
-            head.addEventListener("pointerdown", (e) => {
-                if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
-                e.preventDefault();
-                const x0 = e.clientX, y0 = e.clientY, l0 = parseFloat(w.style.left), t0 = parseFloat(w.style.top);
-                head.setPointerCapture(e.pointerId); w.addClass("is-moving");
-                let last = { x: l0, y: t0 };
-                const mv = (m: PointerEvent) => { last = place(l0 + m.clientX - x0, t0 + m.clientY - y0); };
-                const up = () => { head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); w.removeClass("is-moving"); at = last; try { setLocal("vellum:histAt", JSON.stringify(last)); } catch { /* */ } };
-                head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
-            });
-            head.addEventListener("dblclick", (e) => { if ((e.target as HTMLElement).closest("button")) return; try { setLocal("vellum:histAt", null); } catch { /* */ } this.drawHistory(); });   // back to its place
+            ro.observe(w); this.histOff = () => ro.disconnect();
         }
         w.toggleClass("is-narrow", w.offsetWidth < 560);
         for (const go of again) go();
         // the chosen row in sight, once the window has its size
         if (chosen && list0) { const a = list0.getBoundingClientRect(), b = chosen.getBoundingClientRect(); if (b.top < a.top) list0.scrollTop += b.top - a.top - 6; else if (b.bottom > a.bottom) list0.scrollTop += b.bottom - a.bottom + 6; }
-        this.histKeys(w);
+        if (Platform.isMobile) this.histKeys(w);   // (its own window: histKeysOn)
         if (focus || had) w.focus({ preventScroll: true });
     }
     // its own keys, wherever in it the focus is
@@ -2732,8 +2829,8 @@ class Editor {
     histPair(el: HTMLElement, who: HistTab, id: string, part: Change | undefined, again: (() => void)[]) {
         const now = this.page(id), was = this.histWas(who, id), live = !this.v.map && this.current()?.id === id, old = this.histOld === id;
         const row = el.createDiv({ cls: `vl-hcards is-${who}` }), key = Platform.isMobile || who !== "agent" ? "" : ` (hold ${keyText(keyOf("before"))})`;
-        const a = this.histCard(row, who === "agent" ? "Before" : "Last built", live && old, was && now ? `See it on the screen${key}` : "", () => { if (was && now) { this.histBar = true; this.histSee(true); } });
-        const b = this.histCard(row, who === "agent" ? "After" : "Now", live && !old, now ? "See it on the screen" : "", () => { if (!now) return; this.histBar = true; if (old) this.histSee(false); else this.histGo(id); });
+        const a = this.histCard(row, who === "agent" ? "Before" : "Last built", live && old, was && now ? `See it on the screen${key}` : "", () => { if (was && now) { this.histSee(true); this.histAside(); } });
+        const b = this.histCard(row, who === "agent" ? "After" : "Now", live && !old, now ? "See it on the screen" : "", () => { if (!now) return; if (old) this.histSee(false); else this.histGo(id); this.histAside(); });
         const size = (p: Page | undefined) => { const d = deviceOf(p?.device ?? this.doc.device); return part?.land ? { W: d.h, H: d.w } : { W: d.w, H: d.h }; };
         const blocks = (p: Page | undefined) => (part?.land ? p?.land : p?.blocks) ?? [], me = (p: Page | undefined) => blocks(p).find((q) => q.id === part?.id);
         const edges = (p: Page | undefined) => { const q = me(p), s = size(p); return q ? [q.x, q.y, s.W - q.x - q.w, s.H - q.y - q.h] : null; };
@@ -3272,6 +3369,7 @@ if (!fits) z.addClass("is-out");
             if (Platform.isMobile) this.unmount();
             to.openWs(); return;
         }
+        this.histOpen = false; this.histShut();
         windows.delete(key); this.end(); this.root.remove(); this.root = null; this.panel = null; this.drawCard();
         await w.leaf.setViewState({ type: VIEW, active: true, state: { key: nk } });
     }
@@ -6906,6 +7004,7 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
     addIcon("vellum-side-left", frame(7));    // the line near the edge: the sidebar is folded in (a click opens it)
     addIcon("vellum-side-right", frame(17));
     plugin.registerView(VIEW, (leaf: WorkspaceLeaf) => new VellumWindow(leaf));
+    plugin.registerView(HIST, (leaf: WorkspaceLeaf) => new HistoryWindow(leaf));
     // straight on the window, not registerDomEvent: Obsidian may let go of a plugin's listeners before the window unloads
     window.addEventListener("beforeunload", noteFocus);
     plugin.register(() => window.removeEventListener("beforeunload", noteFocus));
