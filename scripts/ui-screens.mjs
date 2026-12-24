@@ -2,19 +2,20 @@
 // the running plugin, so a change is designed there first. The ribbon button opens the editor in its own window, as the user
 // does, on a made-up design, and the window closes at the end; the user's own designs and settings are not touched
 // (What's new starts the plugin again, never with an editor open). Needs Obsidian with --remote-debugging-port=9222 and this build installed.
-//   node scripts/ui-screens.mjs <part of the vault window's title> --out <the design's folder> [--only id,id] [--force]
+//   node scripts/ui-screens.mjs <part of the vault window's title> --out <the design's folder> [--only id,id] [--force] [--port 9222]
 // Colours are named as the editor themes name them (EDITOR_THEMES, UI_COLORS in render.ts): each screen is measured twice,
 // in the Dark theme and in one where every colour is different, so a name is never guessed from two alike.
-// A screen with changes not committed is left alone (--force: written over), and so are the mocks: only these ids are written.
+// A screen with changes not committed is left alone (--force: written over); a mock always is. A screen in the design under the
+// same name keeps its id, so what links to it still does.
 import fs from "fs";
 import path from "path";
 import { execFileSync } from "child_process";
 import esbuild from "esbuild";
 
 const args = process.argv.slice(2), flag = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args.splice(i, 2)[1]; };
-const only = flag("--only")?.split(","), out = flag("--out"), temp = flag("--temp") ?? "Vellum UI capture", force = args.includes("--force");
+const only = flag("--only")?.split(","), out = flag("--out"), temp = flag("--temp") ?? "Vellum UI capture", port = flag("--port") ?? "9222", force = args.includes("--force");
 const title = args.find((a) => !a.startsWith("--"));
-if (!title || !out) { console.error("usage: node scripts/ui-screens.mjs <window title part> --out <the design's folder> [--only id,id] [--temp vault folder for the made-up design] [--force]"); process.exit(1); }
+if (!title || !out) { console.error("usage: node scripts/ui-screens.mjs <window title part> --out <the design's folder> [--only id,id] [--temp vault folder for the made-up design] [--force] [--port 9222]"); process.exit(1); }
 
 // the themes and the file writer, from the plugin's own source
 const built = await esbuild.build({
@@ -215,15 +216,28 @@ const inPage = async (o) => {
             overlays: async () => { await key("Escape"); await press($$(".vl-zbar button").find((b) => /^Overlays/.test(b.getAttribute("aria-label") ?? ""))); return [...base, ["Overlays", "float", ".vl-menu.is-ovl"]]; },
             show: async () => { $(".vl-menu.is-ovl")?.remove(); await mode("Show"); return base; },
             colours: async () => { await mode("Map"); await press(".vl-themebtn"); return [...base, ...win]; },
-            history: async () => { await press(".vl-themebtn"); await press(".vl-histbtn", 700); return [...base, ...win]; },
-            export: async () => { await press(".vl-histbtn"); if (!$(".vl-expbtn")) throw new Error("this build has no Export"); await press(".vl-expbtn"); return [...base, ...win]; },
+            export: async () => { await press(".vl-themebtn"); if (!$(".vl-expbtn")) throw new Error("this build has no Export"); await press(".vl-expbtn"); return [...base, ...win]; },
         };
         for (const s of o.scenes.filter((x) => scenes[x.id])) {
             // every scene runs (the next one starts from it); only those asked for are kept
             try { const parts = await scenes[s.id](); if (want(s.id)) await shoot(s, R, at, parts); } catch (e) { missed.push(`${s.id}: ${e.message}`); }
         }
-        // ---- the list of designs (Obsidian's own menu) and the New design window
+        // ---- Review: a window of its own, drawn at the size it opens with
         const own = async (id, fn) => { if (!want(id)) return; try { await fn(o.scenes.find((x) => x.id === id)); } catch (e) { missed.push(`${id}: ${e.message}`); } };
+        await own("review", async (s) => {
+            const find = () => app.workspace.getLeavesOfType("vellum-history").map((l) => l.view.containerEl.querySelector(".vl-histwin")).find((x) => x?.offsetWidth);
+            if (find()) throw new Error("a Review window is open: close it first");
+            for (const b of $$(".vl-devwin .vl-close")) await press(b);
+            await press(".vl-histbtn", 700); let w; for (let i = 0; i < 40 && !(w = find()); i++) await wait(100);
+            if (!w) throw new Error("did not open");
+            const box = w.closest(".vl") ?? w; box.ownerDocument.head.append(still.cloneNode(true));
+            try {
+                Object.assign(box.style, { position: "fixed", left: "0", top: "0", width: "760px", height: "500px", right: "auto", bottom: "auto", zIndex: "9999" });
+                box.ownerDocument.defaultView.dispatchEvent(new Event("resize")); await wait(900);
+                await shoot(s, box, box, [["Window", "card", find()]]);
+            } finally { $(".vl-histbtn")?.click(); await wait(400); }
+        });
+        // ---- the list of designs (Obsidian's own menu) and the New Design window
         await own("designs", async (s) => {
             for (const b of $$(".vl-devwin .vl-close")) await press(b);
             await press(".vl-appbtn");
@@ -232,7 +246,7 @@ const inPage = async (o) => {
             // only the made-up design shows, none of the vault's own names. The menu is Obsidian's and follows its theme: here the
             // editor's own colours stand in for it
             const names = new Set();
-            for (const t of m.querySelectorAll(".menu-item")) { const n = t.innerText.trim(); if (!/^(Tea shop|New design)$/.test(n) || names.has(n)) t.style.display = "none"; names.add(n); }
+            for (const t of m.querySelectorAll(".menu-item")) { const n = t.innerText.trim(); if (!/^(Tea shop|New Design)$/.test(n) || names.has(n)) t.style.display = "none"; names.add(n); }
             m.style.setProperty("background-color", "var(--background-primary)", "important"); m.style.setProperty("border-color", "var(--background-modifier-border)", "important");
             let last = null;   // the last thing shown: no line after a line
             for (const t of m.querySelectorAll(".menu-item, .menu-separator")) { if (t.style.display === "none") continue; if (t.matches(".menu-separator")) { t.style.setProperty("border-color", "var(--background-modifier-border)", "important"); if (last?.matches(".menu-separator")) { t.style.display = "none"; continue; } } last = t; }
@@ -241,7 +255,7 @@ const inPage = async (o) => {
         await own("new-design", async (s) => {
             app.commands.executeCommandById("vellum:new-design"); await wait(400);
             // Obsidian opens it in the window used last
-            const m = [document, host.ownerDocument].map((d) => d.querySelector(".modal:has(.vls-add)")).find(Boolean); if (!m) throw new Error("did not open");
+            const m = [document, host.ownerDocument].map((d) => d.querySelector(".modal.vl-newd")).find(Boolean); if (!m) throw new Error("did not open");
             dress(m); await shoot(s, m, m, [["Window", "card", m]]); m.querySelector(".modal-close-button")?.click(); await wait(200);
         });
         // ---- the settings, drawn out of sight: the settings window itself is never opened
@@ -256,11 +270,11 @@ const inPage = async (o) => {
                 for (const s of o.scenes.filter((x) => x.tab)) {
                     try {
                         const hit = (q, n) => { const b = [...c.querySelectorAll(q)].find((x) => x.innerText.trim() === n); if (!b) throw new Error(`no tab ${n}`); if (!b.classList.contains("is-on")) b.click(); };
-                        hit(".vls-tab", s.tab); await wait(300); if (s.sub) { hit(".vls-subtab", s.sub); await wait(300); }
+                        hit(".vls-tab", s.tab); await wait(300);
                         box.style.height = "800px"; await wait(50);
                         const long = [...c.querySelectorAll("*")].reduce((m, e) => /auto|scroll/.test(getComputedStyle(e).overflowY) ? Math.max(m, e.scrollHeight - e.clientHeight) : m, c.scrollHeight - c.clientHeight);
                         box.style.height = `${Math.min(2400, 800 + Math.max(0, long))}px`; await wait(150);
-                        if (want(s.id)) await shoot(s, box, box, [["Settings", "card", c], ["Tabs", "nav", ".vls-tabs"], ["Parts", "nav", ".vls-subtabs"]]);
+                        if (want(s.id)) await shoot(s, box, box, [["Settings", "card", c], ["Tabs", "nav", ".vls-tabs"]]);
                     } catch (e) { missed.push(`${s.id}: ${e.message}`); }
                 }
             } finally { tab.hide?.(); c.remove(); c.removeAttribute("style"); c.empty(); box.remove(); }
@@ -301,12 +315,12 @@ const inPage = async (o) => {
 const S = (id, name, parent, link, more = {}) => ({ id, name, parent, link, ...more });
 const SCENES = [
     S("map", "Map"), S("edit", "Edit", "map", "Edit, or a click on a screen"), S("block", "Edit · a block chosen", "edit", "click a block"), S("item", "Edit · an item chosen", "edit", "click an item"),
-    S("device", "Device window", "edit", "the device under the list"), S("overlays", "Overlays menu", "edit", "the grid button"), S("show", "Show", "map", "Show"),
-    S("colours", "Colours window", "map", "the palette button"), S("history", "History window", "map", "the clock button, Tab"), S("export", "Export window", "map", "the download button"),
-    S("designs", "Designs menu", "map", "the design's name"), S("new-design", "New design", "designs", "New design"), S("news", "What's new"),
-    S("set-screens", "Settings · General · Screens", undefined, undefined, { tab: "General" }), S("set-editing", "Settings · General · Editing", "set-screens", "Editing", { tab: "General", sub: "Editing" }),
-    S("set-snapping", "Settings · Snapping", "set-screens", "Snapping", { tab: "Snapping" }), S("set-measure", "Settings · Measure", "set-screens", "Measure", { tab: "Measure" }), S("set-keys", "Settings · Keys", "set-screens", "Keys", { tab: "Keys" }),
-    S("set-colours", "Settings · Screen colours", "set-screens", "Screen colours", { tab: "Screen colours" }), S("set-theme", "Settings · Editor theme", "set-screens", "Editor theme", { tab: "Editor theme" }),
+    S("device", "Device window", "edit", "the device under the list"), S("overlays", "Overlays", "edit", "the grid button"), S("show", "Show", "map", "Show"),
+    S("colours", "Colours window", "map", "the palette button"), S("review", "Review", "map", "the Review button, Tab"), S("export", "Export window", "map", "the download button"),
+    S("designs", "Designs menu", "map", "the design's name"), S("new-design", "New design", "designs", "New Design"), S("news", "What's new"),
+    S("set-general", "Settings · General", undefined, undefined, { tab: "General" }), S("set-snapping", "Settings · Snapping and measure", "set-general", "Snapping & Measure", { tab: "Snapping & Measure" }),
+    S("set-keys", "Settings · Keys", "set-general", "Keys", { tab: "Keys" }), S("set-colours", "Settings · Screen colours", "set-general", "Screen Colours", { tab: "Screen Colours" }),
+    S("set-theme", "Settings · Editor theme", "set-general", "Editor Theme", { tab: "Editor Theme" }),
 ];
 // the version before the last one that had news
 const news = newsSince("0.0.0", "999.0.0").sort((a, b) => b.version.localeCompare(a.version, "en", { numeric: true }));
@@ -315,7 +329,7 @@ const probe = Object.fromEntries(UI_COLORS.map((u, i) => [u.id, `#${[20 + i * 11
 const full = (t) => ({ ...t, guide: t.guide ?? "#E93147", measure: t.measure ?? t.accent });
 const files = [["_doc.json", JSON.stringify({ id: "tea", device: "iphone-16-pro", build: true, order: DEMO.map((p) => p.id) })], ...DEMO.map((p) => [`${p.name.replace(/[^\w ]/g, "-")}.json`, pageText(p)]), ["_before/Oolong.json", pageText(before)], ["_edited/Basket.json", pageText(edited)]];
 
-const list = (await (await fetch("http://localhost:9222/json/list")).json()).filter((x) => x.type === "page"), t = list.find((x) => x.title.includes(title) && !x.title.startsWith("Vellum ·"));
+const list = (await (await fetch(`http://localhost:${port}/json/list`)).json()).filter((x) => x.type === "page"), t = list.find((x) => x.title.includes(title) && !x.title.startsWith("Vellum ·"));
 if (!t) { console.error("no window with that title:", list.map((x) => x.title)); process.exit(1); }
 const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((ok) => (ws.onopen = ok));
 const answer = new Promise((ok) => (ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === 1) ok(d); }));
@@ -327,8 +341,12 @@ if (!got?.out || got.error) { console.error(got?.error ? got : JSON.stringify(re
 fs.mkdirSync(out, { recursive: true });
 let dirty = ""; try { dirty = execFileSync("git", ["-C", out, "-c", "core.quotepath=off", "status", "--porcelain", "-uall", "--", "."], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { /* not in git */ }
 const file = (p) => `${p.name.replace(/[\\/:*?"<>|]/g, "-")}.json`;
+// the screens that are there already, by file: their ids (a mock that was picked keeps its own), and which are still mocks
+const there = new Map(SCENES.flatMap((s) => { try { const q = JSON.parse(fs.readFileSync(path.join(out, file(s)), "utf8")); return [[s.id, { id: q.id ?? s.id, mock: !!q.mock }]]; } catch { return []; } }));
+const idOf = (id) => there.get(id)?.id ?? id;
 for (const p of got.out) {
-    const f = path.join(out, file(p));
+    const f = path.join(out, file(p)), mock = there.get(p.id)?.mock; p.id = idOf(p.id); if (p.parent) p.parent = idOf(p.parent);
+    if (mock) { console.log("left alone (a mock):", f); continue; }
     if (!force && fs.existsSync(f) && dirty.split("\n").some((l) => l.includes(file(p)))) { console.log("left alone (changes not committed):", f); continue; }
     fs.writeFileSync(f, pageText(p).replaceAll(temp, "Designs")); console.log("wrote", f, `${p.blocks.reduce((n, b) => n + b.items.length, 0)} items`);
 }
@@ -342,6 +360,6 @@ for (const c of Object.values(doc.themes)) for (const [k, { a, n, b }] of Object
     if (!c[a] || (b && !c[b])) continue;
     c[k] = b ? "#" + rgb(c[a]).map((x, j) => two(x * n / 100 + rgb(c[b])[j] * (1 - n / 100))).join("") : c[a].slice(0, 7) + two(n * 2.55);
 }
-doc.order = [...new Set([...(doc.order ?? []), ...SCENES.map((s) => s.id).filter((id) => got.out.some((p) => p.id === id))])];
+doc.order = [...new Set([...(doc.order ?? []), ...SCENES.map((s) => idOf(s.id)).filter((id) => got.out.some((p) => p.id === id))])];
 fs.writeFileSync(df, JSON.stringify(doc, null, 2) + "\n");
 if (got.missed.length) { console.log("missed:"); for (const m of got.missed) console.log(" ", m); process.exitCode = 2; }

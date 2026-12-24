@@ -4,7 +4,7 @@ description: Vellum's own interface as Vellum screens. Use before changing how t
 ---
 # Design first
 
-The design is in the maintainer's vault, not in this repo: `AGENTS.local.md` names its folder (**Vellum's own design**). It holds Vellum's own windows as Vellum screens: Map, Edit (a screen, a block, an item chosen), Show, the Device, Colours, History and Export windows, the menus, New design, and every settings tab. They are measured from the running plugin by `scripts/ui-screens.mjs`, on a made-up tea shop design.
+The design is in the maintainer's vault, not in this repo: `AGENTS.local.md` names its folder (**Vellum's own design**). It holds Vellum's own windows as Vellum screens: Map, Edit (a screen, a block, an item chosen), Show, the Device, Colours, Review and Export windows, the menus, New Design, and every settings tab. They are measured from the running plugin by `scripts/ui-screens.mjs`, on a made-up tea shop design.
 
 ## The steps
 1. Read the screen of the part you change, and the design rules in `vl-ui`.
@@ -16,11 +16,11 @@ The design is in the maintainer's vault, not in this repo: `AGENTS.local.md` nam
 ## Capture
 ```
 node scripts/ui-screens.mjs <part of the vault window's title> --out <the design's folder>                 # every screen
-node scripts/ui-screens.mjs <part of the title> --out <the design's folder> --only export,history          # some, by id
+node scripts/ui-screens.mjs <part of the title> --out <the design's folder> --only export,review           # some, by id
 ```
-- Obsidian runs with `--remote-debugging-port=9222`, and the build you want is installed in that vault. Use a test vault. The editor opens by the ribbon button in its own window, on a design made for this, and closes again.
+- Close the editor and Review in that vault first. Obsidian runs with `--remote-debugging-port=9222`, and the build you want is installed in that vault. Use a test vault. The editor opens by the ribbon button in its own window, on a design made for this, and closes again. Another port: `--port`.
 - What's new (`news`) needs the plugin started again, so it is skipped while an editor is open in that vault.
-- A screen with changes not committed is left alone; `--force` writes over it. Mocks are never touched.
+- A screen with changes not committed is left alone; `--force` writes over it. A mock (`"mock": true`) is never touched. A screen of the same name keeps its id, so a mock that was picked and built is captured over.
 - It must hold nothing of the user's: pictures of it end up in public places. Read the words of a changed screen.
 - Not in it: the phone's sheets, pop-up lists inside a window, a design in a note. Dashed lines, hatching and italics are left out, as a screen has no word for them.
 
