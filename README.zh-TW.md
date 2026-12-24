@@ -126,11 +126,11 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 Vellum/
 ├─ VELLUM.md          給 agent 的說明
 └─ Remote/            一個設計
-   ├─ _doc.json       裝置：尺寸、安全區域、圓角、狀態列；App 的顏色；畫面順序
+   ├─ _doc.json       裝置、顏色與畫面順序
    ├─ Home.json       一個畫面
    ├─ Settings.json   另一個畫面
-   ├─ _before/        agent 修改前的畫面，保留到你接受或復原該修改
-   └─ _edited/        僅限已實作成程式碼的設計：你修改前、上次實作時的畫面，保留到 agent 實作你的修改
+   ├─ _before/        agent 修改前的畫面，保留到你決定為止
+   └─ _edited/        你修改前的畫面，保留到 agent 實作為止
 ```
 
 畫面由數個 **block** 組成，即手機上的方框。每個 block 內放 **item**，依錨點定位：

@@ -126,11 +126,11 @@ The folder that holds your designs is `Vellum`; change it in **Settings → Vell
 Vellum/
 ├─ VELLUM.md          the guide for agents
 └─ Remote/            a design
-   ├─ _doc.json       the device: size, safe areas, corner, status bar; the design's colours; the screen order
+   ├─ _doc.json       the device, the colours, the screen order
    ├─ Home.json       a screen
    ├─ Settings.json   another screen
-   ├─ _before/        screens as they were before the agent changed them, until you accept or revert the change
-   └─ _edited/        built into code only: screens as they were last built, before you edited them, until the agent builds your edits
+   ├─ _before/        your agent's changes: the old screens, until you decide
+   └─ _edited/        your changes: the old screens, until they are built
 ```
 
 A screen is a few **blocks**, boxes on the phone. Each block holds **items**, placed by an anchor:
