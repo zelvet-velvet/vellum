@@ -36,9 +36,11 @@ large words come out thin and wide: look at every card.
   right of its arrow, never over a number. Green is for the steps.
 - What a step points at gets **four green corners**, never a full frame; on a light screen they have a dark edge. The rest of
   that phone screen is dimmed (36%); the marked part keeps its full brightness. On the map
-  card every screen is dimmed but the two being edited. Card 1 is dimmed
-  less (22%): its designs are what it shows. Things to
+  card every screen is dimmed but the two being edited. On card 1
+  the figure and the phone are dimmed; the website and the tablet are not. Things to
   compare get a bracket under them. The number is at the left, centred on what it marks.
+- **Lock what the card stands on** (the belt picture, the stage, a dimming layer), each a block of its own, and the small
+  shapes a mark is made of: a click then takes the phone, the words or the whole mark.
 - A speech bubble's tail points at who is speaking.
 
 `assets/editor.png` and `assets/map.png` are the pictures before the cards; older READMEs still show them.
