@@ -6,13 +6,14 @@
 <table><tr><td width="25.00%"><a href="README.md"><img src="assets/nav/zh-lang.svg" align="middle" alt="English"></a></td><td width="25.00%"><a href="https://github.com/zelvet-velvet/vellum/releases/latest"><img src="assets/nav/zh-release.svg" align="middle" alt="最新版本"></a></td><td width="25.00%"><a href="https://obsidian.md"><img src="assets/nav/zh-obsidian.svg" align="middle" alt="Obsidian 1.6.6 以上"></a></td><td width="25.00%"><a href="LICENSE"><img src="assets/nav/zh-license.svg" align="middle" alt="MIT 授權"></a></td></tr></table>
 <!-- /nav -->
 
-於儲存庫內以真實裝置外框排版 app 畫面，不需另開設計工具、網站或註冊帳號。每個畫面存為一個小型 JSON 檔，agent 可得知每個元件的位置，並與你修改同一批檔案。
+在 Obsidian 中與 coding agent 一起設計 app、網站與插圖，不需其他設計工具，也不需註冊帳號。每個畫面於儲存庫中存為一個小型 JSON 檔，agent 可得知每個元件的位置，並與你修改同一批檔案。
 
 - **不限設計類型**：手機 app、桌面視窗、網頁、Obsidian 外掛、報告與筆記插圖皆可。同一儲存庫可放多個設計，各自一個資料夾
-- **指定元件提出修改**：一鍵複製 block 給 agent，說明要改的地方，於手機外框上確認結果
+- **指定元件提出修改**：點選 block、複製連結，告訴 agent 要改的地方，畫面隨即更新
+- **由你決定**：對照 agent 修改前後的畫面，或並排比較幾個方案；按下 Accept 才算定案
 - **完整流程**：Map 顯示畫面之間的連結，可與 agent 一起整理 app 的邏輯，而非只有排版
 
-<p align="center"><img src="assets/editor.png" alt="Vellum 編輯器：左上角為設計名稱與下拉選單，畫面列表底部為裝置，手機上選取持股列表，右側面板為其位置與項目"></p>
+<p align="center"><img src="assets/cards/design.png" alt="Vellum 編輯器中的網站、平板 app、手機 app 與筆記插圖；名為 You 的箭頭指著手機，名為 Agent 的箭頭指著插圖"><br><sub>網站、平板 app、手機 app 與筆記插圖，皆在同一個編輯器中完成。圖中的 <b>You</b>（你）與 <b>Agent</b> 箭頭僅說明由誰操作，編輯器中不會出現。</sub></p>
 
 <table>
   <tr>
@@ -69,12 +70,23 @@
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**：一鍵將所選畫面、block 或 item 複製為 `[檔案 › block (id)]`，貼給 agent 並說明要改的地方
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **標註**：在畫面上加圖釘註記、命名區域與參考線，給你與 agent 溝通。agent 也能以標註回覆
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**。**Review**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容；在電腦上它是獨立視窗，可拖到任何位置或另一個螢幕，視窗與其中的清單都能調整大小，圖釘讓它保持在編輯器前面；點 **Before** 或 **After** 直接在畫面上比較，視窗若擋住畫面，會收成上方的一條列，可逐一檢視（再按 <kbd>Tab</kbd> 展開）
-- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 以子畫面產生兩到三個方案，保留選定的版本
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**。按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**；**Undo Last** 可復原上一步
+- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Review 視窗**（<kbd>Tab</kbd>）：agent 的修改、mock 與你的編輯各一個分頁。在電腦上為獨立視窗，可移到任何位置或另一個螢幕，也可調整大小，圖釘讓它保持在編輯器前面；點 **Before** 或 **After** 可直接在畫面上檢視
+- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 提出兩到三個方案，保留喜歡的一個。方案與正式畫面並列，選定之前正式畫面不會變更
+
+<p align="center"><img src="assets/cards/ask.png" alt="1：在手機畫面上選取清單；2：區塊面板的連結按鈕；3：附上連結向 agent 提出修改；右側為修改後的同一畫面"><br><sub><b>指定並提出修改</b>：<b>1</b> 點選 block，<b>2</b> 複製連結，<b>3</b> 貼給 agent 並說明要改的地方</sub></p>
+
+<p align="center"><img src="assets/cards/review.png" alt="agent 修改過的畫面，與並列修改前後的 Review 視窗，下方為 Revert 與 Accept"><br><sub><b>Review</b>：<b>1</b> agent 修改畫面，<b>2</b> 對照修改前後，<b>3</b> 選擇 <b>Accept</b>（接受）或 <b>Revert</b>（復原）</sub></p>
+
+<p align="center"><img src="assets/cards/mocks.png" alt="向 agent 要求三個方案，Review 視窗並列三者，已選取第一個"><br><sub><b>Mock</b>：<b>1</b> 請 agent 提出幾個方案，<b>2</b> 並排比較，<b>3</b> 告訴 agent 保留哪一個</sub></p>
+
+<p align="center"><img src="assets/cards/file.png" alt="手機畫面上標示的三個區塊，各以箭頭連到檔案中對應的名稱、類型、位置與尺寸"><br><sub><b>一個畫面一個小檔案</b>：畫面上的每個區塊對應檔案中的幾行，你與 agent 修改同一個檔案（內容已節錄）</sub></p>
 
 ### 檢視整個 app 與變更
 
-<p align="center"><img src="assets/map.png" alt="地圖：Invest 畫面與其開啟的畫面以樹狀顯示；兩個 Holdings 選項標為 Mock，Mix 標為 Changed，Watchlist 與 Alerts 標為 Edited"><br><sub><b>地圖</b>：所有畫面以樹狀顯示並標示進入方式；標籤顯示 mock、agent 的變更與你的編輯；點選即開啟</sub></p>
+<p align="center"><img src="assets/cards/map.png" alt="Map：app 的三個畫面，各自的下方為其開啟的兩個畫面"><br><sub><b>Map</b>：所有畫面與進入方式一覽；點選即開啟</sub></p>
+
+<p align="center"><img src="assets/cards/themes.png" alt="主題按鈕選取 tomato，下方為同一手機畫面的 oak、aluminium、tomato、night 與 ink 主題"><br><sub><b>主題</b>：顏色只需命名一次；切換主題，所有畫面隨之變更</sub></p>
 
 - <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map 與 Show**：以樹狀檢視所有畫面，或逐一預覽，以 <kbd>←</kbd> <kbd>→</kbd> 切換
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **共用版型**：多個畫面共用同一版型，各畫面僅儲存修改的部分
@@ -112,7 +124,7 @@ flowchart LR
 ```
 
 - **agent 修改，你確認。** 選取 block，按 **Copy reference**，說明要改的地方（或在畫面上釘註記）。agent 修改過的畫面標示 **From the agent**：按住 <kbd>B</kbd> 檢視修改前，再於畫面或 **Review**（<kbd>Tab</kbd>）選 **Accept** 或 **Revert**。
-- **你修改，agent 實作。** agent 依畫面實作 app 後，在 **Review** 將 **Built into code** 設為 Yes。之後你親手移動、調整的畫面標示 **Not built**：在那裡按 **Copy the changes**，貼給 agent 並說「實作」。
+- **你修改，agent 實作。** agent 依畫面實作 app 後，在 **Review** 的 **My Edits** 開啟 **Track My Edits**。之後你親手移動、調整的畫面標示 **Not built**：在那裡按 **Copy For Agent**，貼給 agent 並說「實作」。
 
 <p align="center"><img src="assets/agent.png" alt="1：對 Dock block 按 Copy reference，顯示提示。2：參照貼到 Claude Code 並說明要改的地方，一行回覆，下一個要求已輸入。3：手機上的 Dock，搜尋按鈕已改為實心墨色"><br><sub><b>1</b> 對 block 按 Copy reference，<b>2</b> 貼給 agent 並說明要改的地方，<b>3</b> 檔案修改後手機上的 block 隨即更新。</sub></p>
 
@@ -148,7 +160,7 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 ```
 
 <details>
-<summary><b>給 agent 的說明涵蓋哪些內容</b>（<code>VELLUM.md</code>，約 250 行）</summary>
+<summary><b>給 agent 的說明涵蓋哪些內容</b>（<code>VELLUM.md</code>，約 450 行）</summary>
 
 - **先設定外框**：先建立設計的資料夾、裝置與安全區域、以主題名稱定義顏色，再畫畫面
 - **一個部件一個項目**：每個標籤、數值、圖示與按鈕各為一個項目，每個區塊都命名，方便選取與拖曳

@@ -6,13 +6,14 @@
 <table><tr><td width="25.00%"><a href="README.zh-TW.md"><img src="assets/nav/en-lang.svg" align="middle" alt="繁體中文"></a></td><td width="25.00%"><a href="https://github.com/zelvet-velvet/vellum/releases/latest"><img src="assets/nav/en-release.svg" align="middle" alt="Latest release"></a></td><td width="25.00%"><a href="https://obsidian.md"><img src="assets/nav/en-obsidian.svg" align="middle" alt="Obsidian 1.6.6 or newer"></a></td><td width="25.00%"><a href="LICENSE"><img src="assets/nav/en-license.svg" align="middle" alt="MIT license"></a></td></tr></table>
 <!-- /nav -->
 
-Lay out an app's screens on a real device frame, in your vault: no design app, no website, no account. Each screen is a small JSON file, so your agent reads exactly where everything is and edits the same files you do.
+Design apps, websites and figures inside Obsidian, together with your coding agent: no other design tool, no account. Each screen is a small JSON file in your vault, so your agent reads exactly where everything is and edits the same files you do.
 
 - **Any design**: a phone app, a desktop window, a web page, an Obsidian plugin, a report or a note's figures. Several designs share a vault, each in its own folder.
-- **Point and ask**: copy a block for the agent in one click, say what to change, watch the phone update.
+- **Point and ask**: click a block, copy its link, tell your agent what to change, and watch the screen update.
+- **You decide**: see the agent's change before and after, or compare a few ideas side by side. Nothing is final until you accept.
 - **The whole flow**: the Map shows how the screens connect, so you and the agent work out the app's logic, not just its pixels.
 
-<p align="center"><img src="assets/editor.png" alt="The Vellum editor: the design at the top left with its drop-down, the screens list with the device at its foot, the phone with the holdings list chosen, its place and items in the panel on the right"></p>
+<p align="center"><img src="assets/cards/design.png" alt="Any design. In Obsidian. A website, a tablet app, a phone app and a figure for a note, inside Vellum's editor; an arrow named You on the phone, one named Agent on the figure"><br><sub>A website, a tablet app, a phone app and a note's figure, all in one editor. The <b>You</b> and <b>Agent</b> arrows in these pictures only show who does what; the editor has none.</sub></p>
 
 <table>
   <tr>
@@ -69,12 +70,23 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**: one key copies the chosen screen, block or item as `[file › block (id)]`, ready to paste with what to change.
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks**: pinned notes, named areas and guide lines on the screen, for you and the agent. The agent can answer with marks of its own.
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **Review** (<kbd>Tab</kbd>) has every change waiting, your own edits and the mocks, a tab each: a change as two pictures, before and after, and mocks side by side. On a computer it is a window of its own: drag it anywhere, also onto another monitor, resize it and the list in it, and its pin keeps it in front of the editor. Click **Before** or **After** to see it on the screen itself; when the window lies over the screen, it folds into a bar over the stage, where you step through the changes (<kbd>Tab</kbd> brings the window back); **Undo Last** takes the last step back.
-- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options as sub screens, keep the one you like.
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**. Hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**; **Undo Last** takes the last step back.
+- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **The Review window** (<kbd>Tab</kbd>): the agent's changes, the mocks and your own edits, a tab each. On a computer it is a window of its own: move it anywhere, also onto another monitor, and resize it; its pin keeps it in front of the editor. Click **Before** or **After** to see that one on the screen itself.
+- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options and keep the one you like. They sit beside the real screen, which stays as it is until you choose.
+
+<p align="center"><img src="assets/cards/ask.png" alt="Point at it. Then ask. 1: a list chosen on a phone screen. 2: the link button in the block's panel. 3: the request to the agent, with the link in it. Beside it the same screen, the list changed"><br><sub><b>Point and ask</b>: <b>1</b> click a block, <b>2</b> copy its link, <b>3</b> paste it to your agent and say what to change</sub></p>
+
+<p align="center"><img src="assets/cards/review.png" alt="See it first. Then accept. A screen the agent changed, and the Review window with the screen before and after, and Revert and Accept"><br><sub><b>Review</b>: <b>1</b> your agent edits the screen, <b>2</b> compare before and after, <b>3</b> <b>Accept</b> or <b>Revert</b></sub></p>
+
+<p align="center"><img src="assets/cards/mocks.png" alt="Three ideas. Keep one. A request for three ideas, and the Review window with the three side by side, the first one chosen"><br><sub><b>Mocks</b>: <b>1</b> ask for a few ideas, <b>2</b> compare them side by side, <b>3</b> tell your agent which one to keep</sub></p>
+
+<p align="center"><img src="assets/cards/file.png" alt="One screen. One small file. A phone screen with three blocks marked, and an arrow from each to its lines in the file: name, kind, place and size"><br><sub><b>One small file</b>: each block on the screen is a few lines in its file, and you and your agent edit the same one (shortened here)</sub></p>
 
 ### See the whole app, and what changed
 
-<p align="center"><img src="assets/map.png" alt="The map: the Invest screen and the screens it opens as a tree; two Holdings options tagged Mock, Mix tagged Changed, Watchlist and Alerts tagged Edited"><br><sub><b>Map</b>: every screen as a tree, joined by how you get there; tags show mocks, the agent's changes and your edits; a click opens one</sub></p>
+<p align="center"><img src="assets/cards/map.png" alt="Your screens, one map. Three screens of an app, each with the two it opens under it"><br><sub><b>Map</b>: every screen and how you get to it; click one to open it</sub></p>
+
+<p align="center"><img src="assets/cards/themes.png" alt="One design. Five themes. The theme buttons with tomato chosen, over the same phone screen in oak, aluminium, tomato, night and ink"><br><sub><b>Themes</b>: name your colours once; pick a theme and every screen changes with it</sub></p>
 
 - <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map and Show**: the screens as a tree, or one at a time as a preview with <kbd>←</kbd> <kbd>→</kbd> to the next.
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
@@ -148,7 +160,7 @@ When I ask for options, make them as Vellum mocks, not as a web page.
 ```
 
 <details>
-<summary><b>What the agent guide teaches</b> (<code>VELLUM.md</code>, about 250 lines)</summary>
+<summary><b>What the agent guide teaches</b> (<code>VELLUM.md</code>, about 450 lines)</summary>
 
 - **Frame first**: the design's folder, its device and safe areas, its colours as theme names, before any screen.
 - **One item per part**: each label, value, icon and button its own item, every block named, so you can choose and drag any of it.
