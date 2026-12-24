@@ -5,7 +5,7 @@ import { readFileSync } from "fs";
 // its end (no link out: an agent in the vault may have no network)
 const guide = (() => {
     const g = readFileSync("docs/for-agents.md", "utf8"), r = readFileSync("README.md", "utf8");
-    const a = r.indexOf("<summary><b>Field reference</b></summary>"), b = r.indexOf("</details>", a);
+    const a = r.indexOf("<summary><b>Field reference</b>"), b = r.indexOf("</details>", a);
     if (a < 0 || b < 0) throw new Error("README.md: the Field reference section is missing");
     const fields = r.slice(r.indexOf("\n", a) + 1, b).trim();
     const body = g.replace("the [Field reference](../README.md#-file-format)", "the Field reference at the end of this file");

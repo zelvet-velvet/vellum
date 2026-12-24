@@ -246,9 +246,9 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             s.fontSize = px(it.size ?? 15);
             if (it.wt) s.fontWeight = String(it.wt);
             s.color = colorOf(t, it.color ?? "text");
-            // the words line up by align, else with the item's gravity (in a column: with the column's alignment)
+            // the words line up by align, else with the item's gravity (in a row or column: centred when its anchor is, else with the column's alignment)
             const ax = axes(it.g)[0];
-            s.textAlign = it.align ?? (inFlow ? lineUp : ax < 0 ? "left" : ax > 0 ? "right" : "center");
+            s.textAlign = it.align ?? (inFlow ? (ax ? lineUp : "center") : ax < 0 ? "left" : ax > 0 ? "right" : "center");
             if (it.ls) s.letterSpacing = `${it.ls}em`;
             s.lineHeight = String(it.lh ?? 1.2);
             if (it.upper) s.textTransform = "uppercase";

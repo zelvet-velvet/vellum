@@ -34,6 +34,13 @@ export const customDevice = (w: number, h: number, kind: DeviceKind = "phone"): 
     if (kind === "tablet") return { id, brand: "Custom", name, kind, w, h, radius: 18, cut: "none", top: 24, bottom: 20, side: { left: 0, bottom: 20 } };
     return { id, brand: "Custom", name, kind, w, h, radius: 0, cut: "none", top: 0, bottom: 0, side: { left: 0, bottom: 0 } };
 };
+// what New Design offers under Tablet and Window (a phone: DEVICES): [group, name, width, height, kind]
+export const SIZES: [string, string, number, number, DeviceKind][] = [
+    ["Apple", "iPad Pro 11", 834, 1210, "tablet"], ["Apple", "iPad / iPad Air 11", 820, 1180, "tablet"], ["Apple", "iPad mini", 744, 1133, "tablet"],
+    ["Apple", "iPad Pro 13", 1032, 1376, "tablet"], ["Apple", "iPad Air 13", 1024, 1366, "tablet"], ["Android", "Android tablet", 800, 1280, "tablet"],
+    ["Window", "Medium", 1280, 800, "window"], ["Window", "Large", 1440, 900, "window"], ["Window", "Small", 1024, 768, "window"], ["Window", "Panel", 400, 600, "window"],
+    ["Web Page", "Computer", 1440, 900, "web"], ["Web Page", "Phone", 390, 844, "web"],
+];
 export const deviceOf = (id?: string): Device => {
     const m = /^custom-(\d{3,4})x(\d{3,4})(?:-(tablet|window|web))?$/.exec(id ?? "");
     if (m) return customDevice(Number(m[1]), Number(m[2]), (m[3] as DeviceKind | undefined) ?? "phone");
