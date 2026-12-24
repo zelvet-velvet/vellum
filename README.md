@@ -69,7 +69,7 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 - <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**: one key copies the chosen screen, block or item as `[file › block (id)]`, ready to paste with what to change.
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks**: pinned notes, named areas and guide lines on the screen, for you and the agent. The agent can answer with marks of its own.
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **History** (<kbd>Tab</kbd>) has every change waiting, your own edits and the mocks, a tab each: a change as two pictures, before and after, and mocks side by side. On a computer it is a window of its own: drag it anywhere, also onto another monitor, resize it and the list in it, and its pin keeps it in front of the editor. Click **Before** or **After** to see it on the screen itself; when the window lies over the screen, it folds into a bar over the stage, where you step through the changes (<kbd>Tab</kbd> brings the window back); **Undo Last** takes the last step back.
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**; hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**. **Review** (<kbd>Tab</kbd>) has every change waiting, your own edits and the mocks, a tab each: a change as two pictures, before and after, and mocks side by side. On a computer it is a window of its own: drag it anywhere, also onto another monitor, resize it and the list in it, and its pin keeps it in front of the editor. Click **Before** or **After** to see it on the screen itself; when the window lies over the screen, it folds into a bar over the stage, where you step through the changes (<kbd>Tab</kbd> brings the window back); **Undo Last** takes the last step back.
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options as sub screens, keep the one you like.
 
 ### See the whole app, and what changed
@@ -111,8 +111,8 @@ flowchart LR
     B -- "deletes the _edited copy" --> V
 ```
 
-- **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **From the agent**: hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**, there or in **History** (<kbd>Tab</kbd>).
-- **You edit, the agent builds.** Once the agent builds the app from the screens, switch on **Track My Edits** in **History**, under **My Edits**. Then the screens you move and restyle by hand show **Not built**: **Copy For Agent** there, paste it to the agent and say "build it".
+- **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **From the agent**: hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**, there or in **Review** (<kbd>Tab</kbd>).
+- **You edit, the agent builds.** Once the agent builds the app from the screens, switch on **Track My Edits** in **Review**, under **My Edits**. Then the screens you move and restyle by hand show **Not built**: **Copy For Agent** there, paste it to the agent and say "build it".
 
 <p align="center"><img src="assets/agent.png" alt="1: Copy reference on the Dock block, its hint showing. 2: the reference pasted into Claude Code with what to change, a one-line reply, the next request typed. 3: the Dock on the phone, its search button now solid ink"><br><sub><b>1</b> Copy reference on a block, <b>2</b> paste it to the agent with what to change, <b>3</b> the block on the phone changes with its file.</sub></p>
 
@@ -167,7 +167,7 @@ It ships with Vellum as `VELLUM.md` in the folder that holds your designs (`Vell
 
 1. Ask for two or three options of a screen. The agent writes them as sub screens marked `"mock": true`, with a `group` that says what they are options for ("Sort menu").
 2. They show as **Mock** everywhere: a dashed outline and its own colour in the Map, a tag in the list, and **N mocks to choose** in the top bar opens each in turn.
-3. Step through them in **Show** (<kbd>←</kbd> <kbd>→</kbd>), or side by side in **History → Mocks**, one group at a time: a screen can have options for its sort menu and for its chart, each compared on its own.
+3. Step through them in **Show** (<kbd>←</kbd> <kbd>→</kbd>), or side by side in **Review → Mocks**, one group at a time: a screen can have options for its sort menu and for its chart, each compared on its own.
 4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Accept**) and deletes that group's options once you accepted.
 </details>
 
@@ -207,7 +207,7 @@ Show the screens in a note with a code block `vellum` holding `design: Remote`, 
 
 | Level | Fields |
 | :--- | :--- |
-| **Doc** | `device` (a phone's id, or a custom size `custom-<w>x<h>`, ending `-tablet`, `-window` or `-web` for those: a window and a web page are square, with no bar and no safe areas); `safe`, `safeLand` (`top bottom left right`, each optional); `radius` (the screen's corner, `0` for a square screen; else the device's); `bar` (the status bar: `style` `ios`, `android` or `none`, `fill`, `ink`, `time`; as high as `safe.top` when that is set); `colors` (this app's colours by name, over the settings); `themes` (named palettes over those, `light`, `dark`…) and `theme` (the one it opens in, or `auto`: as Obsidian is light or dark; none: your Obsidian colours); `build` (`true`: the app is built into code, so your edits are kept in `_edited/` for the agent; set in History) |
+| **Doc** | `device` (a phone's id, or a custom size `custom-<w>x<h>`, ending `-tablet`, `-window` or `-web` for those: a window and a web page are square, with no bar and no safe areas); `safe`, `safeLand` (`top bottom left right`, each optional); `radius` (the screen's corner, `0` for a square screen; else the device's); `bar` (the status bar: `style` `ios`, `android` or `none`, `fill`, `ink`, `time`; as high as `safe.top` when that is set); `colors` (this app's colours by name, over the settings); `themes` (named palettes over those, `light`, `dark`…) and `theme` (the one it opens in, or `auto`: as Obsidian is light or dark; none: your Obsidian colours); `build` (`true`: the app is built into code, so your edits are kept in `_edited/` for the agent; set in Review) |
 | **Page** | `id` (unique in the design, never changed; `order` in `_doc.json` lists these), `name`, `note`, `parent`, `link` (how you get there), `inherit` (`true`: the parent is its frame), `device`, `bg`, `mock` (an option to choose from), `group` (what a mock is an option for: those of one screen and group are compared), `blocks`, `land` (the landscape layout), `marks` |
 | **Block** | `id` (unique in the screen, never changed), `name`, `kind` (`hero nav card list tiles action float`), `note`, `x y w h` (screen points), `bleed` (`true`: may go into the safe areas; a block wholly outside the screen is a **draft**, kept beside it in the editor and not built), its own look: `fill stroke sw r` and `sides` (the outline on some sides only: `"b"`, `"tb"`…), `lock` (`true`: drawn, but a click on the screen goes through it; chosen from the Blocks list), `items` |
 | **Any item** | `id` (unique in the screen, never changed), `type` (`text rect ellipse line img icon row col group`), `g` (anchor: `tl t tr l c r bl b br`), `dx dy`, `w h` (a number, `"hug"` or `"fill"`; with `"fill"`, `dx` / `dy` is the margin at both ends and the anchor does not count on that side), `op` (opacity, 0 – 100: `40` is 40 %; a value under 1 is read as a fraction, `0.4` as 40 %), `note`, `lock` (as on a block) |
@@ -264,7 +264,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | <kbd>N</kbd> · <kbd>Shift</kbd> <kbd>N</kbd> | A mark (a click: a note, a drag: an area) · show / hide the marks |
 | <kbd>Ctrl</kbd> <kbd>'</kbd> | Show / hide the overlay |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> | Copy a reference to what is chosen, for the agent |
-| <kbd>Tab</kbd> | History: what the agent changed, your edits not built yet, the mocks |
+| <kbd>Tab</kbd> | Review: what the agent changed, your edits not built yet, the mocks |
 | <kbd>B</kbd> held | A screen the agent changed: see it as it was |
 
 ## <img src="assets/icons/h/question.svg" width="13" height="19" alt=""> FAQ

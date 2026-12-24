@@ -919,9 +919,9 @@ class VellumSettings extends PluginSettingTab {
         this.toggle(this.row(n, "Keep Notes Apart", "Notes on top of each other move aside", "layers", "Notes whose text would overlap are shown one under the other, with a line to their pin. A text box dragged by hand stays where it is. Only how they show: the files keep where the notes were put."), ed.noteStack, (v) => { ed.noteStack = v; this.save(); refreshLook(); });
         // who made a change, in History: the agent's name; an icon each, a Lucide name or a picture in the vault (a logo you
         // keep there: Vellum ships none, and fetches nothing). Their colours: Editor Theme → Agent, Not built
-        const h = this.card(c, "History");
-        this.input(this.row(h, "Agent's Name", "", "user", "What History calls it: Claude, Codex, Gemini, or any name."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); refreshLook(); }, { placeholder: "The agent" });
-        const look = "Its icon in History. Its colour: Editor Theme.";
+        const h = this.card(c, "Review");
+        this.input(this.row(h, "Agent's Name", "", "user", "What Review calls it: Claude, Codex, Gemini, or any name."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); refreshLook(); }, { placeholder: "The agent" });
+        const look = "Its icon in Review. Its colour: Editor Theme.";
         this.icons(this.row(h, "Agent's Changes", "", "bot", look), ["bot", "sparkles", "wand", "terminal"], () => ed.agentIcon || "bot", (v) => { ed.agentIcon = v; this.save(); refreshLook(); });
         this.icons(this.row(h, "Edits Not Built", "", "hammer", look), ["hammer", "pencil", "user", "construction"], () => ed.youIcon || "hammer", (v) => { ed.youIcon = v; this.save(); refreshLook(); });
         const o = this.card(c, "Vellum"), same = Object.keys(s.fonts).every((k) => s.fonts[k] === DEFAULTS.fonts[k]);

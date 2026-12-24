@@ -77,7 +77,7 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "group", name: "Group", desc: "The chosen items, in one block", icon: "group", key: "Mod+G" },
     { id: "ungroup", name: "Ungroup", desc: "A group's items back in the block", icon: "ungroup", key: "Mod+Shift+G" },
     { id: "measure", name: "Measure", desc: "Hold and drag an area: sizes and gaps; press again to clear", icon: "ruler", key: "M" },
-    { id: "history", name: "History", desc: "The agent's changes, your edits, mocks. In it: A accepts, R reverts", icon: "history", key: "Tab" },
+    { id: "history", name: "Review", desc: "The agent's changes, your edits, mocks. In it: A accepts, R reverts", icon: "history", key: "Tab" },
     { id: "before", name: "Before The Change", desc: "Hold: a screen the agent changed, as it was", icon: "rewind", key: "B" },
     { id: "fit", name: "Fit", desc: "Fit to the window, then its width; in the Map: Fit, Width, Full", icon: "scan", key: "F" },
     { id: "note", name: "Note Or Area", desc: "Click: a note; drag: an area", icon: "message-square-plus", key: "N" },
@@ -363,13 +363,14 @@ class VellumWindow extends OwnWindow {
         });
     }
 }
-// History's window: a pop-out beside the editor's, which draws in it (box). Opened by its editor only: one Obsidian puts back
+// History (the user sees it as Review; the code, its ids and what is kept on the device keep the old name).
+// Its window: a pop-out beside the editor's, which draws in it (box). Opened by its editor only: one Obsidian puts back
 // by itself (a restart) closes again
 const HIST = "vellum-history";
 class HistoryWindow extends OwnWindow {
     box: HTMLElement | null = null;
     getViewType() { return HIST; }
-    getDisplayText() { return "Vellum history"; }
+    getDisplayText() { return "Vellum review"; }
     getIcon() { return "history"; }
     getState() { return { key: this.key }; }
     async setState(state: unknown, result: ViewStateResult) {
@@ -1898,7 +1899,7 @@ class Editor {
         // (the agent's to build); none: the button alone
         {
             const nch = this.changes().length, ned = this.edits().length;
-            const hb = r.createEl("button", { cls: "vl-review vl-histbtn" + (nch ? "" : ned ? " is-edited" : " is-quiet") + (this.histOpen ? " is-on" : ""), attr: { "aria-label": `History: what the agent changed, your edits not built yet, mocks (${keyText(keyOf("history"))})` } });
+            const hb = r.createEl("button", { cls: "vl-review vl-histbtn" + (nch ? "" : ned ? " is-edited" : " is-quiet") + (this.histOpen ? " is-on" : ""), attr: { "aria-label": `Review: what the agent changed, your edits not built yet, mocks (${keyText(keyOf("history"))})` } });
             setIcon(hb.createSpan(), "history");
             if (nch || ned) hb.createSpan({ cls: "vl-rvt", text: nch ? `${nch} from the agent` : `${ned} not built` });
             hb.addEventListener("click", () => this.openHistory(!this.histOpen));
@@ -2590,7 +2591,7 @@ class Editor {
         const w = (this.histWin = H.createDiv({ cls: "vl-devwin vl-histwin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog", "data-tab": tab } }));
         // the window's own row: its name and the way out; dragged to move the window
         const head = w.createDiv({ cls: "vl-histh" });
-        this.namedBy(w, head.createSpan({ text: "History" }));
+        this.namedBy(w, head.createSpan({ text: "Review" }));
         if (!Platform.isMobile) {
             const on = this.histPin, pin = this.btn(head, "pin", on ? "Stays in front of the editor" : "Keep in front of the editor", () => { try { setLocal("vellum:histPin", on ? "off" : "on"); } catch { /* */ } this.histFront(); this.drawHistory(true); });
             pin.addClass("vl-hpin"); pin.toggleClass("is-on", on); pin.setAttr("aria-pressed", String(on));
@@ -2756,7 +2757,7 @@ class Editor {
     drawHistBar(focus: boolean) {
         const mid = this.wall?.parentElement, st = this.store; if (!mid || !st) return;
         const tab = this.histTab, list = this.histList(tab), id = this.histId(tab, list), page = this.page(id ?? ""), agent = tab === "agent";
-        const w = (this.histWin = mid.createDiv({ cls: "vl-histbar", attr: { tabindex: "-1", role: "toolbar", "aria-label": "History", "data-tab": tab } }));
+        const w = (this.histWin = mid.createDiv({ cls: "vl-histbar", attr: { tabindex: "-1", role: "toolbar", "aria-label": "Review", "data-tab": tab } }));
         const keyed = (k: string, text: string) => (Platform.isMobile || KEY_ACTIONS.some((a) => keyOf(a.id) === k) ? text : `${text} (${k})`);
         const act = (icon: string, text: string, tip: string, cta: boolean, go: (b: HTMLElement) => void) => {
             const b = w.createEl("button", { cls: "vl-hbact" + (cta ? " mod-cta" : ""), attr: { "aria-label": tip } }); setIcon(b.createSpan(), icon); b.createSpan({ cls: "vl-hbt", text });
@@ -6119,7 +6120,7 @@ if (!fits) z.addClass("is-out");
                 info.setText(`${n > 1 ? `One of ${n} options` : "An option"}${of ? ` for ${of}` : ""}. Tell the agent which one to keep: it goes into the real screen, the others of its group go.`);
             };
             say();
-            const gr = this.text(this.frow(c, "Group"), () => p.group ?? "", (v) => { if (v.trim()) p.group = v.trim(); else delete p.group; say(); }, { placeholder: "Sort menu, chart…", title: "What it is an option for: mocks of one screen with the same group are compared side by side in History" });
+            const gr = this.text(this.frow(c, "Group"), () => p.group ?? "", (v) => { if (v.trim()) p.group = v.trim(); else delete p.group; say(); }, { placeholder: "Sort menu, chart…", title: "What it is an option for: mocks of one screen with the same group are compared side by side in Review" });
             gr.addEventListener("change", () => { if (this.histOpen) this.drawHistory(); });   // typed: History's groups follow
         }
         // edited since it was last built (its copy from then is in _edited/): ask the agent to build it, or mark it built

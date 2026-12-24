@@ -12,7 +12,7 @@ Vellum can show what changed and nothing is lost:
 | :--- | :--- | :--- |
 | **Who** | You write the screen's file | The user changes it in Vellum and saves |
 | **The copy** | You copy the screen to `_before/` first (section 3) | Vellum copies it to `_edited/` by itself, only when `_doc.json` has `"build": true` |
-| **Vellum shows** | **From the agent**, in its History window | **Not built**, in its History window |
+| **Vellum shows** | **From the agent**, in its Review window | **Not built**, in its Review window |
 | **Then** | The user accepts it (the copy goes) or reverts it (the copy comes back) | You build it in the code and delete the copy (section 8) |
 
 So "change the screen" is your change, reviewed by the user; "build my edits" is theirs, built by you. One round goes
@@ -30,7 +30,7 @@ like this:
 5. **The user keeps or undoes** each change in the Map, keeps one option of each group; once they
    accepted it in the real screen, you delete that group's options (section 3).
 6. **Build from the screens** (section 8) once the user says a screen is ready, or when they ask you to build their
-   edits: in a design built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's History
+   edits: in a design built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's Review
    window), every screen they changed since the last build has a copy in `_edited/` (section 8, Edits to build). Ask
    before building a screen that still has open marks, mock options, or a change waiting for review (`_before/`).
 7. **Keep them in step.** When the built app changes, change its screens too, so the next round starts from what is
@@ -173,7 +173,7 @@ phone frame, next to the real screens, in the same format you will build from.
   `home-sort-chips`, each file named after its screen (`Home · Sort menu · as chips.json`). Put them in `order` right
   after the screen. No `link` is needed: they are options for that screen, not a way to it.
 - **Give each a `group`: what it is an option for**, in a word or three, the same on every option of that question:
-  `"group": "Sort menu"`. The user compares the options of one group side by side (**History → Mocks**), so:
+  `"group": "Sort menu"`. The user compares the options of one group side by side (**Review → Mocks**), so:
   - One question, one group. Options for the sort menu and options for the chart of the same screen are two groups,
     `"Sort menu"` and `"Chart"`, never one group of four. Two or three options in each, five at most.
   - Options in a group differ only in what the group names; the rest of the screen is the same in all of them, so the
@@ -184,7 +184,7 @@ phone frame, next to the real screens, in the same format you will build from.
     The user sees only the last part under each picture: "as chips" helps to choose, "option A" doesn't.
   - More options for a question still open join its group, with the same words; a new question gets a new group. Mocks
     from before without a group: add one when you next work on them.
-- Each is a whole screen. The user compares them in History, the editor and the **Map**, and keeps one of each group.
+- Each is a whole screen. The user compares them in Review, the editor and the **Map**, and keeps one of each group.
 - **The one kept becomes the real screen**: copy the screen to `_before/` (a change, as below), put the option's blocks
   in it (the screen keeps its own `id`, `name`, `parent`, `link`; no `mock`, no `group`). Its blocks keep their `id`s;
   a block's name changes only when it no longer says what the block is. Leave every option where it is, and tell the
@@ -350,7 +350,7 @@ ask you to change that one thing. They can only do that to a part that is **its 
 ## 6. Talking to the user
 - **References**: the user may paste `[Vellum/Remote/Home.json › Card (card-1)]`: the file, the block (and item) they
   mean, by name and `(id)`. Change only that. If the id isn't in the file, match the name, and say so.
-- **"Keep this mock: …"**: what **Copy "Keep This One"** in History copies: the option they chose, its file, its group and
+- **"Keep this mock: …"**: what **Copy "Keep This One"** in Review copies: the option they chose, its file, its group and
   screen, and the options not chosen. Put it in the real screen; that group's options go once the user has accepted it,
   as section 3 says. The screen's other groups stay.
 - **Marks** are notes on the screen, never part of the design: read the user's (`marks` on a page), and answer with your
@@ -405,11 +405,11 @@ ask you to change that one thing. They can only do that to a part that is **its 
   `orange` mark on the screen saying so, rather than guessing.
 
 ### Edits to build: what the user changed since the last build
-Only in a design built into code: `"build": true` in its `_doc.json`. The user switches it in Vellum's History window
+Only in a design built into code: `"build": true` in its `_doc.json`. The user switches it in Vellum's Review window
 (**My Edits**, **Track My Edits**); don't set it yourself. Without it, Vellum keeps no copies and nothing waits to be built.
 
 When the user saves a change to a screen in Vellum, Vellum copies the screen as it was into `_edited/<its file name>`
-(once: later saves keep that first copy). Vellum lists it as **Not built** in its History window. When asked to build
+(once: later saves keep that first copy). Vellum lists it as **Not built** in its Review window. When asked to build
 the user's edits (or "read my Vellum edits"):
 - The user may paste what Vellum copied (**Copy For Agent**, or **Copy the changes** in a screen's panel): each screen's path and kind (edited, new, deleted), then
   its changes block by block, `field: old → new`. Build from it; read the screen's file for anything shortened with "…".
