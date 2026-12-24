@@ -34,7 +34,8 @@ large words come out thin and wide: look at every card.
 - **Review** (cards 3 and 4): both at 720 × 640, scale 3, the list 168 wide, so the two cards match.
 - **You** is orange, **Agent** is yellow with the terminal icon, on every card: one size, the tag always at the lower
   right of its arrow, never over a number. Green is for the steps.
-- What a step points at gets **four green corners**, never a full frame; on a light screen they have a dark edge. The rest of
+- What a step points at gets **four green corners**, never a full frame; on a light screen they have a dark edge
+  (`#17181C`, 4 px: the same on arrows, selected lines and tags). The rest of
   that phone screen is dimmed (36%); the marked part keeps its full brightness. The frame or the corners
   stand a little off the part, and the light fills exactly the rectangle inside them: never under or past them. On the map
   card every screen is dimmed but the two being edited. On card 1
