@@ -35,7 +35,8 @@ large words come out thin and wide: look at every card.
 - **You** is orange, **Agent** is yellow with the terminal icon, on every card: one size, the tag always at the lower
   right of its arrow, never over a number. Green is for the steps.
 - What a step points at gets **four green corners**, never a full frame; on a light screen they have a dark edge. The rest of
-  that phone screen is dimmed (36%); the marked part keeps its full brightness. On the map
+  that phone screen is dimmed (36%); the marked part keeps its full brightness. Round a dark part (the figure's
+  LOG, the red card, the New goal button) the frame is about 10 px out, with the light background lit inside it. On the map
   card every screen is dimmed but the two being edited. On card 1
   the figure and the phone are dimmed; the website and the tablet are not. Things to
   compare get a bracket under them. The number is at the left, centred on what it marks.
