@@ -44,7 +44,7 @@ Commands are typed as `/cmd-*`. Task rules are skills in `.claude/skills/<name>/
 | `/cmd-install [vault]` | `cmd-install` | Check, build, install into a vault |
 | `/cmd-release [version]` | `cmd-release` | Bump the version, push, tag, publish the GitHub release |
 | (the screen format, a change to `model.ts` or `store.ts`) | `vl-model` | Format rules that files and agents depend on |
-| (panels, controls, anything in the editor's UI) | `vl-ui` | The panel system and decisions already made |
+| (panels, controls, anything in the editor's UI) | `vl-ui` | The design rules, the panel system and decisions already made |
 | (a change to how a window, panel or settings tab looks; the editor's colours) | `vl-design` | Mock it in Vellum's own design, get it picked, build it, capture it again |
 | (seeing a change run in Obsidian) | `vl-test` | Testing and screenshots over remote debugging |
 | (a README image to add or retake) | `vl-readme-shots` | Which screen, what state, light screens, the agent demo |

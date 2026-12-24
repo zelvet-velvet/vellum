@@ -1,6 +1,6 @@
 ---
 name: vl-ui
-description: Vellum's editor UI. Use when changing panels, controls, colours, number boxes, toasts or anything else the user sees in src/editor.ts or styles.css.
+description: Vellum's editor UI and its design rules (spacing, sizes, words, buttons, windows). Use when changing panels, controls, colours, number boxes, toasts or anything else the user sees in src/editor.ts or styles.css.
 ---
 # The editor's UI
 
@@ -16,6 +16,66 @@ Every panel uses one system. Reuse these before adding a control:
 | `num()` + `numberExtras()` | A number box |
 | `colors()` / `openPicker()` | A colour bar, named tiles, the picker |
 | `hint(text, at)` | A small toast by the button that caused it |
+
+## Design rules
+For anything new, and for any part you change. Parts older than these rules are brought in line when they are next worked on.
+
+**Before and after**
+- A new panel or window, or a new layout for one, is mocked first, in Vellum's own design (skill `vl-design`), and picked by the user. A small fix goes straight to code.
+- Afterwards, look at the real window in Obsidian (skill `vl-test`): at the user's window size, in a dark and a light editor theme.
+
+**Room**
+- No empty space without a reason. What a window holds shows without scrolling at its normal size; only a list that grows (screens, changes, colours) scrolls, inside its own frame.
+- Short of room: tighten the spacing first, then shorten the words, then use columns. Scrolling comes last.
+- Spacing is 2, 4, 6, 8 or 12 px, and one thing sets each gap. A row's `min-height`, its parent's `gap` and its own `margin` add up: three of them made 44 px rows out of 28 px ones.
+
+| Part | Size |
+| :--- | :--- |
+| A floating window | 320 px wide, 14 px at the sides, 12 px corners |
+| A row with a switch or a short value | 28 px high, no gap between rows |
+| A row with a box or a choice in it (`frow`) | 32 px high |
+| A button | 28 px high, 6 px corners |
+| A finger's target on a phone | 44 px |
+| A section | 8 px over its title, 6 px under it |
+
+**In line**
+- Things of one kind are one size: every key, number box, choice or button in a list is as wide as the widest needs, never as wide as its own words.
+- Words and icons sit in the middle of a key, button, tab, number box or choice. Only running text, names in a list and a field to type in start at the left.
+- Controls down a page share one column: the same left edge, the same right edge.
+- Cards side by side have as many rows, so both end level. A long list is split into even groups by what it is for.
+- An icon before every setting and action, the same one everywhere it appears.
+- A bar of options has no outline: a quiet track (7% of the text colour over the panel), the chosen option clearly lighter in a dark theme, darker in a light one (26%), its words bold. 4 px between the track's edge and the options, 2 px between options.
+
+**Nothing moves**
+- A hint, an error, a count, a unit, an Undo or a ↺ that comes and goes has its room kept from the start (a line with a `min-height`, `visibility` instead of `display`). When it shows, no button, box or row changes its place or size.
+- A part that only some choices need (a width and a height for Other Size) stays in view, dimmed, or shows the value in use. It does not push what is under it.
+- Words that change on a button or in a line (Copy to Copied) fit in the width it already has. A chosen, bold word has the width of its bold form from the start.
+- What appears without room of its own goes over the page (a toast, a menu), not into it. Only a list the user grows, or a page or part the user opens, may move what is below.
+- Mocks show it: draw the hint or the error in at least one state, or keep its room and say so in the note.
+
+**Words**
+- `--font-ui-smaller` for controls and labels, `--font-ui-small` for lists, `--font-ui-medium` for a window's title. No sizes of your own, except labels drawn on the stage.
+- Titles have a capital on every word (Snap Distance, Hide The Bars): windows, groups, tabs, settings, actions, buttons and choices. Short enough to be a name, not a sentence. Descriptions, tooltips and notes are plain sentences; names the user or a maker gave stay as written (iOS, Weekly plan).
+- A button names what it does in one or two words (Save, Copy, Revert), never "OK". The rest goes in its tooltip. No "…" at the end: it looks like words cut off.
+- No words cut off or hidden in a button or a choice: shorten them, or give them room.
+- A note in a window is one short line. If it needs more, the control is unclear.
+- What happened is a small toast by its button (`hint`). An Obsidian notice only when something was left out or failed; it says what, and what to do.
+
+**Buttons**
+- One main button (`mod-cta`) a window, first in its row; then the other ways to do it; Cancel last. The phone's writing window keeps Cancel and Done at the two ends of its top bar.
+- Buttons in one row are the same width, on one line. If one wraps, shorten its words.
+- Words on the accent colour are bold (700), their icon 2.5 px: the accent is the user's, and thin dark words on it are hard to read.
+- What can't be undone is `mod-warning` and stands apart from the others.
+- A button that can't be used now is dimmed, not hidden, so the row doesn't move. Hidden only where it can never work (no file picker on a phone).
+
+**Windows in the editor**
+- They open under (or beside) their button, one at a time. A click outside, Esc or the button again closes them. Review is the exception: a window of its own (see the decisions below).
+- A title, a few faint words about what it covers, then ✕. The actions are in a foot under a line, always in view.
+- Choices are remembered on the device. They are not a change to the design: no undo step, no unsaved mark.
+
+**Colour**
+- Obsidian's variables only. The accent is for what is chosen, what is on and the main button, nothing else.
+- Mock, From the agent and Not built keep their own colours everywhere, always with their word or icon beside them.
 
 ## Decisions already made (the user tried the alternatives)
 - **Number boxes** copy the amount tiles from the ZeLedger app: hold 280 ms and drag up or down; a click types. No arrows, and a plain pointer on hover: the up-down cursor shows only while dragging. During the drag only the value and its bubble update, with one debounced redraw of the phone; the value is saved on release. Labels sit on top and values align right, so nothing is cut off.
