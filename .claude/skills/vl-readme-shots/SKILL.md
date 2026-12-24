@@ -19,23 +19,27 @@ debugging, `scripts/cdp.mjs`). The user may be working in Obsidian: ask before a
   changes. `cdp.mjs` coordinates are CSS pixels; its screenshots are device pixels (×1.25 on this machine).
 
 ## The cards
-The five big pictures (`assets/cards/`) are real screenshots of the editor on the banner's belt, with a headline in
-normal text (not pixel letters: hard to read). `python3 scripts/readme-cards.py <folder of captures> [card ...]` makes
-them; the headlines are at the top of the script. Never draw a stand-in for the editor: only the scenery is drawn.
+The five big pictures (`assets/cards/`) are real screens on the banner's belt, with a headline in normal text (not pixel
+letters: hard to read). `python3 scripts/readme-cards.py <folder of captures> [card ...]` makes them; the headlines are
+at the top of the script. Never draw a stand-in for the editor or a screen: only the scenery is drawn.
 
-The design is CuttingBoard, theme `tomato`, in a throwaway copy inside a test vault; sample changes and mocks go in the
-copy only. Editor in Dark, both side panels closed unless the card shows one, the page in Fit. The window itself is
-never resized: `Emulation.setDeviceMetricsOverride` sets the size (`deviceScaleFactor: 2`), and
-`Emulation.clearDeviceMetricsOverride` gives it back, in a `finally`.
+**One idea a card, clear without knowing Vellum.** Cards of the editor in the middle of a task (a block chosen, History,
+mocks) were tried and confused readers: how a task goes is for the demo video.
 
-| Capture | Size | State |
+The design is CuttingBoard (its own vault, `Screens/CuttingBoard`; read only). Map and Colours are captured in a throwaway
+copy inside a test vault: editor in Dark, side panels closed. The window itself is never resized:
+`Emulation.setDeviceMetricsOverride` sets the size (`deviceScaleFactor: 2`), and `Emulation.clearDeviceMetricsOverride`
+gives it back, in a `finally`.
+
+| Capture | Card | How |
 | :--- | :--- | :--- |
-| `editor.png` | 1120 × 680 | Edit, Tray flyout, its **Features** block chosen, the settings panel open |
-| `review.png` | 1120 × 680 | One change in `_before/`, History folded into its bar on **After** |
-| `mocks.png` | 1120 × 680 | History on **Mocks**, three options in one group |
-| `map.png` | 1360 × 826 | Map, **Full**, nothing waiting for review (at 1120 the names hide) |
-| `colours.png` | clip | The Colours window, clipped 1 px inside its edge |
-| `theme-<name>.png` | clip | `.vl-screen` in Show, Fit, 1120 × 680, once per theme (tomato, oak, aluminium, night, ink) |
+| `window.png`, `window-oak.png` | design, built | `scripts/shots/draw.mjs`: **Overview** in `tomato` and in `oak` (Vellum's own renderer, no Obsidian needed) |
+| `phone.png` | design | A copy of `assets/screens/goals.png` |
+| `tray.png`, `tray.json` | file | `draw.mjs`: **Tray flyout** in `tomato`, scale 2.5; and a copy of its screen file |
+| `app.png` | built | A screenshot of the running CuttingBoard on Overview, in Oak, cut to the window's edge (1250 × 850) |
+| `map.png` | map | Map, **Full**, 1360 × 826, nothing waiting for review (at 1120 the names hide) |
+| `colours.png` | themes | The Colours window, clipped 1 px inside its edge |
+| `theme-<name>.png` | themes | `.vl-screen` in Show, Fit, 1120 × 680, once per theme (tomato, oak, aluminium, night, ink) |
 
 `assets/editor.png` and `assets/map.png` are the pictures before the cards; older READMEs still show them.
 

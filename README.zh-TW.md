@@ -12,7 +12,7 @@
 - **指定元件提出修改**：一鍵複製 block 給 agent，說明要改的地方，於手機外框上確認結果
 - **完整流程**：Map 顯示畫面之間的連結，可與 agent 一起整理 app 的邏輯，而非只有排版
 
-<p align="center"><img src="assets/cards/editor.png" alt="Vellum 編輯器：選取系統匣視窗的 Features 區塊，右側面板為其位置、尺寸與項目"><br><sub>圖中的畫面為 <a href="https://github.com/zelvet-velvet/CuttingBoard">CuttingBoard</a>，一款 Windows 上的 Magic Trackpad 工具，以 Vellum 排版。</sub></p>
+<p align="center"><img src="assets/cards/design.png" alt="桌面視窗與手機畫面並列，皆以 Vellum 排版"><br><sub>兩個以 Vellum 製作的設計：<a href="https://github.com/zelvet-velvet/CuttingBoard">CuttingBoard</a>，Windows 上的 Magic Trackpad 工具；Ledgerline，手機上的記帳 app。</sub></p>
 
 <table>
   <tr>
@@ -72,9 +72,9 @@
 - <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**；按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**。**History**（<kbd>Tab</kbd>）列出所有待處理的修改、時間與內容；點 **Before** 或 **After**，視窗會收成畫面上方的一條列，直接在畫面上比較、逐一檢視（再按 <kbd>Tab</kbd> 展開）
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 以子畫面產生兩到三個方案，保留選定的版本
 
-<p align="center"><img src="assets/cards/review.png" alt="History 列位於畫面上方並切換至 After：agent 變更的區塊以黃框標示，旁邊為 Revert 與 Accept"><br><sub><b>檢視變更</b>：直接在畫面上切換 <b>Before</b> 與 <b>After</b>，再按 <b>Accept</b> 或 <b>Revert</b>（變更為示範）</sub></p>
+<p align="center"><img src="assets/cards/file.png" alt="一個小視窗的三個區塊，各自對應檔案中的名稱、位置與尺寸"><br><sub><b>一個畫面一個檔案</b>：每個區塊皆有名稱、位置與尺寸（內容已節錄）</sub></p>
 
-<p align="center"><img src="assets/cards/mocks.png" alt="History 視窗的 Mocks 分頁：同一視窗的清單、方塊與地圖三個選項並列"><br><sub><b>Mocks</b>：同一問題的選項並列比較；以 <b>Copy &quot;Keep This One&quot;</b> 告知 agent 保留哪一個（選項為示範）</sub></p>
+<p align="center"><img src="assets/cards/built.png" alt="CuttingBoard 的 Overview 頁面：左為 Vellum 中的設計，右為執行中的 app"><br><sub><b>從設計到 app</b>：Vellum 中的 CuttingBoard Overview，與依此設計完成的 app 截圖</sub></p>
 
 ### 檢視整個 app 與變更
 
