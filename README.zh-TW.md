@@ -2,78 +2,38 @@
   <img src="assets/banner.svg" width="100%" alt="Vellum：app 畫面的草稿在輸送帶上逐塊建好，agent 放上最後一塊，成品畫面送出。草稿進，畫面出。">
 </p>
 <!-- nav -->
-<table><tr><td width="14.29%"><a href="#-為何不用-artifact-或-canvas"><img src="assets/nav/zh-star.svg" align="middle" alt="選我！"></a></td><td width="14.29%"><a href="#-安裝"><img src="assets/nav/zh-download.svg" align="middle" alt="安裝"></a></td><td width="14.29%"><a href="#-快速開始"><img src="assets/nav/zh-play.svg" align="middle" alt="開始"></a></td><td width="14.29%"><a href="#-搭配-agent"><img src="assets/nav/zh-robot.svg" align="middle" alt="agent"></a></td><td width="14.29%"><a href="#-檔案格式"><img src="assets/nav/zh-braces.svg" align="middle" alt="格式"></a></td><td width="14.29%"><a href="#-快捷鍵"><img src="assets/nav/zh-keyboard.svg" align="middle" alt="快捷鍵"></a></td><td width="14.29%"><a href="#-常見問題"><img src="assets/nav/zh-question.svg" align="middle" alt="問答"></a></td></tr></table>
+<table><tr><td width="14.29%"><a href="#-搭配-agent"><img src="assets/nav/zh-robot.svg" align="middle" alt="agent"></a></td><td width="14.29%"><a href="#-為何不用-artifact-或-canvas"><img src="assets/nav/zh-star.svg" align="middle" alt="選我！"></a></td><td width="14.29%"><a href="#-安裝"><img src="assets/nav/zh-download.svg" align="middle" alt="安裝"></a></td><td width="14.29%"><a href="#-快速開始"><img src="assets/nav/zh-play.svg" align="middle" alt="開始"></a></td><td width="14.29%"><a href="#-檔案格式"><img src="assets/nav/zh-braces.svg" align="middle" alt="格式"></a></td><td width="14.29%"><a href="#-快捷鍵"><img src="assets/nav/zh-keyboard.svg" align="middle" alt="快捷鍵"></a></td><td width="14.29%"><a href="#-常見問題"><img src="assets/nav/zh-question.svg" align="middle" alt="問答"></a></td></tr></table>
 <table><tr><td width="25.00%"><a href="README.md"><img src="assets/nav/zh-lang.svg" align="middle" alt="English"></a></td><td width="25.00%"><a href="https://github.com/zelvet-velvet/vellum/releases/latest"><img src="assets/nav/zh-release.svg" align="middle" alt="最新版本"></a></td><td width="25.00%"><a href="https://obsidian.md"><img src="assets/nav/zh-obsidian.svg" align="middle" alt="Obsidian 1.6.6 以上"></a></td><td width="25.00%"><a href="LICENSE"><img src="assets/nav/zh-license.svg" align="middle" alt="MIT 授權"></a></td></tr></table>
 <!-- /nav -->
 
-在 Obsidian 中與 coding agent 一起設計 app、網站與插圖，不需其他設計工具，也不需註冊帳號。每個畫面於儲存庫中存為一個小型 JSON 檔，agent 可得知每個元件的位置，並與你修改同一批檔案。
+在 Obsidian 中與 coding agent 一起設計 app、網站與插圖。每個畫面是儲存庫中的一個小檔案，由你與 agent 共同編輯。不需其他設計工具，也不需註冊帳號。
 
-- **不限設計類型**：手機 app、桌面視窗、網頁、Obsidian 外掛、報告與筆記插圖皆可。同一儲存庫可放多個設計，各自一個資料夾
-- **指定元件提出修改**：點選 block、複製連結，告訴 agent 要改的地方，畫面隨即更新
-- **由你決定**：對照 agent 修改前後的畫面，或並排比較幾個方案；按下 Accept 才算定案
-- **完整流程**：Map 顯示畫面之間的連結，可與 agent 一起整理 app 的邏輯，而非只有排版
+<p align="center"><img src="assets/cards/design.png" alt="Vellum 編輯器中的網站、平板 app、手機 app 與筆記插圖；名為 You 的箭頭指著手機，名為 Agent 的箭頭指著插圖"><br><sub>圖中的 <b>You</b>（你）與 <b>Agent</b> 箭頭僅說明由誰操作，編輯器中不會出現。</sub></p>
 
-<p align="center"><img src="assets/cards/design.png" alt="Vellum 編輯器中的網站、平板 app、手機 app 與筆記插圖；名為 You 的箭頭指著手機，名為 Agent 的箭頭指著插圖"><br><sub>網站、平板 app、手機 app 與筆記插圖，皆在同一個編輯器中完成。圖中的 <b>You</b>（你）與 <b>Agent</b> 箭頭僅說明由誰操作，編輯器中不會出現。</sub></p>
+## <img src="assets/icons/h/robot.svg" width="13" height="19" alt=""> 搭配 agent
 
-## <img src="assets/icons/h/star.svg" width="18" height="19" alt=""> 運作方式
+你與 agent 編輯同一批畫面。可讀寫檔案的 agent 皆可使用：Claude Code、Codex、Cursor。
 
-1. **排版**：於手機外框上排版畫面，或請 agent 產生草稿
-2. **存檔**：Vellum 將每個畫面存為一個小檔案，一個區塊一行，易讀且 diff 簡潔
-3. **agent 讀寫**：agent 讀寫同一批檔案，並據此實作 app。agent 的修改需經你確認
+<p align="center"><img src="assets/cards/ask.png" alt="1：在手機畫面上選取清單；2：區塊面板的連結按鈕；3：附上連結向 agent 提出修改；右側為修改後的同一畫面"><br><sub>點選、複製連結、貼給 agent。連結會指明是哪個畫面、區塊或元件。</sub></p>
 
-顏色、字型與圖示依據 Obsidian 主題，外掛的排版結果與實際外觀一致。
+<p align="center"><img src="assets/cards/review.png" alt="agent 修改過的畫面，與並列修改前後的 Review 視窗，下方為 Revert 與 Accept"><br><sub>agent 修改後先對照前後，再選 <b>Accept</b>（接受）或 <b>Revert</b>（復原）。在畫面上按住 <kbd>B</kbd> 可檢視修改前。</sub></p>
 
-<p align="center"><img src="assets/cards/ask.png" alt="1：在手機畫面上選取清單；2：區塊面板的連結按鈕；3：附上連結向 agent 提出修改；右側為修改後的同一畫面"><br><sub><b>指定並提出修改</b>：<b>1</b> 點選 block，<b>2</b> 複製連結，<b>3</b> 貼給 agent 並說明要改的地方</sub></p>
+<p align="center"><img src="assets/cards/mocks.png" alt="向 agent 要求三個方案，Review 視窗並列三者，已選取第一個"><br><sub>請 agent 提出幾個方案，並排比較後保留一個。選定之前，正式畫面不會變更。</sub></p>
 
-<p align="center"><img src="assets/cards/review.png" alt="agent 修改過的畫面，與並列修改前後的 Review 視窗，下方為 Revert 與 Accept"><br><sub><b>Review</b>：<b>1</b> agent 修改畫面，<b>2</b> 對照修改前後，<b>3</b> 選擇 <b>Accept</b>（接受）或 <b>Revert</b>（復原）</sub></p>
+<p align="center"><img src="assets/cards/file.png" alt="手機畫面上標示的三個區塊，各以箭頭連到檔案中對應的名稱、類型、位置與尺寸"><br><sub>一個畫面一個小檔案，易讀，也方便以 git 比較。agent 依這些檔案實作 app。</sub></p>
 
-<p align="center"><img src="assets/cards/mocks.png" alt="向 agent 要求三個方案，Review 視窗並列三者，已選取第一個"><br><sub><b>Mock</b>：<b>1</b> 請 agent 提出幾個方案，<b>2</b> 並排比較，<b>3</b> 告訴 agent 保留哪一個</sub></p>
+<p align="center"><img src="assets/cards/map.png" alt="Map：app 的三個畫面，各自的下方為其開啟的兩個畫面"><br><sub>所有畫面與進入方式一覽，點選即開啟。</sub></p>
 
-<p align="center"><img src="assets/cards/file.png" alt="手機畫面上標示的三個區塊，各以箭頭連到檔案中對應的名稱、類型、位置與尺寸"><br><sub><b>一個畫面一個小檔案</b>：畫面上的每個區塊對應檔案中的幾行，你與 agent 修改同一個檔案（內容已節錄）</sub></p>
+<p align="center"><img src="assets/cards/themes.png" alt="主題按鈕選取 tomato，下方為同一手機畫面的 oak、aluminium、tomato、night 與 ink 主題"><br><sub>顏色只需命名一次，即可切換淺色、深色或自訂主題。</sub></p>
 
-<p align="center"><img src="assets/cards/map.png" alt="Map：app 的三個畫面，各自的下方為其開啟的兩個畫面"><br><sub><b>Map</b>：所有畫面與進入方式一覽；點選即開啟</sub></p>
-
-<p align="center"><img src="assets/cards/themes.png" alt="主題按鈕選取 tomato，下方為同一手機畫面的 oak、aluminium、tomato、night 與 ink 主題"><br><sub><b>主題</b>：顏色只需命名一次；切換主題，所有畫面隨之變更</sub></p>
-
-<details>
-<summary><b>排版畫面：機型、對齊、測量、輔助線</b></summary>
-
-- <img src="assets/icons/h/devices.svg" width="7" height="13" alt=""> **真實機型**：iPhone 12 至 17、Pixel 8、Galaxy S24 / S25 與自訂尺寸（視窗、平板、面板），包含瀏海、安全區域，並可自訂圓角與狀態列。支援直向與橫向
-- <img src="assets/icons/h/blocks.svg" width="12" height="13" alt=""> **區塊與錨點**：項目固定於區塊的某一點，保留位移，尺寸可設為 hug、固定或 fill，與原生版面相同
-- <img src="assets/icons/h/magnet.svg" width="12" height="13" alt=""> **對齊吸附**：邊緣、中線、邊距、等距與等尺寸，並顯示參考線
-- <img src="assets/icons/h/ruler.svg" width="12" height="13" alt=""> **測量**：按住 <kbd>M</kbd> 拖曳框選，顯示框內所有尺寸、間距與內距
-- <img src="assets/icons/h/overlays.svg" width="12" height="13" alt=""> **輔助線**：格線、欄位、三分法、黃金比例與螺旋、消失點
-- <img src="assets/icons/h/picture.svg" width="12" height="13" alt=""> **圖片與圖示**：圖片使用網址或儲存庫路徑，圖示使用 Lucide 名稱
-
-<p align="center"><img src="assets/measure.gif" width="600" alt="測量：按住 M，從畫面左下外側拖曳到右上外側，顯示每個區塊與項目的尺寸、相互間距與內距"><br><sub><b>測量</b>：按住 <kbd>M</kbd> 拖曳，顯示框內所有尺寸、間距與內距</sub></p>
-</details>
-
-<details>
-<summary><b>與 agent 協作：reference、標註、Review、mock</b></summary>
-
-- <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**：一鍵將所選畫面、block 或 item 複製為 `[檔案 › block (id)]`，貼給 agent 並說明要改的地方
-- <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **標註**：在畫面上加圖釘註記、命名區域與參考線，給你與 agent 溝通。agent 也能以標註回覆
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **確認修改**：agent 修改過的畫面標示 **From the agent**。按住 <kbd>B</kbd> 檢視修改前，再選 **Accept** 或 **Revert**；**Undo Last** 可復原上一步
-- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Review 視窗**（<kbd>Tab</kbd>）：agent 的修改、mock 與你的編輯各一個分頁。在電腦上為獨立視窗，可移到任何位置或另一個螢幕，也可調整大小，圖釘讓它保持在編輯器前面；點 **Before** 或 **After** 可直接在畫面上檢視
-- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：請 agent 提出兩到三個方案，保留喜歡的一個。方案與正式畫面並列，選定之前正式畫面不會變更
-</details>
-
-<details>
-<summary><b>整個 app：Map、共用版型、視窗、主題、匯出</b></summary>
-
-- <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map 與 Show**：以樹狀檢視所有畫面，或逐一預覽，以 <kbd>←</kbd> <kbd>→</kbd> 切換
-- <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **共用版型**：多個畫面共用同一版型，各畫面僅儲存修改的部分
-- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **獨立視窗**：編輯器於獨立視窗開啟，每個設計一個視窗，頂列即視窗標題列；手機上設定收於底部面板
-- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **主題**：每個設計可有自己的顏色與主題（淺色、深色或自訂名稱），編輯器本身也可另設主題
-- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **匯出**：將單一或多個畫面、整張 Map 匯出為 PNG（1×、2×、3×），或將設計匯出為單一 JSON 檔；可存入 vault、存至電腦或直接複製
-</details>
+[Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) 的畫面即以此方式與 Claude Code 協作設計。
 
 ## <img src="assets/icons/h/question.svg" width="13" height="19" alt=""> 為何不用 artifact 或 canvas
 
-**可以直接動手修改、保存並據以實作的 mockup。** Claude artifact 與 ChatGPT、Gemini 的 canvas 也能畫出 mockup；Vellum 處理的是之後的部分：親手修改、與程式碼放在一起，並與 agent 一起實作。
+artifact 與 canvas 也能畫出 mockup，但只留在對話中，修改就得重新要求。Vellum 的畫面屬於你：可直接拖曳修改、與程式碼放在一起，並據以實作。
 
 <details>
-<summary><b>逐項比較</b></summary>
+<summary><b>逐項比較</b><br><sub>七項差異，從修改一處到可用的 agent</sub></summary>
 
 | | artifact 或 canvas | Vellum |
 | :--- | :--- | :--- |
@@ -94,17 +54,9 @@
 
 ## <img src="assets/icons/h/play.svg" width="14" height="19" alt=""> 快速開始
 
-1. 點選側邊欄的 **Vellum** 圖示，編輯器開啟空白的新設計（左上角清單中的 **New Design** 可再新增，並選擇手機、平板或視窗）
-2. 點選 **New Screen** 新增畫面，新增區塊並放入元件
-3. 按 **Ctrl+S** 存檔
-
-範例畫面：將 [`examples/Vellum Demo.md`](examples/Vellum%20Demo.md) 複製至儲存庫。
-
-## <img src="assets/icons/h/robot.svg" width="13" height="19" alt=""> 搭配 agent
-
-Vellum 為與 coding agent 協作而設計：你與 agent 修改同一批檔案。可讀寫檔案的 agent 皆可使用（Claude Code、Codex、Cursor），不需外掛 API 或伺服器。
-
-以下列內容開始；[給 agent 的說明](docs/for-agents.md)列出 Vellum 支援的功能：
+1. 點選側邊欄的 **Vellum** 圖示
+2. 自己畫：點選 **New Screen**，新增區塊並放入元件，按 <kbd>Ctrl</kbd> <kbd>S</kbd> 存檔
+3. 或請 agent 畫出你的 app，將以下內容貼給它：
 
 ```text
 Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
@@ -112,53 +64,63 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 需要多個方案時，以 Vellum 的 mock 製作，不要做成網頁。
 ```
 
+想先看看範例？將 [`examples/Vellum Demo.md`](examples/Vellum%20Demo.md) 複製至儲存庫。
+
+**想進一步了解？** 展開有興趣的部分：
+
 <details>
-<summary><b>修改如何雙向進行</b></summary>
+<summary><b>排版畫面</b><br><sub>真實機型、錨點、對齊吸附、測量、輔助線、圖片與圖示</sub></summary>
 
-修改是雙向的，每個方向都等另一方處理：
+- <img src="assets/icons/h/devices.svg" width="7" height="13" alt=""> **真實機型**：iPhone 12 至 17、Air 與 SE、Pixel 8、Galaxy S24 / S25 與自訂尺寸（視窗、平板、面板），包含瀏海、安全區域，並可自訂圓角與狀態列。支援直向與橫向
+- <img src="assets/icons/h/blocks.svg" width="12" height="13" alt=""> **區塊與錨點**：項目固定於區塊的某一點，保留位移，尺寸可設為 hug、固定或 fill，與原生版面相同
+- <img src="assets/icons/h/magnet.svg" width="12" height="13" alt=""> **對齊吸附**：邊緣、中線、邊距、等距與等尺寸，並顯示參考線
+- <img src="assets/icons/h/ruler.svg" width="12" height="13" alt=""> **測量**：按住 <kbd>M</kbd> 拖曳框選，顯示框內所有尺寸、間距與內距
+- <img src="assets/icons/h/overlays.svg" width="12" height="13" alt=""> **輔助線**：格線、欄位、三分法、黃金比例與螺旋、消失點
+- <img src="assets/icons/h/picture.svg" width="12" height="13" alt=""> **圖片與圖示**：圖片使用網址或儲存庫路徑，圖示使用 Lucide 名稱
 
-```mermaid
-flowchart LR
-    D["agent 產生畫面草稿"] --> V["你，在 Vellum 中"]
-    V -- "Copy reference 或標註：<br>要改的地方" --> C["agent 修改畫面"]
-    C -- "From the agent：按住 B，<br>再選 Accept 或 Revert" --> V
-    V -- "你修改並儲存：<br>Not built" --> B["agent 實作 app"]
-    B -- "刪除 _edited 副本" --> V
-```
-
-- **agent 修改，你確認。** 選取 block，按 **Copy reference**，說明要改的地方（或在畫面上釘註記）。agent 修改過的畫面標示 **From the agent**：按住 <kbd>B</kbd> 檢視修改前，再於畫面或 **Review**（<kbd>Tab</kbd>）選 **Accept** 或 **Revert**。
-- **你修改，agent 實作。** agent 依畫面實作 app 後，在 **Review** 的 **My Edits** 開啟 **Track My Edits**。之後你親手移動、調整的畫面標示 **Not built**：在那裡按 **Copy For Agent**，貼給 agent 並說「實作」。
+<p align="center"><img src="assets/measure.gif" width="600" alt="測量：按住 M，從畫面左下外側拖曳到右上外側，顯示每個區塊與項目的尺寸、相互間距與內距"><br><sub><b>測量</b>：按住 <kbd>M</kbd> 拖曳，顯示框內所有尺寸、間距與內距</sub></p>
 </details>
 
 <details>
-<summary><b>給 agent 的說明涵蓋哪些內容</b>（<code>VELLUM.md</code>，約 450 行）</summary>
+<summary><b>提出、確認與實作</b><br><sub>指定要改的部分、留註記、確認修改、比較方案、實作 app</sub></summary>
 
-- **先設定外框**：先建立設計的資料夾、裝置與安全區域、以主題名稱定義顏色，再畫畫面
-- **一個部件一個項目**：每個標籤、數值、圖示與按鈕各為一個項目，每個區塊都命名，方便選取與拖曳
-- **寫入前先讀取**：每次修改前重新讀取檔案，只修改參照或標註指出的部分
-- **方案以 mock 呈現**：以子畫面在 Vellum 中比較，不做成網頁
-- **修改正式畫面需經確認**：舊版本存於 `_before/`，直到你選擇 Accept 或 Revert
-- **你的修改等 agent 實作**：已實作成程式碼的設計中，你修改過的畫面，上次實作時的版本存於 `_edited/`，只需說「實作我在 Vellum 的修改」
-- **依畫面實作**：錨點即對齊，`dx dy` 為內距，`hug` / `fill` 對應包覆與填滿；顏色與字型為 token
-- **保持同步**：實作的 app 變更時，畫面一併更新
-
-說明隨 Vellum 提供，為存放各設計的資料夾中的 `VELLUM.md`（`Vellum/VELLUM.md`，旁邊為 `Vellum/Remote/`、`Vellum/Console/`）。於尚無說明的資料夾新建設計時自動寫入；既有的設計請執行 **Vellum: Add the agent guide**。於自己的 `AGENTS.md` 或 `CLAUDE.md` 加一行指向此檔即可。Claude Code 可執行 **Add the agent guide as a Claude Code skill**（寫入 `.claude/skills/vellum/`），會自動載入。內容與目前安裝的 Vellum 版本一致，Vellum 更新時會一併重寫；自行撰寫的 `VELLUM.md` 不會被覆寫。線上版：[docs/for-agents.md](docs/for-agents.md)。
+- <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**（<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd>）：將所選內容複製為連結，格式為 `[檔案 › block (id)]`
+- <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **標註**（<kbd>N</kbd>）：畫面上的註記、區域與參考線。agent 會讀取，也能以標註回覆
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review**（<kbd>Tab</kbd>）：agent 的修改、mock 與你的編輯各一個分頁。在電腦上為獨立視窗，可放到另一個螢幕。**Undo Last** 可復原上一步
+- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：整個畫面或其中一部分的方案。告訴 agent 保留哪一個，你接受後它會刪除其餘方案
+- <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **實作**：agent 實作 app 後，在 Review 開啟 **Track My Edits**。之後你修改的畫面標示 **Not built**：按 **Copy For Agent**，貼給 agent 並說「實作」
 </details>
 
 <details>
-<summary><b>Mock 流程</b>：比較多個方案，保留其一</summary>
+<summary><b>檢視整個 app</b><br><sub>Map、共用版型、獨立視窗、主題與匯出</sub></summary>
 
-1. 請 agent 為某個畫面提出兩到三個方案，以標示 `"mock": true` 的子畫面寫入，並以 `group` 註明是哪個部分的方案（例如「Sort menu」）
-2. 各處皆標示 **Mock**：Map 中為虛線外框與專屬顏色，列表中有標籤，頂列的 **N mocks to choose** 可依序開啟每個方案
-3. 於 **Show** 逐一切換（<kbd>←</kbd> <kbd>→</kbd>），或於 **Review → Mocks** 並排比較，一次一組：同一畫面的排序選單與圖表可各有方案，分開比較
-4. 說明要保留哪一個。agent 將其覆蓋到正式畫面（舊版本存於 `_before/`，等你選擇 **Accept**），你接受後才刪除該組的方案
+- <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map 與 Show**：以樹狀檢視所有畫面，或逐一預覽，以 <kbd>←</kbd> <kbd>→</kbd> 切換
+- <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **共用版型**：多個畫面共用同一版型，各畫面僅儲存修改的部分
+- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **獨立視窗**：編輯器於獨立視窗開啟，每個設計一個視窗，頂列即視窗標題列；手機上設定收於底部面板
+- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **主題**：每個設計可有自己的顏色與主題（淺色、深色或自訂名稱），編輯器本身也可另設主題
+- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **匯出**：將單一或多個畫面、整張 Map 匯出為 PNG（1×、2×、3×），或將設計匯出為單一 JSON 檔；可存入 vault、存至電腦或直接複製
 </details>
 
-<sub>[Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) 的畫面皆以此方式與 Claude Code 協作設計。</sub>
+<details>
+<summary><b>給 agent 的說明</b><br><sub>讓 agent 了解 Vellum 的檔案，以及存放位置</sub></summary>
+
+`VELLUM.md` 告訴 agent 如何繪製畫面、何時等你確認。新建設計時，Vellum 會將它放在設計旁，並隨版本更新。
+
+- **讓 agent 讀取**：於 `AGENTS.md` 或 `CLAUDE.md` 加一行指向此檔
+- **Claude Code**：執行 **Vellum: Add the agent guide as a Claude Code skill**，之後自動載入
+- **尚無說明檔**：執行 **Vellum: Add the agent guide**。自行撰寫的 `VELLUM.md` 不會被覆寫
+
+也可[線上閱讀](docs/for-agents.md)。
+</details>
 
 ## <img src="assets/icons/h/braces.svg" width="16" height="19" alt=""> 檔案格式
 
-每個設計一個資料夾，每個畫面一個小檔案，各設計與 agent 說明並列。存放設計的資料夾於 **Settings → Vellum → Designs Folder** 設定（預設為 `Vellum`），側邊欄按鈕開啟的設計也在此設定：
+每個設計一個資料夾，每個畫面一個小檔案。
+
+<details>
+<summary><b>檔案的內容</b><br><sub>資料夾結構與畫面檔案的簡短範例</sub></summary>
+
+存放設計的資料夾預設為 `Vellum`，可於 **Settings → Vellum → Designs Folder** 變更。
 
 ```text
 Vellum/
@@ -170,9 +132,6 @@ Vellum/
    ├─ _before/        agent 修改前的畫面，保留到你接受或復原該修改
    └─ _edited/        僅限已實作成程式碼的設計：你修改前、上次實作時的畫面，保留到 agent 實作你的修改
 ```
-
-<details>
-<summary><b>畫面檔案的內容</b></summary>
 
 畫面由數個 **block** 組成，即手機上的方框。每個 block 內放 **item**，依錨點定位：
 
@@ -188,20 +147,42 @@ Vellum/
 </details>
 
 <details>
-<summary><b>在筆記中顯示畫面或 Map</b></summary>
+<summary><b>在筆記中顯示畫面或 Map</b><br><sub>要加入的程式碼區塊與選項</sub></summary>
 
-於筆記中以 `vellum` 程式碼區塊加上 `design: Remote`（設計名稱；不在設計資料夾內則用 `src: 資料夾路徑`）顯示畫面；再加一行 `screen: home`（`id` 或名稱）則只顯示該畫面，唯讀並符合筆記寬度，滑鼠移入時上方顯示工具列，可開啟編輯器或切換其他畫面（`toolbar: off` 可關閉）；`zoom: 60%` 可縮小，`zoom: fit` 可一次顯示整個畫面。加上 `mode: map` 則顯示 Map，可為整個設計，或搭配 `screen:` 只顯示該畫面所在的分支：可拖曳移動，<kbd>Ctrl</kbd> + 滾輪縮放，工具列有 **Fit**（該畫面）、**Width**（該畫面符合框寬）與 **Full**（整個分支）。點選畫面即可切換到該畫面。有 `screen:` 時以 Fit 開啟，否則為 Full，框高隨之調整；可用 `zoom:`（`fit`、`width`、`full` 或 `60%`）與 `height: 400` 變更；`lock: on`（或工具列的鎖頭）可鎖定縮放，仍可拖曳移動與點選畫面；`names: off` 可隱藏畫面名稱，`lines: off` 可隱藏連接線（工具列的眼睛可切換）。所有欄位列於下方；agent 另有[專用說明](docs/for-agents.md)。
+於筆記加入程式碼區塊，寫上設計名稱：
+
+````text
+```vellum
+design: Remote
+screen: home
+```
+````
+
+畫面為唯讀，寬度與筆記相同，內容隨設計更新。滑鼠移入時顯示工具列：**Open editor** 與切換其他畫面的箭頭。
+
+| 寫法 | 作用 |
+| :--- | :--- |
+| `design: Remote` | 以名稱指定設計；不在設計資料夾內則用 `src: 資料夾路徑` |
+| `screen: home` | 只顯示該畫面，填 `id` 或名稱 |
+| `mode: map` | 顯示 Map：整個設計，或搭配 `screen:` 只顯示該畫面所在的分支。拖曳可移動，<kbd>Ctrl</kbd> + 滾輪縮放，點選畫面即切換 |
+| `zoom: 60%` | 縮小顯示。`fit` 一次顯示整個畫面；Map 另有 `width`（該畫面符合框寬）與 `full`（整個分支） |
+| `height: 400` | Map 的高度，省略則依內容 |
+| `lock: on` | 鎖定 Map 的縮放，仍可拖曳移動與點選 |
+| `names: off` · `lines: off` | Map 不顯示畫面名稱 · 不顯示連接線 |
+| `toolbar: off` | 不顯示工具列 |
+
+agent 另有[專用說明](docs/for-agents.md)。
 </details>
 
 <details>
-<summary><b>欄位說明</b></summary>
+<summary><b>欄位說明</b><br><sub>檔案可用的所有欄位，供你與 agent 查閱</sub></summary>
 
 | 層級 | 欄位 |
 | :--- | :--- |
 | **Doc** | `device`（手機的 id，或自訂尺寸 `custom-<w>x<h>`，結尾加 `-tablet`、`-window` 或 `-web` 表示平板、視窗或網頁：視窗與網頁為直角，無狀態列與安全區域）；`safe`、`safeLand`（`top bottom left right`，皆可省略）；`radius`（螢幕圓角，`0` 為直角；省略則用裝置的）；`bar`（狀態列：`style` 為 `ios`、`android` 或 `none`，`fill`、`ink`、`time`；設了 `safe.top` 時高度與其相同）；`colors`（此 App 自己的具名顏色，蓋過設定）；`themes`（具名色盤，蓋在其上，如 `light`、`dark`）與 `theme`（開啟時使用的色盤，或 `auto`：隨 Obsidian 的淺色或深色；省略則用 Obsidian 的顏色）；`build`（`true`：app 已實作成程式碼，你的修改會保留於 `_edited/` 給 agent；於 Review 設定） |
 | **Page** | `id`（App 內唯一，不更改；`_doc.json` 的 `order` 依此排列）、`name`、`note`、`parent`、`link`（進入方式）、`inherit`（`true`：以上層畫面為版型）、`device`、`bg`、`mock`（待選的方案）、`group`（方案所屬的組別：同一畫面、同一組的方案並排比較）、`blocks`、`land`（橫向排版）、`marks` |
 | **Block** | `id`（畫面內唯一，不更改）、`name`、`kind`（`hero nav card list tiles action float`）、`note`、`x y w h`（螢幕 pt）、`bleed`（`true`：可延伸至安全區域；整個在螢幕外的 block 為**草稿**，只在編輯器中顯示於螢幕旁，不實作）、本身外觀：`fill stroke sw r` 與 `sides`（僅部分邊的外框：`"b"`、`"tb"`…）、`lock`（`true`：照常繪製，但在螢幕上點擊會穿透至下層；由 Blocks 清單選取）、`items` |
-| **所有 item** | `id`（畫面內唯一，不更改）、`type`（`text rect ellipse line img icon row col group`）、`g`（錨點：`tl t tr l c r bl b br`）、`dx dy`、`w h`（數字、`"hug"` 或 `"fill"`；`"fill"` 時 `dx` / `dy` 為兩端邊距，該方向不看錨點）、`op`、`note`、`lock`（同 block） |
+| **所有 item** | `id`（畫面內唯一，不更改）、`type`（`text rect ellipse line img icon row col group`）、`g`（錨點：`tl t tr l c r bl b br`）、`dx dy`、`w h`（數字、`"hug"` 或 `"fill"`；`"fill"` 時 `dx` / `dy` 為兩端邊距，該方向不看錨點）、`op`（不透明度 0 – 100：`40` 為 40 %；小於 1 視為比例，`0.4` 為 40 %）、`note`、`lock`（同 block） |
 | `text` | `v size wt font color ls lh upper`；`align`（`left center right`）與 `valign`（`top middle bottom`）決定文字在其 `w h` 中的位置，與錨點分開；以及本身外框：`fill stroke sw r pad`（標籤、磚塊、按鈕；設定 `h` 時文字垂直置中） |
 | `rect` `ellipse` `line` | `fill stroke sw r`（`r`：單一半徑，或四個：`[tl, tr, br, bl]`）；`line` 為細長方塊，`h: 1`（或 `w: 1`），顏色取自 `fill`；加上 `from` 與 `to` 則連接兩端，粗細為 `sw`：一端可為項目或區塊的 `id`，移動時會跟著（`"phone"`，或以 `"phone:r"` 指定一側；`gap` 為留白），或區塊內的一點 `[x, y]`；兩者皆可加 `arrow`（`end start both`）、`head`（`open fill dot bar`）、`headSize` 與 `dash`（`dash dot`）|
 | `img` | `src`（`https://…` 或儲存庫路徑）、`fit`（`cover` · `contain` · `fill`）、`pos`（CSS object-position）、`r` |
@@ -212,7 +193,7 @@ Vellum/
 
 **版型。** `"inherit": true` 的畫面會先顯示上層畫面的區塊，再疊加本身的區塊。本身區塊與上層區塊 `id` 相同時取代上層區塊；畫面僅儲存本身的區塊。
 
-**顏色與字型。** item 使用主題名稱（`paper text dim line tile loud accent`；`ui display mono`），於「設定 → Vellum」設定，或使用任何 CSS 值。App 可在自己的 `_doc.json` 設定顏色與主題（淺色、深色或任何名稱）。可在「設定 → Vellum → Screen Colours」選擇該 App 後設定，或在編輯器的 Colours 視窗（頂列的調色盤按鈕）設定，並在其中切換主題檢查每個畫面。編輯器面板依據 Obsidian 主題，或於「設定 → Vellum → Editor theme」使用編輯器自己的主題：預設提供 Light 與 Dark，亦可新增或複製。編輯器主題不影響任何畫面。
+**顏色與字型。** item 使用主題名稱（`paper text dim line tile loud accent`；`ui display mono`），於「設定 → Vellum」設定，或使用任何 CSS 值。App 可在自己的 `_doc.json` 設定顏色與主題（淺色、深色或任何名稱）。可在「設定 → Vellum → Screen Colours」選擇該 App 後設定，或在編輯器的 Colours 視窗（頂列的調色盤按鈕）設定，並在其中切換主題檢查每個畫面。編輯器面板依據 Obsidian 主題，或於「設定 → Vellum → Editor Theme」使用編輯器自己的主題：預設提供 Light 與 Dark，亦可新增或複製。編輯器主題不影響任何畫面。
 
 </details>
 
@@ -221,7 +202,7 @@ Vellum/
 Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改。
 
 <details>
-<summary><b>所有快捷鍵</b></summary>
+<summary><b>所有快捷鍵</b><br><sub>選取、編輯、檢視與工具，各一個簡短表格</sub></summary>
 
 | 選取 | |
 | :--- | :--- |
@@ -258,7 +239,7 @@ Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改�
 | <kbd>N</kbd> · <kbd>Shift</kbd> <kbd>N</kbd> | 標註（點一下：註記，拖曳：區域）· 顯示 / 隱藏標註 |
 | <kbd>Ctrl</kbd> <kbd>'</kbd> | 顯示 / 隱藏輔助線 |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> | 複製所選內容的參照，供 agent 使用 |
-| <kbd>Tab</kbd> | Review：agent 的修改、尚未實作的編輯、mock |
+| <kbd>Tab</kbd> | Review：agent 的修改、mock、尚未實作的編輯。視窗中按 <kbd>A</kbd> 接受，<kbd>R</kbd> 復原 |
 | 按住 <kbd>B</kbd> | agent 修改過的畫面：檢視修改前 |
 </details>
 
@@ -287,7 +268,7 @@ Mac 上 Ctrl 為 Cmd。多數按鍵可於 **設定 → Vellum → Keys** 更改�
 <details>
 <summary><b>可否用於桌面 app 或網頁？</b></summary>
 
-可以。將資料夾設為視窗本身的自訂尺寸並選「視窗」（`"device": "custom-1280x800-window"`，或 Device → Custom → Window），即為無圓角、無狀態列與安全區域的矩形。單一畫面可另設尺寸，用於對話框或較小的視窗。每個設計各自一個資料夾，手機 app 與其桌面端可並存於同一儲存庫。
+可以。將資料夾設為視窗本身的自訂尺寸並選「視窗」（`"device": "custom-1280x800-window"`，或 Device → Custom → Window；網站選 **Web page**），即為無圓角、無狀態列與安全區域的矩形。單一畫面可另設尺寸，用於對話框或較小的視窗。每個設計各自一個資料夾，手機 app 與其桌面端可並存於同一儲存庫。
 </details>
 
 <details>

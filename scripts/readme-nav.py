@@ -39,14 +39,14 @@ TRIM, ZOOM = 4, 4                             # room beside the longest label; d
 
 README = {"en": "README.md", "zh": "README.zh-TW.md"}
 LINKS = {
-    "en": ["Why", "Install", "Start", "Agent", "Format", "Keys", "FAQ"],
-    "zh": ["選我！", "安裝", "開始", "agent", "格式", "快捷鍵", "問答"],
+    "en": ["Agent", "Why", "Install", "Start", "Format", "Keys", "FAQ"],
+    "zh": ["agent", "選我！", "安裝", "開始", "格式", "快捷鍵", "問答"],
 }
 HEADS = {
-    "en": ["why-not-an-artifact-or-a-canvas", "install", "quick-start", "with-your-agent", "file-format", "shortcuts", "faq"],
-    "zh": ["為何不用-artifact-或-canvas", "安裝", "快速開始", "搭配-agent", "檔案格式", "快捷鍵", "常見問題"],
+    "en": ["with-your-agent", "why-not-an-artifact-or-a-canvas", "install", "quick-start", "file-format", "shortcuts", "faq"],
+    "zh": ["搭配-agent", "為何不用-artifact-或-canvas", "安裝", "快速開始", "檔案格式", "快捷鍵", "常見問題"],
 }
-ICON_OF = ["star", "download", "play", "robot", "braces", "keyboard", "question"]
+ICON_OF = ["robot", "star", "download", "play", "braces", "keyboard", "question"]
 # the version in the release cell: manifest.json's (/cmd-release runs this script in the release commit)
 VERSION = json.load(open(os.path.join(ROOT, "manifest.json"), encoding="utf-8"))["version"]
 RELEASES = "https://github.com/zelvet-velvet/vellum/releases/latest"

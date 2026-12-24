@@ -2,78 +2,38 @@
   <img src="assets/banner.svg" width="100%" alt="Vellum: drafts of an app's screens ride a belt and are built part by part, the agent carrying the last part in, and leave as finished screens. Drafts in, screens out.">
 </p>
 <!-- nav -->
-<table><tr><td width="14.29%"><a href="#-why-not-an-artifact-or-a-canvas"><img src="assets/nav/en-star.svg" align="middle" alt="Why"></a></td><td width="14.29%"><a href="#-install"><img src="assets/nav/en-download.svg" align="middle" alt="Install"></a></td><td width="14.29%"><a href="#-quick-start"><img src="assets/nav/en-play.svg" align="middle" alt="Start"></a></td><td width="14.29%"><a href="#-with-your-agent"><img src="assets/nav/en-robot.svg" align="middle" alt="Agent"></a></td><td width="14.29%"><a href="#-file-format"><img src="assets/nav/en-braces.svg" align="middle" alt="Format"></a></td><td width="14.29%"><a href="#-shortcuts"><img src="assets/nav/en-keyboard.svg" align="middle" alt="Keys"></a></td><td width="14.29%"><a href="#-faq"><img src="assets/nav/en-question.svg" align="middle" alt="FAQ"></a></td></tr></table>
+<table><tr><td width="14.29%"><a href="#-with-your-agent"><img src="assets/nav/en-robot.svg" align="middle" alt="Agent"></a></td><td width="14.29%"><a href="#-why-not-an-artifact-or-a-canvas"><img src="assets/nav/en-star.svg" align="middle" alt="Why"></a></td><td width="14.29%"><a href="#-install"><img src="assets/nav/en-download.svg" align="middle" alt="Install"></a></td><td width="14.29%"><a href="#-quick-start"><img src="assets/nav/en-play.svg" align="middle" alt="Start"></a></td><td width="14.29%"><a href="#-file-format"><img src="assets/nav/en-braces.svg" align="middle" alt="Format"></a></td><td width="14.29%"><a href="#-shortcuts"><img src="assets/nav/en-keyboard.svg" align="middle" alt="Keys"></a></td><td width="14.29%"><a href="#-faq"><img src="assets/nav/en-question.svg" align="middle" alt="FAQ"></a></td></tr></table>
 <table><tr><td width="25.00%"><a href="README.zh-TW.md"><img src="assets/nav/en-lang.svg" align="middle" alt="繁體中文"></a></td><td width="25.00%"><a href="https://github.com/zelvet-velvet/vellum/releases/latest"><img src="assets/nav/en-release.svg" align="middle" alt="Latest release"></a></td><td width="25.00%"><a href="https://obsidian.md"><img src="assets/nav/en-obsidian.svg" align="middle" alt="Obsidian 1.6.6 or newer"></a></td><td width="25.00%"><a href="LICENSE"><img src="assets/nav/en-license.svg" align="middle" alt="MIT license"></a></td></tr></table>
 <!-- /nav -->
 
-Design apps, websites and figures inside Obsidian, together with your coding agent: no other design tool, no account. Each screen is a small JSON file in your vault, so your agent reads exactly where everything is and edits the same files you do.
+Design apps, websites and figures inside Obsidian, together with your coding agent. Every screen is a small file in your vault that you both edit. No other design tool, no account.
 
-- **Any design**: a phone app, a desktop window, a web page, an Obsidian plugin, a report or a note's figures. Several designs share a vault, each in its own folder.
-- **Point and ask**: click a block, copy its link, tell your agent what to change, and watch the screen update.
-- **You decide**: see the agent's change before and after, or compare a few ideas side by side. Nothing is final until you accept.
-- **The whole flow**: the Map shows how the screens connect, so you and the agent work out the app's logic, not just its pixels.
+<p align="center"><img src="assets/cards/design.png" alt="Any design. In Obsidian. A website, a tablet app, a phone app and a figure for a note, inside Vellum's editor; an arrow named You on the phone, one named Agent on the figure"><br><sub>The <b>You</b> and <b>Agent</b> arrows only show who does what. They aren't in the editor.</sub></p>
 
-<p align="center"><img src="assets/cards/design.png" alt="Any design. In Obsidian. A website, a tablet app, a phone app and a figure for a note, inside Vellum's editor; an arrow named You on the phone, one named Agent on the figure"><br><sub>A website, a tablet app, a phone app and a note's figure, all in one editor. The <b>You</b> and <b>Agent</b> arrows in these pictures only show who does what; the editor has none.</sub></p>
+## <img src="assets/icons/h/robot.svg" width="13" height="19" alt=""> With your agent
 
-## <img src="assets/icons/h/star.svg" width="18" height="19" alt=""> How it works
+You and your agent work on the same screens. Any agent that reads and writes files will do: Claude Code, Codex, Cursor.
 
-1. **You lay out** a screen on the phone, or ask the agent to draft it.
-2. **Vellum keeps it** as one small file per screen, one block per line: easy to read, small diffs.
-3. **The agent reads and writes** the same files, and builds the app from them. Its changes wait for your review.
+<p align="center"><img src="assets/cards/ask.png" alt="Point at it. Then ask. 1: a list chosen on a phone screen. 2: the link button in the block's panel. 3: the request to the agent, with the link in it. Beside it the same screen, the list changed"><br><sub>The link tells your agent exactly which part you mean: a screen, a block or a single item.</sub></p>
 
-Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup already looks like the plugin.
+<p align="center"><img src="assets/cards/review.png" alt="See it first. Then accept. A screen the agent changed, and the Review window with the screen before and after, and Revert and Accept"><br><sub>Hold <kbd>B</kbd> on the screen to see it as it was before.</sub></p>
 
-<p align="center"><img src="assets/cards/ask.png" alt="Point at it. Then ask. 1: a list chosen on a phone screen. 2: the link button in the block's panel. 3: the request to the agent, with the link in it. Beside it the same screen, the list changed"><br><sub><b>Point and ask</b>: <b>1</b> click a block, <b>2</b> copy its link, <b>3</b> paste it to your agent and say what to change</sub></p>
+<p align="center"><img src="assets/cards/mocks.png" alt="Three ideas. Keep one. A request for three ideas, and the Review window with the three side by side, the first one chosen"><br><sub>Your real screen stays as it is until you choose.</sub></p>
 
-<p align="center"><img src="assets/cards/review.png" alt="See it first. Then accept. A screen the agent changed, and the Review window with the screen before and after, and Revert and Accept"><br><sub><b>Review</b>: <b>1</b> your agent edits the screen, <b>2</b> compare before and after, <b>3</b> <b>Accept</b> or <b>Revert</b></sub></p>
+<p align="center"><img src="assets/cards/file.png" alt="One screen. One small file. A phone screen with three blocks marked, and an arrow from each to its lines in the file: name, kind, place and size"><br><sub>Easy to read, and easy to compare in git. Your agent builds the app from these files.</sub></p>
 
-<p align="center"><img src="assets/cards/mocks.png" alt="Three ideas. Keep one. A request for three ideas, and the Review window with the three side by side, the first one chosen"><br><sub><b>Mocks</b>: <b>1</b> ask for a few ideas, <b>2</b> compare them side by side, <b>3</b> tell your agent which one to keep</sub></p>
+<p align="center"><img src="assets/cards/map.png" alt="Your screens, one map. Three screens of an app, each with the two it opens under it"><br><sub>Click a screen to open it.</sub></p>
 
-<p align="center"><img src="assets/cards/file.png" alt="One screen. One small file. A phone screen with three blocks marked, and an arrow from each to its lines in the file: name, kind, place and size"><br><sub><b>One small file</b>: each block on the screen is a few lines in its file, and you and your agent edit the same one (shortened here)</sub></p>
+<p align="center"><img src="assets/cards/themes.png" alt="One design. Five themes. The theme buttons with tomato chosen, over the same phone screen in oak, aluminium, tomato, night and ink"><br><sub>Name your colours once: light, dark, or any theme you add.</sub></p>
 
-<p align="center"><img src="assets/cards/map.png" alt="Your screens, one map. Three screens of an app, each with the two it opens under it"><br><sub><b>Map</b>: every screen and how you get to it; click one to open it</sub></p>
-
-<p align="center"><img src="assets/cards/themes.png" alt="One design. Five themes. The theme buttons with tomato chosen, over the same phone screen in oak, aluminium, tomato, night and ink"><br><sub><b>Themes</b>: name your colours once; pick a theme and every screen changes with it</sub></p>
-
-<details>
-<summary><b>Lay out a screen: devices, snapping, measuring, overlays</b></summary>
-
-- <img src="assets/icons/h/devices.svg" width="7" height="13" alt=""> **Real devices**: iPhone 12 – 17, Pixel 8, Galaxy S24 / S25, or any size (a window, a tablet, a panel), with cut-outs, safe areas, your own corner and status bar. Portrait and landscape.
-- <img src="assets/icons/h/blocks.svg" width="12" height="13" alt=""> **Blocks and anchors**: items hold on to a point of their block, with an offset and hug / fixed / fill sizes, as native layouts do.
-- <img src="assets/icons/h/magnet.svg" width="12" height="13" alt=""> **Snapping**: edges, middles, margins, equal gaps and sizes, with guide lines.
-- <img src="assets/icons/h/ruler.svg" width="12" height="13" alt=""> **Measure**: hold <kbd>M</kbd> and drag over an area for every size, gap and padding in it.
-- <img src="assets/icons/h/overlays.svg" width="12" height="13" alt=""> **Overlays**: grids, columns, thirds, the golden ratio and spiral, vanishing points.
-- <img src="assets/icons/h/picture.svg" width="12" height="13" alt=""> **Pictures and icons**: images by address or vault path; Lucide icons by name.
-
-<p align="center"><img src="assets/measure.gif" width="600" alt="Measure: M held and a drag from beside the screen's bottom left to past its top right shows every block's and item's size, the gaps between them and their padding"><br><sub><b>Measure</b>: hold <kbd>M</kbd> and drag; every size, gap and padding in the area</sub></p>
-</details>
-
-<details>
-<summary><b>Work with your agent: references, marks, Review, mocks</b></summary>
-
-- <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**: one key copies the chosen screen, block or item as `[file › block (id)]`, ready to paste with what to change.
-- <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks**: pinned notes, named areas and guide lines on the screen, for you and the agent. The agent can answer with marks of its own.
-- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review its changes**: a screen the agent changed shows **From the agent**. Hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**; **Undo Last** takes the last step back.
-- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **The Review window** (<kbd>Tab</kbd>): the agent's changes, the mocks and your own edits, a tab each. On a computer it is a window of its own: move it anywhere, also onto another monitor, and resize it; its pin keeps it in front of the editor. Click **Before** or **After** to see that one on the screen itself.
-- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: ask for two or three options and keep the one you like. They sit beside the real screen, which stays as it is until you choose.
-</details>
-
-<details>
-<summary><b>The whole app: Map, frames, windows, themes, export</b></summary>
-
-- <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map and Show**: the screens as a tree, or one at a time as a preview with <kbd>←</kbd> <kbd>→</kbd> to the next.
-- <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
-- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Its own window**: the editor in a window of its own, one per design, its top bar as the window's bar; a bottom sheet on a phone.
-- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **Themes**: a design's own colours and themes (light, dark, any name) for its screens, and a theme for the editor itself.
-- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **Export**: a screen, several, or the whole Map as PNG at 1×, 2× or 3×, or the design as one JSON file; into the vault, onto the computer, or copied.
-</details>
+The screens of [Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) were designed this way, with Claude Code.
 
 ## <img src="assets/icons/h/question.svg" width="13" height="19" alt=""> Why not an artifact or a canvas
 
-**A mockup you can grab, keep and build from.** Claude artifacts and ChatGPT or Gemini canvas draw one too; Vellum is made for what comes after: changing it by hand, keeping it next to your code, and building it with your agent.
+An artifact or a canvas draws a mockup too, but it stays in the chat, and changing it means asking again. A Vellum screen is yours: drag it, keep it beside your code, and build from it.
 
 <details>
-<summary><b>Compare them, line by line</b></summary>
+<summary><b>Compare them, line by line</b><br><sub>Seven differences, from changing one thing to which agent you can use</sub></summary>
 
 | | An artifact or a canvas | Vellum |
 | :--- | :--- | :--- |
@@ -94,17 +54,9 @@ Colours, fonts and icons come from your Obsidian theme, so a plugin's mockup alr
 
 ## <img src="assets/icons/h/play.svg" width="14" height="19" alt=""> Quick start
 
-1. Click **Vellum** in the ribbon. The editor opens on a new, empty design (**New Design**, in the list at its top left, starts another and asks what it is for: a phone, a tablet or a window).
-2. **New Screen**, add a block, place items in it.
-3. **Ctrl+S** to save.
-
-Want sample screens? Copy [`examples/Vellum Demo.md`](examples/Vellum%20Demo.md) into your vault.
-
-## <img src="assets/icons/h/robot.svg" width="13" height="19" alt=""> With your agent
-
-Vellum is built for working with a coding agent: you and the agent edit the same files. Any agent that reads and writes files works (Claude Code, Codex, Cursor); no plugin API, no server.
-
-Start your agent with this; the [guide for agents](docs/for-agents.md) tells it what Vellum can do:
+1. Click **Vellum** in the ribbon.
+2. Draw a screen yourself: **New Screen**, add a block, put items in it, then <kbd>Ctrl</kbd> <kbd>S</kbd> to save.
+3. Or let your agent draw your app. Paste this to it:
 
 ```text
 Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
@@ -112,53 +64,63 @@ Write each page of my app as a Vellum screen in Vellum/<app name>, then tell me 
 When I ask for options, make them as Vellum mocks, not as a web page.
 ```
 
+Just want to look around? Copy [`examples/Vellum Demo.md`](examples/Vellum%20Demo.md) into your vault.
+
+**Want the details?** Open the part that interests you:
+
 <details>
-<summary><b>How changes go both ways</b></summary>
+<summary><b>Lay out a screen</b><br><sub>Real devices, anchors, snapping, measuring, overlays, pictures and icons</sub></summary>
 
-Changes go both ways, and each way waits for the other side:
+- <img src="assets/icons/h/devices.svg" width="7" height="13" alt=""> **Real devices**: iPhone 12 – 17, Air and SE, Pixel 8, Galaxy S24 / S25, or any size (a window, a tablet, a panel), with cut-outs, safe areas, your own corner and status bar. Portrait and landscape.
+- <img src="assets/icons/h/blocks.svg" width="12" height="13" alt=""> **Blocks and anchors**: items hold on to a point of their block, with an offset and hug / fixed / fill sizes, as native layouts do.
+- <img src="assets/icons/h/magnet.svg" width="12" height="13" alt=""> **Snapping**: edges, middles, margins, equal gaps and sizes, with guide lines.
+- <img src="assets/icons/h/ruler.svg" width="12" height="13" alt=""> **Measure**: hold <kbd>M</kbd> and drag over an area for every size, gap and padding in it.
+- <img src="assets/icons/h/overlays.svg" width="12" height="13" alt=""> **Overlays**: grids, columns, thirds, the golden ratio and spiral, vanishing points.
+- <img src="assets/icons/h/picture.svg" width="12" height="13" alt=""> **Pictures and icons**: images by address or vault path; Lucide icons by name.
 
-```mermaid
-flowchart LR
-    D["Agent drafts the screens"] --> V["You, in Vellum"]
-    V -- "Copy reference or a mark:<br>what to change" --> C["Agent changes a screen"]
-    C -- "From the agent: hold B,<br>then Accept or Revert" --> V
-    V -- "you edit and save:<br>Not built" --> B["Agent builds the app"]
-    B -- "deletes the _edited copy" --> V
-```
-
-- **The agent changes, you review.** Choose a block, **Copy reference**, say what to change (or pin a note on the screen). The screen it changes shows **From the agent**: hold <kbd>B</kbd> to see it as it was, then **Accept** or **Revert**, there or in **Review** (<kbd>Tab</kbd>).
-- **You edit, the agent builds.** Once the agent builds the app from the screens, switch on **Track My Edits** in **Review**, under **My Edits**. Then the screens you move and restyle by hand show **Not built**: **Copy For Agent** there, paste it to the agent and say "build it".
+<p align="center"><img src="assets/measure.gif" width="600" alt="Measure: M held and a drag from beside the screen's bottom left to past its top right shows every block's and item's size, the gaps between them and their padding"><br><sub><b>Measure</b>: hold <kbd>M</kbd> and drag; every size, gap and padding in the area</sub></p>
 </details>
 
 <details>
-<summary><b>What the agent guide teaches</b> (<code>VELLUM.md</code>, about 450 lines)</summary>
+<summary><b>Ask, review and build</b><br><sub>Point at a part, leave notes, check changes, compare ideas, build the app</sub></summary>
 
-- **Frame first**: the design's folder, its device and safe areas, its colours as theme names, before any screen.
-- **One item per part**: each label, value, icon and button its own item, every block named, so you can choose and drag any of it.
-- **Read before writing**: the file again before each change, and change only what a reference or a mark points at.
-- **Options are mocks**, sub screens you compare in Vellum, not a web page.
-- **A change to a real screen waits for you**: its old copy goes in `_before/` until you accept or revert it.
-- **Your edits wait for the agent**: in a design built into code, a screen you change keeps its last built copy in `_edited/`, so "build my Vellum edits" is enough.
-- **Build from the screens**: anchors are alignment, `dx dy` padding, `hug` / `fill` wrap and fill; colours and fonts are tokens.
-- **Keep them in step**: when the built app changes, its screens change too.
-
-It ships with Vellum as `VELLUM.md` in the folder that holds your designs (`Vellum/VELLUM.md`, beside `Vellum/Remote/`, `Vellum/Console/`), written when you make a design in a folder that has none; for designs made before, run **Vellum: Add the agent guide**. Point your agent to it once, e.g. a line in your `AGENTS.md` or `CLAUDE.md`. For Claude Code, **Add the agent guide as a Claude Code skill** (`.claude/skills/vellum/`) loads it by itself. Each copy matches the Vellum you have and is written again when Vellum updates; a `VELLUM.md` you wrote yourself is left alone. Online: [docs/for-agents.md](docs/for-agents.md).
+- <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference** (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd>): copies a link to what is chosen, as `[file › block (id)]`.
+- <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks** (<kbd>N</kbd>): notes, areas and guide lines on the screen. Your agent reads them, and can answer with its own.
+- <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review** (<kbd>Tab</kbd>): your agent's changes, the mocks and your own edits, a tab each. On a computer it is a window of its own, so it can sit on another monitor. **Undo Last** takes the last step back.
+- <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: options for a whole screen or one part of it. Tell your agent which to keep; it removes the others once you accept.
+- <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **Build**: when your agent has built the app, switch on **Track My Edits** in Review. A screen you then change shows **Not built**: press **Copy For Agent**, paste it and say "build it".
 </details>
 
 <details>
-<summary><b>The mock workflow</b>: options to compare, one to keep</summary>
+<summary><b>See the whole app</b><br><sub>The Map, shared layouts, windows, themes and export</sub></summary>
 
-1. Ask for two or three options of a screen. The agent writes them as sub screens marked `"mock": true`, with a `group` that says what they are options for ("Sort menu").
-2. They show as **Mock** everywhere: a dashed outline and its own colour in the Map, a tag in the list, and **N mocks to choose** in the top bar opens each in turn.
-3. Step through them in **Show** (<kbd>←</kbd> <kbd>→</kbd>), or side by side in **Review → Mocks**, one group at a time: a screen can have options for its sort menu and for its chart, each compared on its own.
-4. Say which one to keep. The agent copies it over the real screen (the old one waits in `_before/` for your **Accept**) and deletes that group's options once you accepted.
+- <img src="assets/icons/h/map.svg" width="11" height="13" alt=""> **Map and Show**: the screens as a tree, or one at a time as a preview with <kbd>←</kbd> <kbd>→</kbd> to the next.
+- <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
+- <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Its own window**: the editor in a window of its own, one per design, its top bar as the window's bar; a bottom sheet on a phone.
+- <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **Themes**: a design's own colours and themes (light, dark, any name) for its screens, and a theme for the editor itself.
+- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **Export**: a screen, several, or the whole Map as PNG at 1×, 2× or 3×, or the design as one JSON file; into the vault, onto the computer, or copied.
 </details>
 
-<sub>The screens of [Morellonomicon](https://github.com/zelvet-velvet/Morellonomicon) were designed this way, with Claude Code.</sub>
+<details>
+<summary><b>The agent guide</b><br><sub>What tells your agent how Vellum works, and where it is kept</sub></summary>
+
+`VELLUM.md` tells your agent how to draw screens and when to wait for you. Vellum puts it beside your designs when you make one, and keeps it up to date.
+
+- **Point your agent to it** with a line in your `AGENTS.md` or `CLAUDE.md`.
+- **Claude Code**: run **Vellum: Add the agent guide as a Claude Code skill**, and it loads by itself.
+- **No guide there yet**: run **Vellum: Add the agent guide**. A `VELLUM.md` you wrote yourself is left alone.
+
+You can also [read it online](docs/for-agents.md).
+</details>
 
 ## <img src="assets/icons/h/braces.svg" width="16" height="19" alt=""> File format
 
-One folder per design, one small file per screen, the designs side by side with the agent guide. The folder that holds them is set in **Settings → Vellum → Designs Folder** (`Vellum` at first), with what the ribbon button opens:
+One folder per design, one small file per screen.
+
+<details>
+<summary><b>What's in the files</b><br><sub>The folders, and a short sample of a screen</sub></summary>
+
+The folder that holds your designs is `Vellum`; change it in **Settings → Vellum → Designs Folder**.
 
 ```text
 Vellum/
@@ -170,9 +132,6 @@ Vellum/
    ├─ _before/        screens as they were before the agent changed them, until you accept or revert the change
    └─ _edited/        built into code only: screens as they were last built, before you edited them, until the agent builds your edits
 ```
-
-<details>
-<summary><b>What a screen's file looks like</b></summary>
 
 A screen is a few **blocks**, boxes on the phone. Each block holds **items**, placed by an anchor:
 
@@ -188,13 +147,35 @@ A screen is a few **blocks**, boxes on the phone. Each block holds **items**, pl
 </details>
 
 <details>
-<summary><b>Show a screen or the Map in a note</b></summary>
+<summary><b>Show a screen or the Map in a note</b><br><sub>The code block to add, and its options</sub></summary>
 
-Show the screens in a note with a code block `vellum` holding `design: Remote`, the design's name (`src: path/to/folder` for one outside the designs folder); add the line `screen: home` (an `id` or a name) to show just that screen, read-only and as wide as the note, with a toolbar over it on hover: Open editor and arrows to the other screens (`toolbar: off` leaves it out); `zoom: 60%` draws it smaller, `zoom: fit` all of it at once. With `mode: map` it is the Map as a figure, of the whole design or, with `screen:`, of the branch that screen is in: drag it, <kbd>Ctrl</kbd> + wheel zooms, and its toolbar has **Fit** (the screen), **Width** (the screen, as wide as the frame) and **Full** (the branch). A click on a screen shows that one. It opens in Fit with `screen:`, else in Full, in a frame as tall as that needs; `zoom:` (`fit`, `width`, `full` or `60%`) and `height: 400` change both; `lock: on` (or the padlock in its toolbar) keeps the zoom as it is, while a drag and a click still move it; `names: off` leaves the screens' names out, `lines: off` the lines between them (the eye in the toolbar shows and hides them). Every field is below; agents have [their own guide](docs/for-agents.md).
+Add a code block to the note, with the design's name:
+
+````text
+```vellum
+design: Remote
+screen: home
+```
+````
+
+It is read-only and as wide as the note, and always shows the design as it is now. Point at it for its toolbar: **Open editor**, and arrows to the other screens.
+
+| Line | What it does |
+| :--- | :--- |
+| `design: Remote` | The design, by its name. For one outside the designs folder: `src: path/to/folder` |
+| `screen: home` | Only that screen, by its `id` or name |
+| `mode: map` | The Map as a figure: the whole design, or with `screen:` the branch that screen is in. Drag to move it, <kbd>Ctrl</kbd> + wheel to zoom, click a screen to show that one |
+| `zoom: 60%` | Drawn smaller. `fit` shows all of a screen at once; in the Map also `width` (the screen, as wide as the frame) and `full` (the branch) |
+| `height: 400` | The Map's height, else as tall as it needs |
+| `lock: on` | The Map's zoom stays as it is; a drag and a click still move it |
+| `names: off` · `lines: off` | The Map without the screens' names · without the lines between them |
+| `toolbar: off` | No toolbar |
+
+Agents have [their own guide](docs/for-agents.md).
 </details>
 
 <details>
-<summary><b>Field reference</b></summary>
+<summary><b>Field reference</b><br><sub>Every field a file can hold, for you and your agent</sub></summary>
 
 | Level | Fields |
 | :--- | :--- |
@@ -212,7 +193,7 @@ Show the screens in a note with a code block `vellum` holding `design: Remote`, 
 
 **Frames.** A page with `"inherit": true` draws its parent's blocks under its own. An own block with the same `id` replaces the parent's one; the page stores only its own blocks.
 
-**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. A design can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen Colours with the design chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor theme: Light and Dark to start, and any you add or copy. The editor theme never changes a screen.
+**Colours and fonts.** Items use theme names (`paper text dim line tile loud accent`; `ui display mono`), set in Settings → Vellum, or any CSS value. A design can have its own colours and themes (light, dark, or any name) in its `_doc.json`. Set them in Settings → Vellum → Screen Colours with the design chosen, or in the editor's Colours window (the palette button in its top bar), which also switches between them to check every screen. The editor's own panels follow your Obsidian theme, or a theme of their own in Settings → Vellum → Editor Theme: Light and Dark to start, and any you add or copy. The editor theme never changes a screen.
 
 </details>
 
@@ -221,7 +202,7 @@ Show the screens in a note with a code block `vellum` holding `design: Remote`, 
 Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys**.
 
 <details>
-<summary><b>All shortcuts</b></summary>
+<summary><b>All shortcuts</b><br><sub>Choosing, editing, viewing and tools, a short table each</sub></summary>
 
 | Choose | |
 | :--- | :--- |
@@ -258,7 +239,7 @@ Ctrl is Cmd on a Mac. Most keys can be changed in **Settings → Vellum → Keys
 | <kbd>N</kbd> · <kbd>Shift</kbd> <kbd>N</kbd> | A mark (a click: a note, a drag: an area) · show / hide the marks |
 | <kbd>Ctrl</kbd> <kbd>'</kbd> | Show / hide the overlay |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> | Copy a reference to what is chosen, for the agent |
-| <kbd>Tab</kbd> | Review: what the agent changed, your edits not built yet, the mocks |
+| <kbd>Tab</kbd> | Review: what the agent changed, the mocks, your edits not built yet. In it <kbd>A</kbd> accepts, <kbd>R</kbd> reverts |
 | <kbd>B</kbd> held | A screen the agent changed: see it as it was |
 </details>
 
@@ -287,7 +268,7 @@ Blocks themselves sit at fixed positions on the screen, so the agent turns those
 <details>
 <summary><b>Can I use it for a desktop app or a web page?</b></summary>
 
-Yes. Give the folder a custom size, the window's own, as a window (`"device": "custom-1280x800-window"`, or Device → Custom → Window): a plain rectangle, with no bar and no safe areas. A screen can take another size of its own, for a dialog or a smaller window. Each design is its own folder, so a phone app and its desktop companion sit side by side in one vault.
+Yes. Give the folder a custom size, the window's own, as a window (`"device": "custom-1280x800-window"`, or Device → Custom → Window; **Web page** for a site): a plain rectangle, with no bar and no safe areas. A screen can take another size of its own, for a dialog or a smaller window. Each design is its own folder, so a phone app and its desktop companion sit side by side in one vault.
 </details>
 
 <details>

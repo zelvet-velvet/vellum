@@ -27,7 +27,7 @@ like this:
 4. **You answer.** Read the files again first: the user may have moved things since. Change only what a reference or a
    mark points at. Options are mock sub screens (section 3); a change to a real screen waits for review (`_before/`,
    section 3). Answer marks with marks of your own (section 6).
-5. **The user keeps or undoes** each change in the Map, keeps one option of each group; once they
+5. **The user accepts or reverts** each change, on the screen or in Review, and keeps one option of each group; once they
    accepted it in the real screen, you delete that group's options (section 3).
 6. **Build from the screens** (section 8) once the user says a screen is ready, or when they ask you to build their
    edits: in a design built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's Review
