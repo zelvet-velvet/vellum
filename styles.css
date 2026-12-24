@@ -805,19 +805,16 @@ body.mod-macos .vl-histroot .vl-histh { padding-left: 80px; }   /* the Mac's own
 .vl-heye > span { display: inline-flex; } .vl-heye svg { width: 14px; height: 14px; }
 .is-mock > .vl-hcard .vl-heye { padding: 0; background: none; color: var(--vl-hink); } .is-mock > .vl-hcard .vl-heyet { display: none; }
 .vl-hfig { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; margin: 2px 12px 12px; }
-.vl-hfig > .vl-pthumb { flex: none; box-shadow: 0 0 0 1px var(--background-modifier-border-hover); }
+:is(.vl-hfig, .vl-hframe) > .vl-pthumb { flex: none; box-shadow: 0 0 0 1px var(--background-modifier-border-hover); }
 .is-small > .vl-hcard .vl-hcardh { height: 32px; padding: 0 8px 0 10px; font-size: 13px; } .is-small > .vl-hcard .vl-hfig { margin: 0 8px 8px; }   /* many options: less round each picture */
 .is-slim > .vl-hcard .vl-hcardh { height: 44px; font-size: 12px; line-height: 1.3; } .is-slim > .vl-hcard .vl-hcardn { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .is-slim > .vl-hcard .vl-hcardh svg { display: none; }   /* narrow ones: the name on two lines; the ring alone marks the one on show */
 .vl-hempty { color: var(--text-faint); }
 .vl-hframe { flex: none; position: relative; display: block; --vl-hc: var(--text-muted); font-variant-numeric: tabular-nums; } .vl-hframe.is-now { --vl-hc: var(--vl-hink); }
-.vl-hclip { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; background: var(--background-primary); box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover); }
-.vl-hbox { position: absolute; border: 1px solid var(--background-modifier-border); border-radius: 3px; }
-.vl-hbox.is-me { border: 1.5px solid var(--vl-hc); background: color-mix(in srgb, var(--vl-hc) 17%, transparent); }
+.vl-hframe > .vl-pthumb { z-index: 0; }   /* its blocks stay under the ring and the numbers */
+.vl-hring { position: absolute; border: 2px solid var(--vl-hc); border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.55); }   /* a dark edge both sides: seen on any design */
 .vl-hnum, .vl-hsize { position: absolute; white-space: nowrap; line-height: 1; color: var(--vl-hc); }
 .vl-hnum { padding: 4px 6px; border: 1px solid var(--background-modifier-border); border-radius: 5px; background: var(--background-primary); font-size: 12px; font-weight: 700; }
-.vl-hsize { font-size: 13px; font-weight: 600; }
-.vl-hsize.is-out { padding: 2px 4px; border-radius: 4px; background: var(--background-primary); }
-.vl-hnum.is-same, .vl-hsize.is-same { color: var(--text-muted); font-weight: 500; }
+.vl-hsize { padding: 3px 6px; border-radius: 5px; background: var(--background-primary); font-size: 12px; font-weight: 700; box-shadow: 0 0 0 1px var(--background-modifier-border); }
 .vl-htags { flex: none; display: flex; flex-wrap: wrap; gap: 8px; max-height: 64px; overflow-y: auto; }
 .vl-htag { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 3px 12px; border-radius: 14px; background: var(--background-modifier-hover); font-size: 13px; line-height: 1.3; }
 .vl-htag.is-add { color: var(--text-success); } .vl-htag.is-rem { color: var(--text-error); } .vl-htag > .is-was { color: var(--text-muted); }

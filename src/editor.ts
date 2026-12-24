@@ -2848,16 +2848,15 @@ class Editor {
                 const { W, H } = this.screen(x.p), tw = Math.floor(W * Math.min(x.fig.clientWidth / W, x.fig.clientHeight / H));
                 if (tw < 8 || tw === x.tw) continue;
                 x.tw = tw; x.fig.empty();
-                // laid out at its small size (zoom), not drawn large and shrunk (a transform): its words and lines stay sharp
-                const el = this.pic(x.p, tw), scr = el.querySelector<HTMLElement>(".vl-screen"); scr?.style.removeProperty("transform"); scr?.style.setProperty("zoom", String(tw / W));
+                const el = this.picSharp(x.p, tw);
                 x.fig.appendChild(el); this.crispAt(el);
             }
             joinLines(row);   // drawn before they were in the window: attached lines find their ends now
             const on = cards.find((x) => x.p.id === id)?.card; if (on && on.offsetTop + on.offsetHeight > row.offsetTop + row.scrollTop + h) row.scrollTop = on.offsetTop - row.offsetTop;
         });
     }
-    // a change as two pictures at one scale: the screen as an outline, its blocks, the changed one filled in with its size
-    // and its distances to the edges (in colour: those that changed). Under them, what a picture cannot say
+    // a change as two pictures at one scale: the screen as it was and as it is, drawn as it looks, the changed block ringed.
+    // Moved or resized: its new size and distances too, only those that changed. Under them, what a picture cannot say
     histPair(el: HTMLElement, who: HistTab, id: string, part: Change | undefined, again: (() => void)[]) {
         const now = this.page(id), was = this.histWas(who, id), live = !this.v.map && this.current()?.id === id, old = this.histOld === id;
         const row = el.createDiv({ cls: `vl-hcards is-${who}` }), key = Platform.isMobile || who !== "agent" ? "" : ` (hold ${keyText(keyOf("before"))})`;
@@ -2868,32 +2867,36 @@ class Editor {
         const edges = (p: Page | undefined) => { const q = me(p), s = size(p); return q ? [q.x, q.y, s.W - q.x - q.w, s.H - q.y - q.h] : null; };
         const ea = edges(was), eb = edges(now), sa = size(was), sb = size(now);
         const num = (v: number, o?: number) => (o !== undefined && v !== o && Math.round(v) === Math.round(o) ? v.toFixed(1) : String(Math.round(v)));
+        const moved = ea && eb ? ea.map((v, i) => v !== eb[i]) : [], side = moved[0] || moved[2] ? 76 : 8, end = moved[1] || moved[3] ? 24 : 8;   // room round both for the numbers that stick out
+        const pics = new Map<HTMLElement, number>();   // drawn at this width
         const paint = (fig: HTMLElement, p: Page | undefined, text: string, mine: number[] | null, other: number[] | null, hot: boolean) => {
-            fig.empty(); if (!p) { fig.createSpan({ cls: "vl-hempty", text }); return; }
-            const s = size(p), k = Math.min((fig.clientWidth - 76) / Math.max(was ? sa.W : 0, now ? sb.W : 0), (fig.clientHeight - 24) / Math.max(was ? sa.H : 0, now ? sb.H : 0)); if (k <= 0) return;
-            const fr = fig.createSpan({ cls: "vl-hframe" + (hot ? " is-now" : "") }), clip = fr.createSpan({ cls: "vl-hclip" }), q = me(p);
-            fr.setCssStyles({ width: `${this.crisp(s.W * k)}px`, height: `${this.crisp(s.H * k)}px` }); this.crispAt(fr);
-            const at = (e: HTMLElement, x: number, y: number) => e.setCssStyles({ left: `${this.crisp(x)}px`, top: `${this.crisp(y)}px` });   // its top left corner
-            const mid = (e: HTMLElement, x: number, y: number) => at(e, x - e.offsetWidth / 2, y - e.offsetHeight / 2);
-            const box = (o: Block, cls: string) => { const e = clip.createSpan({ cls }), l = this.crisp(o.x * k), t = this.crisp(o.y * k); at(e, l, t); e.setCssStyles({ width: `${this.crisp((o.x + o.w) * k) - l}px`, height: `${this.crisp((o.y + o.h) * k) - t}px` }); };
-            for (const o of blocks(p)) box(o, o === q ? "vl-hbox is-me" : "vl-hbox");
-            if (!q || !mine) {
-                const same = !!was && !!now && sa.W === sb.W && sa.H === sb.H;
-                const z = fr.createSpan({ cls: "vl-hsize", text: part?.id ? (hot ? "Removed" : "Not there yet") : `${s.W} × ${s.H}` }); z.toggleClass("is-same", same || !!part?.id); mid(z, s.W * k / 2, s.H * k / 2); return;
+            if (!p) { if (!fig.childElementCount) fig.createSpan({ cls: "vl-hempty", text }); return; }
+            const s = size(p), k = Math.min((fig.clientWidth - side) / Math.max(was ? sa.W : 0, now ? sb.W : 0), (fig.clientHeight - end) / Math.max(was ? sa.H : 0, now ? sb.H : 0)), tw = Math.floor(s.W * k);
+            if (tw < 8 || pics.get(fig) === tw) return;
+            pics.set(fig, tw); fig.empty();
+            const z = tw / s.W, fr = fig.createSpan({ cls: "vl-hframe" + (hot ? " is-now" : "") }), q = me(p);
+            fr.appendChild(this.picSharp(p, tw, !!part?.land)); this.crispAt(fr);
+            const mid = (e: HTMLElement, x: number, y: number) => e.setCssStyles({ left: `${this.crisp(x - e.offsetWidth / 2)}px`, top: `${this.crisp(y - e.offsetHeight / 2)}px` });
+            if (!q) {
+                const label = part?.id ? (hot ? "Removed" : "Not there yet") : was && now && (sa.W !== sb.W || sa.H !== sb.H) ? `${s.W} × ${s.H}` : "";
+                if (label) mid(fr.createSpan({ cls: "vl-hsize", text: label }), s.W * z / 2, s.H * z / 2);
+                return;
             }
-            const cx = Math.max(0, Math.min(s.W, q.x + q.w / 2)) * k, cy = Math.max(0, Math.min(s.H, q.y + q.h / 2)) * k;
-            for (const [i, side] of ["l", "t", "r", "b"].entries()) {
-                const c = fr.createSpan({ cls: `vl-hnum is-${side}`, text: num(mine[i], other?.[i]) }); c.toggleClass("is-same", !!other && mine[i] === other[i]);
-                if (side === "l") mid(c, 5 - c.offsetWidth / 2, cy); else if (side === "r") mid(c, s.W * k - 5 + c.offsetWidth / 2, cy); else mid(c, cx, side === "t" ? 0 : s.H * k);
+            // the ring just outside the block, cut at the screen's edge
+            const l = Math.max(0, this.crisp(q.x * z) - 3), t = Math.max(0, this.crisp(q.y * z) - 3), r = Math.min(tw, this.crisp((q.x + q.w) * z) + 3), b = Math.min(Math.round(s.H * z), this.crisp((q.y + q.h) * z) + 3);
+            fr.createSpan({ cls: "vl-hring" }).setCssStyles({ left: `${l}px`, top: `${t}px`, width: `${Math.max(6, r - l)}px`, height: `${Math.max(6, b - t)}px` });
+            if (!mine || !other) return;
+            const cx = Math.max(0, Math.min(s.W, q.x + q.w / 2)) * z, cy = Math.max(0, Math.min(s.H, q.y + q.h / 2)) * z;
+            for (const [i, sd] of ["l", "t", "r", "b"].entries()) {
+                if (!moved[i]) continue;
+                const c = fr.createSpan({ cls: "vl-hnum", text: num(mine[i], other[i]) });
+                if (sd === "l") mid(c, 5 - c.offsetWidth / 2, cy); else if (sd === "r") mid(c, s.W * z - 5 + c.offsetWidth / 2, cy); else mid(c, cx, sd === "t" ? 0 : s.H * z);
             }
-            const o = me(p === was ? now : was), z = fr.createSpan({ cls: "vl-hsize", text: `${num(q.w, o?.w)} × ${num(q.h, o?.h)}` });
-            z.toggleClass("is-same", !!o && o.w === q.w && o.h === q.h);
-            // on the block when it fits there, else under it (or over it, at the foot of the screen)
-            const fits = q.w * k > z.offsetWidth + 6 && q.h * k > z.offsetHeight, below = (q.y + q.h) * k + 13;
-if (!fits) z.addClass("is-out");
-            mid(z, Math.max(z.offsetWidth / 2 + 2, Math.min(s.W * k - z.offsetWidth / 2 - 2, cx)), fits ? cy : below < s.H * k - 18 ? below : q.y * k - 13);
+            const o = me(p === was ? now : was); if (!o || (o.w === q.w && o.h === q.h)) return;
+            const n = fr.createSpan({ cls: "vl-hsize", text: `${num(q.w, o.w)} × ${num(q.h, o.h)}` }), under = (q.y + q.h) * z + 16;
+            mid(n, Math.max(n.offsetWidth / 2 + 2, Math.min(s.W * z - n.offsetWidth / 2 - 2, cx)), under < s.H * z - 20 ? under : Math.max(20, q.y * z - 16));   // under the block, or over it at the foot
         };
-        again.push(() => { paint(a, was, "Not there yet", ea, eb, false); paint(b, now, "Deleted", eb, ea, true); });
+        again.push(() => { paint(a, was, "Not there yet", ea, eb, false); paint(b, now, "Deleted", eb, ea, true); joinLines(row); });
         if (!part?.tags.length) return;
         const tags = el.createDiv({ cls: "vl-htags" });
         for (const t of part.tags) {
@@ -3725,6 +3728,16 @@ if (!fits) z.addClass("is-out");
         if (Platform.isMobile) { box.style.left = `${(rr.width - W) / 2 - 8}px`; box.style.top = `${Math.max(56, (rr.height - box.offsetHeight) / 2)}px`; }
         else { box.style.left = `${beside ? Math.max(8, beside.getBoundingClientRect().left - rr.left - box.offsetWidth - 10) : br.right - rr.left + 10}px`; box.style.top = `${Math.max(8, Math.min(rr.height - box.offsetHeight - 8, wr.top - rr.top - 40))}px`; }
         joinLines(box);
+    }
+    // laid out at its small size (zoom), not drawn large and shrunk (a transform): its words and lines stay sharp.
+    // land: the layout to draw, whichever is on show
+    picSharp(p: Page, tw: number, land = this.land): HTMLElement {
+        const keep = this.v.land; this.v.land = land;
+        try {
+            const el = this.pic(p, tw), scr = el.querySelector<HTMLElement>(".vl-screen");
+            scr?.style.removeProperty("transform"); scr?.style.setProperty("zoom", String(tw / this.screen(p).W));
+            return el;
+        } finally { this.v.land = keep; }
     }
     unpeek() { this.root?.querySelectorAll(".vl-peek").forEach((e) => e.remove()); }
     // a screen drawn small, as it looks (no frames)
