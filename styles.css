@@ -1695,3 +1695,5 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl-exporting .vl-phone.is-bare { box-shadow: none; }
 .vl-exporting .vl-thumb .vl-tphone { contain: none; content-visibility: visible; transition: none; }
 .vl-exporting .vl-mapsizer.vl-mapsizer { margin: 0; }
+/* the editor's menus: Obsidian's own, in the editor's colours (its variables are worked out on the page, so named again here) */
+.menu.vl-omenu { --menu-background: var(--background-secondary); --menu-border-color: var(--background-modifier-border-hover); --menu-divider-color: var(--background-modifier-border); color: var(--text-normal); }

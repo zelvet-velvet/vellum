@@ -12,6 +12,7 @@ Every panel uses one system. Reuse these before adding a control:
 | `frow(parent, label)` | A row with its label on the left |
 | `seg()` | A choice between a few options, in words |
 | `menu()` | A dropdown |
+| `popMenu(at, build)` / `showMenu()` | Obsidian's menu in the editor's colours; a second click on its button closes it. Never `showAtPosition` alone |
 | `num()` + `numberExtras()` | A number box |
 | `colors()` / `openPicker()` | A colour bar, named tiles, the picker |
 | `hint(text, at)` | A small toast by the button that caused it |

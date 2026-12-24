@@ -550,13 +550,23 @@ class Editor {
         // light or dark as the editor is drawn (its theme's, else Obsidian's): text in a state's colour is darker on light
         if (own) e.toggleClass("is-light", (this.host.mode ?? (this.dark() ? "dark" : "light")) === "light");
         if (at) {
-            at.toggleClass("theme-dark", this.host.mode === "dark"); at.toggleClass("theme-light", this.host.mode === "light");
-            for (const [name, v] of Object.entries(UI_DERIVED)) { if (this.host.mode) at.style.setProperty(name, v); else at.style.removeProperty(name); }
+            this.paintMode(at);
         }
         for (const u of UI_COLORS) for (const name of u.vars) {
             if (this.ui[u.id]) { e.style.setProperty(`--vlr${name}`, obsidian.getPropertyValue(name).trim()); at?.style.setProperty(name, this.ui[u.id]); }
             else { e.style.removeProperty(`--vlr${name}`); at?.style.removeProperty(name); }
         }
+    }
+    paintMode(at: HTMLElement) {
+        at.toggleClass("theme-dark", this.host.mode === "dark"); at.toggleClass("theme-light", this.host.mode === "light");
+        for (const [name, v] of Object.entries(UI_DERIVED)) { if (this.host.mode) at.style.setProperty(name, v); else at.style.removeProperty(name); }
+    }
+    // a menu of the editor's, in the editor's colours: Obsidian puts it on the window itself, outside the coloured part
+    showMenu(m: Menu, x: number, y: number, doc: Document) {
+        m.setUseNativeMenu(false); m.showAtPosition({ x, y }, doc);
+        const el = Array.from(doc.body.querySelectorAll<HTMLElement>(":scope > .menu")).pop(); if (!el || Platform.isMobile) return;
+        el.addClass("vl-omenu"); this.paintMode(el);
+        for (const u of UI_COLORS) if (this.ui[u.id]) for (const name of u.vars) el.style.setProperty(name, this.ui[u.id]);
     }
     // the app theme on show: the switch's, else the doc's ("auto": as Obsidian is light or dark)
     dark() { return (this.root?.doc ?? activeDocument).body.hasClass("theme-dark"); }   // (every window of Obsidian has the same)
@@ -714,7 +724,7 @@ class Editor {
             x.doc.addEventListener("pointerdown", out, true);
             m.onHide(() => x.doc.removeEventListener("pointerdown", out, true));
             const r = x.getBoundingClientRect();
-            m.showAtPosition({ x: r.left, y: r.bottom + 4 }, x.doc);
+            this.showMenu(m, r.left, r.bottom + 4, x.doc);
             // a row is lit only while the pointer is on it (Obsidian keeps the last one lit)
             const dom = (m as unknown as { dom?: HTMLElement }).dom;
             const unlit = () => dom?.querySelectorAll(".menu-item.selected").forEach((e) => e.removeClass("selected"));
@@ -2308,7 +2318,7 @@ class Editor {
             m.onHide(() => { doc.removeEventListener("pointerdown", out, true); if (this.appMenu === m) this.appMenu = null; b.removeClass("is-on"); });
             b.addClass("is-on");
             const r = b.getBoundingClientRect();
-            m.showAtPosition({ x: r.left, y: r.bottom + 4 }, doc);
+            this.showMenu(m, r.left, r.bottom + 4, doc);
         });
     }
     // the theme asked for: the switch's, else the file's, else the first ("auto" as it is)
@@ -2359,7 +2369,7 @@ class Editor {
         const show = () => { try { ew?.setOpacity?.(1); } catch { /* */ } };
         void leaf.setViewState({ type: HIST, active: true, state: { key: this.draftKey() } }).then(() => {
             const box = this.histView()?.box; if (this.histLeaf !== leaf || !box) { if (this.histLeaf === leaf) this.histLeaf = null; leaf.detach(); return; }
-            this.histFront(); this.histKeysOn(box);
+            this.paint(box); this.histFront(); this.histKeysOn(box);
             this.drawHistory(true); show();
         }, () => { if (this.histLeaf === leaf) this.histLeaf = null; leaf.detach(); });
         return null;
@@ -2637,13 +2647,12 @@ class Editor {
                 g.addEventListener("dblclick", () => { try { setLocal("vellum:histSide", null); } catch { /* */ } width(HIST_SIDE); for (const go of again) go(); });
             }
             if (tab !== "mock") {
-                const more = this.btn(sh, "ellipsis", "For all of them", () => {
-                    const m = new Menu(), r = more.getBoundingClientRect(), add = (t: string, i: string, go: () => void) => m.addItem((x) => x.setTitle(t).setIcon(i).onClick(go));
+                const more = this.btn(sh, "ellipsis", "For all of them", () => { /* its menu, below */ });
+                this.popMenu(more, (m) => {
+                    const add = (t: string, i: string, go: () => void) => m.addItem((x) => x.setTitle(t).setIcon(i).onClick(go));
                     if (tab === "agent") { add("Accept All", "check-check", () => { void this.keepChange(list); }); add("Revert All", "undo-2", () => { void this.undoChanges(list); }); }
-                    else { add("Copy All For Agent", "clipboard-copy", () => this.copyEdits()); add("Mark All Built", "check-check", () => { void this.markBuilt(list); }); }
+                    else { add("Copy All For Agent", "clipboard-copy", () => this.copyEdits(more)); add("Mark All Built", "check-check", () => { void this.markBuilt(list); }); }
                     if (st.last) { m.addSeparator(); add(`Undo: ${st.last.text}`, "rotate-ccw", () => { void this.undoLast(); }); }
-                    m.onHide(() => { this.histMenuAt = Date.now(); });
-                    m.showAtPosition({ x: r.left, y: r.bottom + 4 }, more.doc);
                 });
             }
             const body = (list0 = side.createDiv({ cls: "vl-histb" }));
@@ -3199,10 +3208,10 @@ if (!fits) z.addClass("is-out");
             build(m);
             const out = (ev: PointerEvent) => { const t = ev.target as HTMLElement | null; if (!t?.closest(".menu") && !at.contains(t)) m.hide(); };
             doc.addEventListener("pointerdown", out, true);
-            m.onHide(() => { doc.removeEventListener("pointerdown", out, true); at.removeClass("is-open"); if (this.popped?.m === m) this.popped = null; });
+            m.onHide(() => { doc.removeEventListener("pointerdown", out, true); at.removeClass("is-open"); this.histMenuAt = Date.now(); if (this.popped?.m === m) this.popped = null; });
             this.popped = { m, at }; at.addClass("is-open");
             const r = at.getBoundingClientRect();
-            m.showAtPosition({ x: r.left, y: r.bottom + 4 }, doc);
+            this.showMenu(m, r.left, r.bottom + 4, doc);
         });
     }
     looksPanel(body: HTMLElement) {
@@ -3270,7 +3279,7 @@ if (!fits) z.addClass("is-out");
                 doc.addEventListener("pointerdown", out, true);
                 m.onHide(() => { doc.removeEventListener("pointerdown", out, true); if (this.themeChips === m) this.themeChips = null; if (chev.isConnected) { setIcon(chev, "chevron-down"); b.removeClass("is-open"); } });
                 const r = b.getBoundingClientRect();
-                m.showAtPosition({ x: r.left, y: r.bottom + 4 }, doc);
+                this.showMenu(m, r.left, r.bottom + 4, doc);
             });
         }
         const plus = chips.createEl("button", { cls: "vl-chip is-add", attr: { "aria-label": LOOK_WORDS.fresh } }); setIcon(plus, "plus");
