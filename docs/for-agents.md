@@ -346,6 +346,17 @@ ask you to change that one thing. They can only do that to a part that is **its 
 - **Same parts, same build**: the three cards of a step, every row of a list, every chip: the same items, sizes, `gap`
   and offsets, so they line up across the screen, and a change the user makes to one can be made to all.
 - Frames are a block's own look, a text's own box or a row's own look, not a `rect` drawn underneath.
+- **Lock what the user won't adjust, so a click reaches what they will.** `"lock": true` lets a click on the screen go through
+  to what is under it; the user can still choose it from the panel's lists. On every screen, mocks and figures too:
+  - **What the screen stands on**: a background picture or colour, a stage or panel under other blocks, a pattern, a screenshot
+    you draw over. Lock the block.
+  - **What lies over it only for its look**: a dimming layer, a tint, a gradient, a shine. Lock the block, or it catches every
+    click meant for what is under it.
+  - **The small shapes of one drawing** (pixel art, a logo, a phone's frame and its picture): lock the items, not their
+    block. A click then takes the whole drawing, and it moves as one.
+  - Locking a block locks all that is in it, so **a background is a block of its own**: never in one block with a headline
+    or a button.
+  - Never lock what the user may want to change: words, values, buttons, cards, icons that mean something.
 
 ## 6. Talking to the user
 - **References**: the user may paste `[Vellum/Remote/Home.json › Card (card-1)]`: the file, the block (and item) they
@@ -377,8 +388,7 @@ ask you to change that one thing. They can only do that to a part that is **its 
 - Keep each file's layout: the screen's own fields (`id name note parent link mock group marks`…) on the first line, then
   one block per line, as in the example in section 4.
 - A block wholly outside the screen is a **draft** the user parked there: leave it, don't build it.
-- `"lock": true` on a block or an item means the user locked it so clicks on the screen go through it (a background, a
-  picture under the content). Keep it, and lock a full-screen background or backdrop you draw yourself.
+- Keep every `"lock": true` you find: the user may have set it. Which parts you lock yourself: section 5.
 - The user may have the editor open. Write the files; Vellum reloads them and never overwrites unsaved edits.
 
 ## 8. Build the app from the screens
@@ -432,6 +442,8 @@ Check each screen you wrote:
 - No shape drawn as a character (`●`, `•`, `→`): an `ellipse`, `line` or `icon` instead.
 - A card's parts in `group`s by section; whatever must stay centred or in line (an icon in a tile, a button, a chip,
   a label and its value) in a `row` with `main` / `cross`, not placed by offsets.
+- Backgrounds and layers over the content are blocks of their own and locked, and so are the small shapes of a drawing; no
+  words, buttons or cards are (section 5).
 - Each mock has a `group` that says what it is an option for, the same words on all of that group, the real screen as its
   `parent`, and a name that ends in what sets it apart.
 - Your marks have a `color` that says what they are, and `"by": "agent"`; each note's text box is off the design
