@@ -77,7 +77,7 @@ export const KEY_ACTIONS: { id: string; name: string; desc: string; icon: string
     { id: "group", name: "Group", desc: "The chosen items, in one block", icon: "group", key: "Mod+G" },
     { id: "ungroup", name: "Ungroup", desc: "A group's items back in the block", icon: "ungroup", key: "Mod+Shift+G" },
     { id: "measure", name: "Measure", desc: "Hold and drag an area: sizes and gaps; press again to clear", icon: "ruler", key: "M" },
-    { id: "history", name: "Review", desc: "The agent's changes, your edits, mocks. In it: A accepts, R reverts", icon: "history", key: "Tab" },
+    { id: "history", name: "Review", desc: "The agent's changes, your edits, mocks. In it: A accepts, R reverts", icon: "list-checks", key: "Tab" },
     { id: "before", name: "Before The Change", desc: "Hold: a screen the agent changed, as it was", icon: "rewind", key: "B" },
     { id: "fit", name: "Fit", desc: "Fit to the window, then its width; in the Map: Fit, Width, Full", icon: "scan", key: "F" },
     { id: "note", name: "Note Or Area", desc: "Click: a note; drag: an area", icon: "message-square-plus", key: "N" },
@@ -371,7 +371,7 @@ class HistoryWindow extends OwnWindow {
     box: HTMLElement | null = null;
     getViewType() { return HIST; }
     getDisplayText() { return "Vellum review"; }
-    getIcon() { return "history"; }
+    getIcon() { return "list-checks"; }
     getState() { return { key: this.key }; }
     async setState(state: unknown, result: ViewStateResult) {
         this.key = (state as { key?: string })?.key ?? "";
@@ -1900,7 +1900,7 @@ class Editor {
         {
             const nch = this.changes().length, ned = this.edits().length;
             const hb = r.createEl("button", { cls: "vl-review vl-histbtn" + (nch ? "" : ned ? " is-edited" : " is-quiet") + (this.histOpen ? " is-on" : ""), attr: { "aria-label": `Review: what the agent changed, your edits not built yet, mocks (${keyText(keyOf("history"))})` } });
-            setIcon(hb.createSpan(), "history");
+            setIcon(hb.createSpan(), "list-checks");
             if (nch || ned) hb.createSpan({ cls: "vl-rvt", text: nch ? `${nch} from the agent` : `${ned} not built` });
             hb.addEventListener("click", () => this.openHistory(!this.histOpen));
         }
