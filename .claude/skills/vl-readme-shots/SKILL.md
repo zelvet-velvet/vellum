@@ -18,16 +18,53 @@ debugging, `scripts/cdp.mjs`). The user may be working in Obsidian: ask before a
 - Find what to click with an `eval` that reads `getBoundingClientRect()`, never from old coordinates: the window size
   changes. `cdp.mjs` coordinates are CSS pixels; its screenshots are device pixels (×1.25 on this machine).
 
+## The cards
+The seven big pictures (`assets/cards/`) are Vellum screens: `README card · 1` to `7` in the design Ledgerline, in the
+maintainer's design vault. Change a card there first, then draw the pictures again; never edit a PNG.
+
+`python3 scripts/readme-cards.py <vault> <lucide icons folder> [card ...]` draws them with Vellum's own renderer
+(`scripts/shots/draw.mjs`, no Obsidian). It needs the `icons` folder of the `lucide-static` package, a Chromium, and the
+fonts Anton, Segoe UI and Consolas where the browser finds them (on Linux through fontconfig). Without Anton the phones'
+large words come out thin and wide: look at every card.
+
+- **One idea a card, clear to a reader who has never seen Vellum**: a short headline, and at most three steps with the same numbers on the
+  picture and under it.
+- **Vellum's interface is always a real screenshot** (the vault's `Screens/Images/readme-cards/real-*.png`), never drawn: a drawn one
+  makes the editor look worse than it is. When Vellum's look changes, take these again.
+- **Review** (cards 3 and 4): both at 720 × 640, scale 3, the list 168 wide, so the two cards match.
+- **You** is orange, **Agent** is yellow with the terminal icon, on every card: one size, the tag always at the lower
+  right of its arrow, never over a number. Green is for the steps.
+- What a step points at gets **four green corners**, never a full frame; on a light screen they have a dark edge
+  (`#17181C`, 4 px; selected lines have 2 px, tags 3 px). The rest of
+  that phone screen is dimmed (36%); the marked part keeps its full brightness. The frame or the corners
+  stand a little off the part, and the light fills exactly the rectangle inside them: never under or past them. On the map
+  card every screen is dimmed but the two being edited. On card 1
+  the figure and the phone are dimmed; the website and the tablet are not. Things to
+  compare get a bracket under them. The number is at the left, centred on what it marks.
+- **Things stand on the belt itself**, dimmed (35%), with no plain panel behind them: `belt-1248.png` and `belt-1440.png`, drawn with
+  `readme-banner.py`'s `floor` and `belt8`. Only card 1, the editor, has the editor's black. A screenshot is cut out of its background
+  (`…-cut.png`), and a real window keeps a grey edge (`#6A6A73`, 2 px).
+- **Card 5's file is drawn as an editor window** (the one window that isn't Vellum's): the file's name in a tab, keys, words and numbers in
+  a colour each, and the same green corners round a part as on the phone,
+  joined by a two-way arrow. No numbers: they are for steps.
+- **Lock what the card stands on** (the belt picture, a screenshot, a dimming layer), each a block of its own, and the small
+  shapes a mark is made of: a click then takes the phone, the words or the whole mark.
+- A speech bubble's tail points at who is speaking.
+
+**The README shows the cards; the detail is folded** (`<details>`) under them. A new feature gets a line in a fold, not a new picture.
+A card's caption is one line that adds something: never the steps already on the picture. Each fold has a title and one line saying what is in it.
+
+The pictures from before the cards are no longer in the README, only in `assets/`: `editor.png`, `map.png`, `agent.png`, `overlay.png`, `show.png`
+and `screens/`. `measure.gif` is still used, in a fold. What follows is how they were taken, for when one is wanted again.
+
 ## The shots
 All dark Obsidian theme, light screens. Images in `assets/`, the same file names, both READMEs' captions updated.
 
 | File | What it shows | How |
 | :--- | :--- | :--- |
 | `screens/debt.png` `invest.png` `log.png` `goals.png`, `mix.png` | The top row (Debt, Invest, Log, Goals) and the Mix screen beside its JSON in "With your agent" | `node scripts/shots/phones.mjs "Vellum ·" scripts/shots/light.js <outdir> Debt Invest Log Goals Mix`: each in Show, Fit, phone only, at double resolution, all the same size |
-| `editor.png` | The whole editor: screens list with **Corner, bar, safe areas** open under Device, the phone, a chosen block's panel | Holdings, Edit, no overlays, choose the holdings list block; full-window shot |
 | `overlay.png` | An overlay **in use**, on the big list in the middle (what readers see first) | Holdings; Overlays → Columns: 3, margin 16, gutter 12. The list's prices don't quite sit on column 2, so for the shot: copy `Holdings.json` to the scratchpad, set the list block's price and % texts (`g` `tl`, `dx` 150–290, no `fill`) to `"g": "tr", "dx": 136`, take the shot, copy the backup back and check its `md5sum`. Choose the names, prices and values (click VOO twice, Shift+click the rest, **one click per `cdp.mjs` run**). Clip round phone and toolbar |
 | `show.png` | Show: the way here above, arrows beside | Holdings in Show; **the same clip size as `overlay.png`** |
-| `map.png` | Every screen as a tree | Map view, full window |
 | `agent.png` | A terminal conversation above the editor | Below |
 
 Shift+click: `{"drag":[x,y,x,y,8]}` (modifier 8 = Shift). A long step list can hang mid-drag and leave the mouse held:

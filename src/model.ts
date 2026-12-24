@@ -51,7 +51,7 @@ export interface Mark { id: string; kind: "note" | "area" | "line"; x: number; y
 // parent: the page it is opened from (none = a main page, a tab); link: how you get there ("tap a row"); the map draws the tree
 // inherit: the parent is its frame (a layout template): the parent's blocks are drawn under its own, a block of its own with
 // the same id as one of the frame's takes that one's place (an override); the page keeps only its own blocks
-export interface Page { id: string; name: string; note?: string; parent?: string; link?: string; inherit?: boolean; device?: string; side?: boolean; land?: Block[]; mock?: boolean; bg?: string; marks?: Mark[]; blocks: Block[] }   // bg: the screen colour (a theme name or #hex), default paper
+export interface Page { id: string; name: string; note?: string; parent?: string; link?: string; inherit?: boolean; device?: string; side?: boolean; land?: Block[]; mock?: boolean; group?: string; bg?: string; marks?: Mark[]; blocks: Block[] }   // group: what a mock is an option for ("Sort menu"): the mocks of one screen with the same group are compared with each other; bg: the screen colour (a theme name or #hex), default paper
 // safe / safeLand: the safe areas set for this doc (each side optional), upright and sideways; else the device's own
 export type Insets = { top: number; bottom: number; left: number; right: number };
 // radius: the screen's corner for every screen (0: square), else the device's. bar: the status bar drawn over the top safe
@@ -96,6 +96,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
             // older docs: a screen drawn sideways only (side: true) is a landscape layout with no portrait one
             if (q.side) { if (!q.land) { q.land = q.blocks; q.blocks = []; } delete q.side; }
             if (q.inherit !== true) delete q.inherit;
+            if (typeof p.group === "string" && p.group.trim()) q.group = p.group.trim(); else delete q.group;
             // marks: only those that can be drawn (a kind and a place)
             if (Array.isArray(p.marks)) { q.marks = p.marks.filter((m) => m && typeof m.id === "string" && ["note", "area", "line"].includes(m.kind) && typeof m.x === "number" && typeof m.y === "number"); if (!q.marks.length) delete q.marks;
                 for (const m of q.marks ?? []) {
@@ -159,17 +160,16 @@ export const insetsOf = (v: unknown): Partial<Insets> | undefined => {
 export const axes = (g: Gravity = "tl"): [number, number] => [g.includes("l") ? -1 : g.includes("r") ? 1 : 0, g.includes("t") ? -1 : g.includes("b") ? 1 : 0];
 export const gravityOf = (x: number, y: number): Gravity => GRAVITIES[(y + 1) * 3 + (x + 1)];
 
-// the anchor that matches where an item sits in its block, when its own does not (none: it does, or it can't be told): in the
-// middle, or at the far side. Across: not for one that takes most of the width. Down: only for one alone in its column (the
-// last of a stack is at the bottom because of those above it)
+// the anchor that matches where an item sits across its block, when its own does not and it would move as its words change
+// (none: it is right, or it can't be told). Only a text, a row or a column as wide as its content; in the middle, or close
+// to the right edge (further in it may be a column of a table, or one of several). Up and down is left alone
 export interface Seat { L: number; T: number; W: number; H: number }
-export const anchorFor = (it: Item, r: Seat, others: Seat[], W: number, H: number): Gravity | null => {
-    const [ax, ay] = axes(it.g);
-    const side = (a: number, b: number, now: number) => (Math.abs(a - b) <= 2 ? 0 : a <= b / 3 ? -1 : b <= a / 3 ? 1 : now);
-    const x = it.w === "fill" || r.W > W * 0.6 ? ax : side(r.L, W - r.L - r.W, ax);
-    const alone = !others.some((o) => o.L < r.L + r.W && o.L + o.W > r.L);
-    const y = it.h === "fill" || r.H > H * 0.6 || !alone ? ay : side(r.T, H - r.T - r.H, ay);
-    return x === ax && y === ay ? null : gravityOf(x, y);
+const NEAR = 24;
+export const anchorFor = (it: Item, r: Seat, W: number): Gravity | null => {
+    if (!["text", "row", "col"].includes(it.type) || (it.w !== undefined && it.w !== "hug") || r.W > W * 0.6) return null;
+    const [ax, ay] = axes(it.g), left = r.L, right = W - r.L - r.W;
+    const x = Math.abs(left - right) <= 2 ? 0 : right >= 0 && right <= NEAR && right <= left / 3 ? 1 : ax;
+    return x === ax ? null : gravityOf(x, ay);
 };
 
 // every item, nested ones too, with its parent list (to select, move up / down, delete)

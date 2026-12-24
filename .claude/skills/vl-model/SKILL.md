@@ -8,7 +8,7 @@ description: Vellum's screen format. Use when reading or writing Vellum screen J
 
 ## Shape
 - Doc: `{id, device, safe?, safeLand?, radius?, bar?, colors?, themes?, theme?, pages}`. As a folder: one JSON per screen, plus `_doc.json` (`id`, `device`, `safe`, `safeLand`, `radius`, `bar`, `colors`, `themes`, `theme`, `order`). `colors` is the app's own palette over Settings → Vellum; `themes` are named palettes over that, `theme` the one it opens in (`auto`: light / dark as Obsidian is; none: the Obsidian colours, not the first theme). The editor's theme switch is a view choice: it never writes `theme`. `radius` overrides the device's corner (0: square); `bar` is `{style: ios|android|none, fill, ink, time}`.
-- Page: `{id, name, parent?, link?, inherit?, mock?, bg?, note?, blocks, land?, marks?}`. `land` is the landscape layout. `marks`: notes on the screen for the people and the agent (`note`, `area`, `line`), never drawn in the design.
+- Page: `{id, name, parent?, link?, inherit?, mock?, group?, bg?, note?, blocks, land?, marks?}`. `land` is the landscape layout. `marks`: notes on the screen for the people and the agent (`note`, `area`, `line`), never drawn in the design.
 - Block: `{id, name, kind, x, y, w, h, bleed?, lock?, fill?, stroke?, sw?, r?, sides?, note?, items}`. `lock` (blocks and items): drawn, but clicks on the screen go through it; it is chosen from the panel lists.
 - Item types: `text`, `rect`, `ellipse`, `line`, `img`, `icon`, `row`, `col`, `group` (its `items` each placed in its `w h` box by their own gravity; moved as one).
 
@@ -23,7 +23,7 @@ description: Vellum's screen format. Use when reading or writing Vellum screen J
 - Frames: with `inherit`, the parent's blocks are drawn under the page's own. An own block with the same `id` as a frame's block overrides it, so ids must be stable. Item ids should be unique within a page.
 - `bleed` lets a block go into the safe areas. Otherwise drags keep it inside, until it is pushed wholly off the screen.
 - A block wholly outside the screen (`x >= W`, `y >= H`, `x + w <= 0` or `y + h <= 0`) is a draft: drawn beside the screen in the editor only, never in Show, previews or notes. An agent does not build drafts.
-- `mock: true` marks an option to choose from, not a real screen.
+- `mock: true` marks an option to choose from, not a real screen. `group` is what it is an option for ("Sort menu"): mocks with the same real screen above them and the same `group` (case ignored) are compared side by side in Review; none: one group for the whole screen.
 
 ## Writing files
 - Keep the one-line-per-block layout from `pageText`: JSON compact, a screen's own fields on the first line. Git diffs depend on it.

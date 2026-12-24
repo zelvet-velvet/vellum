@@ -1,11 +1,12 @@
-import { addIcon, App, FuzzySuggestModal, Menu, Modal, normalizePath, Notice, Plugin, PluginSettingTab, setIcon, SliderComponent, TFile, TFolder, ToggleComponent } from "obsidian";
+import { AbstractInputSuggest, addIcon, App, FuzzyMatch, FuzzySuggestModal, getIconIds, Menu, Modal, normalizePath, Notice, Plugin, PluginSettingTab, setIcon, TFile, TFolder, ToggleComponent } from "obsidian";
 import { EDIT_DEFAULT, EditCfg, FIXED_KEYS, KEY_ACTIONS, comboOf, keyOf, keyText, setKeys, LOOK_WORDS, openVellum, refreshAuto, registerVellum, setEdit, setSnap, SnapCfg, SNAP_DEFAULT, setMeasure, MeasureCfg, MEASURE_DEFAULT, STRIPES, hexOf, hsvToRgb, refreshLook, rgbToHsv } from "./editor";
 import { getLocal, setLocal, useApp } from "./local";
 import { coloursOfDoc, Doc, docColours, hasAuto } from "./model";
 import { NewsModal, newsSince } from "./news";
 import { BASE_THEME, EDITOR_THEMES, modeOf, pictureUrl, Theme, UI_COLORS } from "./render";
 import { ungroupBlock } from "./flatten";
-import { FolderStore, pageText, storeHooks } from "./store";
+import { FolderStore, pageText, startOn, storeHooks } from "./store";
+import { customDevice, deviceOf, DEVICES, SIZES } from "./devices";
 import { refreshGuides, writeGuide, writeSkill } from "./guide";
 
 // the mark (ribbon, the editor's tab): a sheet behind a phone with two blocks on its screen; 100 × 100, line icons
@@ -82,12 +83,12 @@ export default class VellumPlugin extends Plugin {
         // after an update: what's new since the version last seen, once. A fresh install shows nothing; settings saved
         // before this existed (no version kept) were made by 0.8.3 or older
         this.app.workspace.onLayoutReady(() => {
+            void refreshGuides(this.app, this.manifest.version);
             const now = this.manifest.version, seen = this.settings.seen ?? (saved ? "0.8.3" : now);
             if (seen === now && this.settings.seen === now) return;
             const news = newsSince(seen, now);
             this.settings.seen = now; void this.save();
-            void refreshGuides(this.app, now).catch(() => { /* the guides stay as they were */ });
-            if (news.length && this.settings.news) new NewsModal(this.app, news, () => { this.settings.news = false; void this.save(); }).open();
+            if (news.length && this.settings.news) new NewsModal(this.app, news, (on) => { this.settings.news = on; void this.save(); }).open();
         });
     }
     theme(): Theme { return { colors: { ...this.settings.colors }, fonts: { ...this.settings.fonts } }; }
@@ -101,9 +102,9 @@ export default class VellumPlugin extends Plugin {
         const here = all.filter((p) => p.startsWith(`${home}/`)).map((p) => p.slice(home.length + 1));
         return { error: `No design "${name}" in ${home}. ${here.length ? `It has: ${here.sort((a, b) => a.localeCompare(b)).join(", ")}.` : "It has none yet."} For one in another folder: src: path/to/folder` };
     }
-    // a new design in the designs folder: its name asked, the editor opened on it empty (its folder is made on the first save)
+    // a new design in the designs folder: its name and device asked, the editor opened on it empty (its folder is made on the first save)
     newDesign() {
-        new NewDesign(this.app, this.settings.home, (name) => { const dir = normalizePath(`${this.settings.home}/${name}`); this.settings.folder = dir; void this.save().then(() => openVellum(dir)); }).open();
+        new NewDesign(this.app, this.settings.home, (name, device) => { const dir = normalizePath(`${this.settings.home}/${name}`); startOn(dir, device); this.settings.folder = dir; void this.save().then(() => openVellum(dir)); }).open();
     }
     // the designs in a list: those in the designs folder first
     pickDesign() {
@@ -155,111 +156,202 @@ export default class VellumPlugin extends Plugin {
     async save() { await this.saveData(this.settings); }
 }
 
-// The settings: tabs (General, with Fonts among its parts, Snapping, Measure, Keys, Screen colours, Editor theme), one shown at a time, each a few cards of compact rows (name and a
-// word on the left, the control on the right, centred); colours and fonts as tokens with a swatch / a sample to try them
-const TABS = [["general", "General", "sliders-horizontal"], ["snapping", "Snapping", "magnet"], ["measure", "Measure", "ruler"], ["keys", "Keys", "keyboard"], ["screens", "Screen colours", "palette"], ["editor", "Editor theme", "paintbrush"]] as const;
+// The settings: five tabs, one shown at a time, each a few cards of rows. A row: an icon, its name, a few words, its control;
+// every control is as wide (.vls-ctl) and what it holds is centred. Fonts and measure's exact numbers open as a page of
+// their own (sub), with a way back
+const TABS = [["general", "General", "sliders-horizontal"], ["snapping", "Snapping & Measure", "magnet"], ["keys", "Keys", "keyboard"], ["screens", "Screen Colours", "palette"], ["editor", "Editor Theme", "paintbrush"]] as const;
 type Tab = (typeof TABS)[number][0];
-const TAB_KEY = "vellum:settab";   // the tab on show (General → Screens again each time the settings open)
-const APP_KEY = "vellum:setapp";   // the app whose colours the Screen colours tab shows (none: every app)
+const TAB_KEY = "vellum:settab";   // the tab on show
+const APP_KEY = "vellum:setapp";   // the app whose colours the Screen Colours tab shows (none: every app)
+// Settings → Keys: the cards, by what the keys are for. Two side by side have as many rows, so both end level
+const KEY_GROUPS: [string, string[]][] = [
+    ["View", ["edit", "show", "map", "fit", "screens", "panel", "bars", "full"]],
+    ["Editing", ["save", "undo", "redo", "duplicate", "reference", "all", "group", "ungroup"]],
+    ["Screens", ["prev", "next", "history", "before"]],
+    ["On The Design", ["note", "notes", "overlay", "measure"]],
+];
+// what a screen's colours are for, in words, beside the name a screen uses
+const COLOUR_WORDS: Record<string, string> = { paper: "Background", tile: "Cards", text: "Text", dim: "Quiet Text", line: "Lines", accent: "Main Button", loud: "Warnings" };
+const isPicture = (v: string) => /\.(svg|png|jpe?g|webp|gif)$/i.test(v) && !/^[a-z]+:/i.test(v);
+// a Lucide icon by its name, or a picture in the vault by its path
+const drawIcon = (el: HTMLElement, v: string) => {
+    el.empty();
+    if (isPicture(v)) { el.createEl("img", { attr: { src: pictureUrl(v), alt: "" } }); return; }
+    setIcon(el, v); if (!el.querySelector("svg")) el.setText("?");
+};
 class VellumSettings extends PluginSettingTab {
     constructor(app: App, readonly plugin: VellumPlugin) { super(app, plugin); }
     save() { void this.plugin.save(); }
-    // a card: a heading (a short summary at its right, if any) and its body
-    card(c: HTMLElement, title: string, summary = ""): HTMLElement {
-        const card = c.createDiv({ cls: "vls-card" });
-        if (!title) return card.createDiv({ cls: "vls-body is-bare" });   // under a tab of its own: no heading
-        const head = card.createDiv({ cls: "vls-head" });
-        head.createSpan({ cls: "vls-title", text: title });
-        head.createSpan({ cls: "vls-sum", text: summary });   // the colour lists fill theirs in ("3 changed")
-        return card.createDiv({ cls: "vls-body" });
+    // a card: its heading above it (none: the card alone), then its rows
+    card(c: HTMLElement, title = ""): HTMLElement {
+        const sec = c.createDiv({ cls: "vls-sec" });
+        if (title) sec.createDiv({ cls: "vls-sech", text: title });
+        return sec.createDiv({ cls: "vls-box" });
     }
     tab(): Tab {
         let t: string | null = null;
         try { t = getLocal(TAB_KEY); } catch { /* */ }
         if (t === "colours") t = "screens";   // before the colours had two tabs
-        if (t === "fonts") { t = "general"; try { setLocal("vellum:setgeneral", "fonts"); } catch { /* */ } }   // Fonts is a part of General now
+        if (t === "fonts") t = "general";
+        if (t === "measure") t = "snapping";   // one tab since 0.15
         return TABS.find(([k]) => k === t)?.[0] ?? "general";
     }
     // the row of tabs; arrow keys move between them
-    // a second row of tabs inside a tab: one part shown, the last one used kept on the device (key)
-    subTabs<K extends string>(c: HTMLElement, key: string, list: [K, string, string][]): K {
-        let on: string | null = null;
-        try { on = getLocal(key); } catch { /* */ }
-        const cur = list.find(([k]) => k === on)?.[0] ?? list[0][0];
-        const row = c.createDiv({ cls: "vls-subtabs", attr: { role: "tablist" } });
-        for (const [k, name, icon] of list) {
-            const b = row.createEl("button", { cls: "vls-subtab" + (k === cur ? " is-on" : ""), attr: { role: "tab", "aria-selected": String(k === cur) } });
-            setIcon(b.createSpan({ cls: "vls-tabi" }), icon); b.createSpan({ cls: "vls-tabt", text: name, attr: { "data-t": name } });
-            b.addEventListener("click", () => { if (k === cur) return; try { setLocal(key, k); } catch { /* */ } this.display(); });
-        }
-        return cur;
-    }
     tabBar(c: HTMLElement, on: Tab) {
-        // above the tab's own scrolling part (display): the tiles stay in view and the scrollbar starts under them
+        // above the tab's own scrolling part (display): the tabs stay in view and the scrollbar starts under them
         const bar = c.createDiv({ cls: "vls-tabs", attr: { role: "tablist" } });
-        const pick = (k: Tab) => { try { setLocal(TAB_KEY, k); } catch { /* */ } this.display(); this.containerEl.querySelector<HTMLElement>(".vls-tab.is-on")?.focus(); };
+        const pick = (k: Tab) => { this.sub = ""; try { setLocal(TAB_KEY, k); } catch { /* */ } this.display(); this.containerEl.querySelector<HTMLElement>(".vls-tab.is-on")?.focus(); };
         TABS.forEach(([k, name, icon], i) => {
             const b = bar.createEl("button", { cls: "vls-tab" + (k === on ? " is-on" : ""), attr: { role: "tab", "aria-selected": String(k === on), tabindex: k === on ? "0" : "-1" } });
             setIcon(b.createSpan({ cls: "vls-tabi" }), icon); b.createSpan({ cls: "vls-tabt", text: name, attr: { "data-t": name } });
-            b.addEventListener("click", () => { if (k !== on) pick(k); });
+            b.addEventListener("click", () => { if (k !== on || this.sub) pick(k); });
             b.addEventListener("keydown", (e) => {
-                // across the row; up and down a row (three tiles to a row)
-                const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : e.key === "ArrowDown" ? 3 : e.key === "ArrowUp" ? -3 : 0;
+                const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
                 if (d) { e.preventDefault(); pick(TABS[(i + d + TABS.length) % TABS.length][0]); }
             });
         });
     }
-    // a row: its name (and a line under it) on the left, the control on the right
-    // a row: an icon, its name and a short line on the left (the whole story on hover: tip), the control on the right
-    row(parent: HTMLElement, name: string, desc?: string, icon?: string, tip?: string): HTMLElement {
-        const r = parent.createDiv({ cls: "vls-row" });
-        if (icon) setIcon(r.createDiv({ cls: "vls-ricon" }), icon);
+    names = 0;
+    // a control named by its row (for a screen reader; an aria-label would also pop up as a tip that repeats the name)
+    by<E extends HTMLElement>(el: E, ctl: HTMLElement): E { const id = ctl.parentElement?.querySelector(".vls-name > span")?.id; if (id) el.setAttr("aria-labelledby", id); return el; }
+    // a row: an icon, its name, a few words (the whole story on hover: tip), its control
+    row(parent: HTMLElement, name: string, desc = "", icon = "", tip = ""): HTMLElement {
+        const r = parent.createDiv({ cls: "vls-row" + (desc ? "" : " is-bare") });
+        const ic = r.createDiv({ cls: "vls-ricon" }); if (icon) setIcon(ic, icon);
         const l = r.createDiv({ cls: "vls-label" });
-        if (tip) l.setAttr("aria-label", tip);
-        l.createDiv({ cls: "vls-name", text: name });
-        if (desc) l.createDiv({ cls: "vls-desc", text: desc });
+        const n = l.createDiv({ cls: "vls-name" }).createSpan({ text: name, attr: { id: `vls-n${++this.names}` } });
+        if (tip) n.setAttr("aria-label", tip);
+        l.createDiv({ cls: "vls-desc", text: desc });
         return r.createDiv({ cls: "vls-ctl" });
     }
-    input(parent: HTMLElement, value: string, set: (v: string) => void, o: { cls?: string; placeholder?: string; type?: string } = {}) {
-        const i = parent.createEl("input", { cls: "vls-input" + (o.cls ? " " + o.cls : ""), attr: { type: o.type ?? "text", placeholder: o.placeholder ?? "", spellcheck: "false" } });
+    input(parent: HTMLElement, value: string, set: (v: string) => void, o: { cls?: string; placeholder?: string; label?: string } = {}) {
+        const i = parent.createEl("input", { cls: "vls-input" + (o.cls ? " " + o.cls : ""), attr: { type: "text", placeholder: o.placeholder ?? "", spellcheck: "false", ...(o.label ? { "aria-label": o.label } : {}) } });
+        if (parent.hasClass("vls-ctl")) this.by(i, parent);
         i.value = value;
         i.addEventListener("input", () => set(i.value));
         return i;
     }
+    // a number and its unit, in the middle of one box. empty: what it shows with no number ("Auto")
+    num(ctl: HTMLElement, value: number | "", unit: string, set: (n: number) => void, o: { min: number; max: number; whole?: boolean; empty?: string }) {
+        const box = ctl.createDiv({ cls: "vls-num" }), i = box.createEl("input", { attr: { type: "number", min: String(o.min), max: String(o.max), placeholder: o.empty ?? "" } }), u = box.createSpan({ text: unit });
+        i.value = String(value);
+        this.by(i, ctl);
+        const fit = () => { i.setCssStyles({ width: `${Math.max(2, (i.value || (o.empty ?? "")).length) + 0.5}ch` }); u.toggleVisibility(!!i.value); };
+        i.addEventListener("input", () => {
+            fit();
+            const n = o.whole === false ? Number(i.value) : Math.round(Number(i.value)), ok = i.value === "" ? o.empty !== undefined : n >= o.min && n <= o.max;
+            box.toggleClass("is-bad", !ok);
+            if (ok) set(i.value === "" ? 0 : n);
+        });
+        box.addEventListener("pointerdown", (e) => { if (e.target !== i) { e.preventDefault(); i.focus(); } });
+        fit();
+    }
+    // a slider and its value beside it
+    range(ctl: HTMLElement, value: number, unit: string, set: (n: number) => void, min: number, max: number, step = 1) {
+        const box = ctl.createDiv({ cls: "vls-range" }), i = box.createEl("input", { cls: "slider", attr: { type: "range", min: String(min), max: String(max), step: String(step) } }), v = box.createSpan();
+        i.value = String(value);
+        this.by(i, ctl);
+        const show = () => { v.setText(`${i.value} ${unit}`); i.setCssProps({ "--slider-fill-ratio": String((Number(i.value) - min) / (max - min)) }); }; show();
+        i.addEventListener("input", () => { show(); set(Number(i.value)); });
+    }
+    // a bar of options, one chosen; returns a redraw of which (a change made elsewhere: maybe none)
+    options<T extends string>(ctl: HTMLElement, list: [T, string][], get: () => T, set: (v: T) => void) {
+        const bar = this.by(ctl.createDiv({ cls: "vl-opts", attr: { role: "group" } }), ctl);
+        const lit = () => bs.forEach((b, i) => { const on = list[i][0] === get(); b.toggleClass("is-on", on); b.setAttr("aria-pressed", String(on)); });
+        const bs = list.map(([v, text]) => {
+            const b = bar.createEl("button", { text, attr: { type: "button" } });
+            b.addEventListener("click", () => { set(v); lit(); });
+            return b;
+        });
+        lit();
+        return lit;
+    }
+    toggle(ctl: HTMLElement, on: boolean, set: (v: boolean) => void) {
+        this.by(new ToggleComponent(ctl).setValue(on).onChange(set).toggleEl, ctl);
+    }
+    // a row that opens a page of its own, its value on the button
+    opens(ctl: HTMLElement, value: string, sub: "fonts" | "measure") {
+        const b = this.by(ctl.createEl("button", { cls: "vls-go" }), ctl);
+        b.createSpan({ text: value }); setIcon(b.createSpan({ cls: "vls-goi" }), "chevron-right");
+        b.addEventListener("click", () => { this.sub = sub; this.display(); });
+    }
+    // a picture chosen among a few (one set to something else takes the last place), and ⋯ for every icon and the vault's pictures
+    icons(ctl: HTMLElement, few: string[], get: () => string, set: (v: string) => void) {
+        const box = this.by(ctl.createDiv({ cls: "vls-icons", attr: { role: "group" } }), ctl);
+        const draw = () => {
+            box.empty();
+            const now = get(), list = few.includes(now) ? few : [...few.slice(0, -1), now];
+            for (const v of list) {
+                const b = box.createEl("button", { cls: v === now ? "is-on" : "", attr: { "aria-label": v, "aria-pressed": String(v === now) } });
+                drawIcon(b, v);
+                b.addEventListener("click", () => { set(v); draw(); });
+            }
+            const more = box.createEl("button", { attr: { "aria-label": "Every icon, and the pictures in this vault" } }); setIcon(more, "ellipsis");
+            more.addEventListener("click", () => new IconPick(this.app, (v) => { set(v); draw(); }).open());
+        };
+        draw();
+    }
     // the editor's keys: a click on one, then the new key (Esc: as it was); ↺ back to its default. The keys that can't be
-    // changed are listed under them, so every key is in one place
+    // changed are listed under them, so every key is in one place. The field finds a row by its name, words or key
+    keyFind = "";
     keys(c: HTMLElement) {
-        const s = this.plugin.settings, card = this.card(c, "");
-        const fixed = ["Escape", "Delete", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Shift+ArrowLeft", "Shift+ArrowRight", "Shift+ArrowUp", "Shift+ArrowDown", "Mod+Y", "Tab"];
-        for (const a of KEY_ACTIONS) {
-            const ctl = this.row(card, a.name, a.desc.replace(/\bMod\b/g, keyText("Mod")), a.icon);
-            const b = ctl.createEl("button", { cls: "vls-key", text: keyText(keyOf(a.id)), attr: { "aria-label": "Click, then press the new key" } });
-            const stop = () => { b.removeClass("is-rec"); b.setText(keyText(keyOf(a.id))); b.removeEventListener("keydown", rec, true); };
-            const rec = (e: KeyboardEvent) => {
-                e.preventDefault(); e.stopPropagation();
-                if (e.key === "Escape") { stop(); return; }
-                const k = comboOf(e); if (!k) return;
-                const other = KEY_ACTIONS.find((o) => o.id !== a.id && keyOf(o.id) === k);
-                if (other) { new Notice(`Vellum: ${keyText(k)} is already ${other.name}`); return; }
-                if (fixed.includes(k)) { new Notice(`Vellum: ${keyText(k)} can't be changed`); return; }
-                if (k === a.key) delete s.keys[a.id]; else s.keys[a.id] = k;
-                this.save(); this.display();
-            };
-            b.addEventListener("click", () => { if (b.hasClass("is-rec")) return; b.addClass("is-rec"); b.setText("Press a key…"); b.addEventListener("keydown", rec, true); });
-            b.addEventListener("blur", stop);
-            if (s.keys[a.id]) {
-                const r = ctl.createEl("button", { cls: "vls-keyback", attr: { "aria-label": `Back to ${keyText(a.key)}` } }); setIcon(r, "rotate-ccw");
-                r.addEventListener("click", () => { delete s.keys[a.id]; this.save(); this.display(); });
+        const s = this.plugin.settings;
+        const fixed = ["Escape", "Delete", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Shift+ArrowLeft", "Shift+ArrowRight", "Shift+ArrowUp", "Shift+ArrowDown", "Mod+Y"];
+        const top = c.createDiv({ cls: "vls-keytop" }), find = top.createDiv({ cls: "vls-find" });
+        setIcon(find.createSpan(), "search");
+        const q = this.input(find, this.keyFind, (v) => { this.keyFind = v; filter(); }, { placeholder: "Find a key or what it does", label: "Find a key" });
+        const tip = top.createDiv({ cls: "vls-keytip" }); setIcon(tip.createSpan(), "mouse-pointer-click"); tip.createSpan({ text: "Click a key, then press the new one" });
+        const grid = c.createDiv({ cls: "vls-keygrid" }), rows: { el: HTMLElement; sec: HTMLElement; words: string }[] = [];
+        const spaced = (k: string) => keyText(k).replace(/(.)\+(?=.)/g, "$1 + ");
+        const add = (box: HTMLElement, name: string, icon: string, desc: string, key: string) => {
+            const ctl = this.row(box, name, "", icon, desc.replace(/\bMod\b/g, keyText("Mod")));
+            rows.push({ el: ctl.parentElement!, sec: box.parentElement!, words: `${name} ${desc} ${keyText(key)} ${spaced(key)}`.toLowerCase() });
+            return ctl;
+        };
+        for (const [title, ids] of KEY_GROUPS) {
+            const box = this.card(grid, title);
+            for (const a of ids.map((id) => KEY_ACTIONS.find((k) => k.id === id)).filter((k) => !!k)) {
+                const ctl = add(box, a.name, a.icon, a.desc, keyOf(a.id));
+                if (s.keys[a.id]) {
+                    const r = ctl.createEl("button", { cls: "vls-keyback", attr: { "aria-label": `Back to ${keyText(a.key)}` } }); setIcon(r, "rotate-ccw");
+                    r.addEventListener("click", () => { delete s.keys[a.id]; this.save(); this.display(); });
+                }
+                const b = ctl.createEl("button", { cls: "vls-key", text: spaced(keyOf(a.id)), attr: { "aria-label": `${a.name}: click, then press the new key` } });
+                const stop = () => { b.removeClass("is-rec"); b.setText(spaced(keyOf(a.id))); b.removeEventListener("keydown", rec, true); };
+                const rec = (e: KeyboardEvent) => {
+                    e.preventDefault(); e.stopPropagation();
+                    if (e.key === "Escape") { stop(); return; }
+                    const k = comboOf(e); if (!k) return;
+                    const other = KEY_ACTIONS.find((o) => o.id !== a.id && keyOf(o.id) === k);
+                    if (other) { new Notice(`Vellum: ${keyText(k)} is already ${other.name}`); return; }
+                    if (fixed.includes(k)) { new Notice(`Vellum: ${keyText(k)} can't be changed`); return; }
+                    if (k === a.key) delete s.keys[a.id]; else s.keys[a.id] = k;
+                    this.save(); this.display();
+                };
+                b.addEventListener("click", () => { if (b.hasClass("is-rec")) return; b.addClass("is-rec"); b.setText("Press a key"); b.addEventListener("keydown", rec, true); });
+                b.addEventListener("blur", stop);
             }
         }
-        const fx = this.card(c, "Can't be changed");
-        for (const [k, what] of FIXED_KEYS) this.row(fx, what, "", "lock").createSpan({ cls: "vls-key is-fixed", text: keyText(k) });
+        const half = Math.ceil(FIXED_KEYS.length / 2);
+        for (const part of [FIXED_KEYS.slice(0, half), FIXED_KEYS.slice(half)]) {
+            const box = this.card(grid, part[0] === FIXED_KEYS[0] ? "Fixed Keys" : "\u00a0");
+            for (const [k, name, icon, desc] of part) add(box, name, icon, desc, k).createSpan({ cls: "vls-key is-fixed", text: spaced(k) });
+        }
+        const none = c.createDiv({ cls: "vls-none", text: "No key or action like that." });
+        const filter = () => {
+            const w = q.value.trim().toLowerCase();
+            for (const r of rows) r.el.toggle(r.words.includes(w));
+            for (const sec of new Set(rows.map((r) => r.sec))) sec.toggle(rows.some((r) => r.sec === sec && r.words.includes(w)));
+            none.toggle(!rows.some((r) => r.words.includes(w)));
+        };
+        filter();
     }
     // saved and shown a moment after the last change (a drag in the colour picker makes many)
     lookT = 0;
     queueLook() { window.clearTimeout(this.lookT); this.lookT = window.setTimeout(() => { this.save(); refreshLook(); }, 120); }
-    // closed: the next time it opens on General → Screens (a tab chosen lasts while the settings are open)
-    hide() { this.pickerOff?.(); this.uiDrafts.clear(); try { setLocal(TAB_KEY, "general"); setLocal("vellum:setgeneral", "screens"); } catch { /* */ } super.hide(); }
+    // closed: the next time it opens on General (a tab chosen lasts while the settings are open)
+    hide() { this.pickerOff?.(); this.uiDrafts.clear(); this.sub = ""; this.keyFind = ""; this.lookBack = null; try { setLocal(TAB_KEY, "general"); } catch { /* */ } super.hide(); }
+    sub: "" | "fonts" | "measure" = "";   // a page of a tab's own, open instead of the tab
     syncs: (() => void)[] = [];
     // a list of colours: a tile (Vellum's picker), the name, the value ("Obsidian" while it follows), a way back. Follow Obsidian
     // sets the list back, with an undo; rules: pairs [text, background, least contrast, name] that warn on the text's row
@@ -269,7 +361,6 @@ class VellumSettings extends PluginSettingTab {
         const undo = bar.createEl("button", { text: "Undo" }); undo.hide();
         const follow = bar.createEl("button", { cls: "vls-follow", attr: { "aria-label": `Every colour back to ${from}` } });
         setIcon(follow.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); follow.createSpan({ text: `Follow ${from}` });
-        if (!followAll) follow.hide();
         const sum = body.closest(".vls-card")?.querySelector(".vls-sum");
         const rows = new Map<string, { e: Swatch; chip: HTMLElement; paint: () => void; warn: HTMLElement; field: HTMLElement }>();
         // pages of colours, ‹ › between them (one page: no arrows)
@@ -330,13 +421,13 @@ class VellumSettings extends PluginSettingTab {
                     const b = rows.get(bg);
                     if (fg !== r.e.key || !b || !(r.e.get() || b.e.get())) continue;
                     const x = solid(r.chip), y = solid(b.chip);
-                    if (x && y && contrast(x, y) < least) { text = `Hard to read on ${on}`; break; }
+                    if (x && y && contrast(x, y) < least) { text = on; break; }
                 }
-                r.warn.setText(text); r.field.toggleClass("is-warn", !!text);
+                r.warn.setText(text ? "Hard to read" : ""); if (text) r.warn.setAttr("aria-label", `Hard to read on ${text}`); r.field.toggleClass("is-warn", !!text);
             }
             const n = all.filter((e) => !e.drop && e.get()).length;
             sum?.setText(n ? `${n} changed` : `Following ${from}`);
-            follow.disabled = !n;
+            follow.toggle(followAll && n > 0);   // nothing changed: nothing to take back
         });
         let timer = 0;
         const calm = () => { window.clearTimeout(timer); msg.setText(blurb); undo.hide(); };
@@ -423,19 +514,15 @@ class VellumSettings extends PluginSettingTab {
         this.pickerOff = off; this.pickerAt = anchor;
         doc.addEventListener("pointerdown", outside, true); doc.addEventListener("keydown", esc, true);
     }
-    // a phone's contents, in the screen colours; editing: one card mid-drag, snapped both ways. data-use: every colour
-    // that paints the element (its background, border or text), so a row outlines exactly what it colours
-    phoneArt(ph: HTMLElement, editing: boolean) {
-        if (editing) div(ph, "vlsd-g is-v", "", "guide");
-        div(ph, "vlsd-title", "Today", "s-text"); div(ph, "vlsd-d", "3 sessions left", "s-dim");
-        const pair = div(ph, "vlsd-pair");
-        if (editing) div(pair, "vlsd-g", "", "guide");
-        const run = div(pair, "vlsd-t", "Run", "s-tile s-text"); div(run, "vlsd-d", "30 min", "s-dim");
-        const swim = div(pair, "vlsd-t" + (editing ? " is-drag" : ""), "Swim", "s-tile s-text" + (editing ? " accent" : "")); div(swim, "vlsd-d", "45 min", "s-dim");
-        if (editing) div(swim, "vlsd-grip", "", "accent");
-        div(ph, "vlsd-line", "", "s-line");
-        const read = div(ph, "vlsd-t", "Reading", "s-tile s-text"); div(read, "vlsd-loud", "Overdue", "s-loud");
-        div(ph, "vlsd-a", "Start", "s-accent");
+    // a small phone in the screen colours. data-use: every colour that paints the element (its background, border or text),
+    // so pointing at a colour's row outlines exactly what it colours
+    demoPhone(parent: HTMLElement): HTMLElement {
+        const d = parent.createDiv({ cls: "vlsd-solo" }), ph = div(d, "vlsd-phone is-area", "", "s-paper s-text");
+        div(ph, "vlsd-title", "Menu", "s-text"); div(ph, "vlsd-d", "3 teas", "s-dim"); div(ph, "vlsd-line", "", "s-line");
+        for (const [tea, price] of [["Green tea", "$4"], ["Oolong", "$5"]]) { const t = div(ph, "vlsd-t", tea, "s-tile s-text"); div(t, "vlsd-d", price, "s-dim"); }
+        div(ph, "vlsd-loud", "Sold out today", "s-loud");
+        div(ph, "vlsd-a", "Open the basket", "s-accent");
+        return d;
     }
     // the previews: a small editor, and a phone. The row under the pointer outlines where its colour is used
     demo(parent: HTMLElement): HTMLElement {
@@ -469,19 +556,12 @@ class VellumSettings extends PluginSettingTab {
         div(side, "vlsd-del", "Delete block", "red");
         return d;
     }
-    demoPhone(parent: HTMLElement): HTMLElement {
-        const d = parent.createDiv({ cls: "vlsd-solo" });
-        this.phoneArt(div(d, "vlsd-phone is-area", "", "s-paper s-text"), false);
-        return d;
-    }
     paintDemo(d: HTMLElement, over?: Record<string, string>) {
         const s = this.plugin.settings, obsidian = getComputedStyle(d.doc.body), shown = this.uiShown(), draft = this.uiDrafts.get(shown), ui = draft ? (shown ? { ...s.ui, ...draft } : draft) : uiColoursOf(s, shown);
         for (const u of UI_COLORS) for (const name of u.vars) { if (ui[u.id]) d.style.setProperty(name, ui[u.id]); else d.style.removeProperty(name); }
         // the phone is in Obsidian's colours whatever the editor's are
         for (const name of Object.keys(DEFAULTS.colors)) d.style.setProperty(`--vls-${name}`, (over?.[name] ?? s.colors[name]).replace(/var\((--[\w-]+)[^)]*\)/g, (_, v: string) => obsidian.getPropertyValue(v).trim()));
     }
-    // a colour card's preview on top, its colours under it
-    stack(body: HTMLElement) { return [body.createDiv({ cls: "vls-prev" }), body.createDiv({ cls: "vls-list" })]; }
     // ---- Editor theme: Obsidian's colours (and changes to them), or a theme of the editor's own, as chips. A click on a chip
     // uses it and shows its colours under the preview
     uiPart: string | undefined;   // the chip shown (a theme's name; "" Obsidian): the one in use until another is clicked
@@ -490,23 +570,7 @@ class VellumSettings extends PluginSettingTab {
     editorTheme(c: HTMLElement) {
         const s = this.plugin.settings, themes = s.uiThemes, names = Object.keys(themes), part = this.uiShown();
         const card = c.createDiv({ cls: "vls-card vls-studio is-editor" });
-        const bar = card.createDiv({ cls: "vls-sbar" });
         const use = (k: string) => { s.uiTheme = k; this.uiPart = k; this.queueLook(); this.display(); };
-        this.themeChips(bar, names, part, {
-            tip: "Your Obsidian theme's colours, with any you change here",
-            taken: (n) => n in themes,
-            pick: use,
-            rename: (n, to) => {
-                s.uiThemes = Object.fromEntries(Object.entries(themes).map(([k, v]) => [k === n ? to : k, v]));
-                if (s.uiTheme === n) s.uiTheme = to;
-                const d = this.uiDrafts.get(n); if (d) { this.uiDrafts.delete(n); this.uiDrafts.set(to, d); }
-                this.uiPart = to; this.queueLook(); this.display();
-            },
-            copy: (n, to) => { themes[to] = { ...themes[n] }; use(to); },
-            drop: (n) => { delete themes[n]; this.uiDrafts.delete(n); if (s.uiTheme === n) s.uiTheme = ""; this.uiPart = undefined; this.queueLook(); this.display(); },
-            // a new theme starts as the colours shown now
-            add: (n) => { themes[n] = { ...uiColoursOf(s, part), ...this.uiDrafts.get(part) }; use(n); },
-        });
         // the preview stays in view (on top, or on the left on a wide pane); the colours, by group, scroll on their own
         c.addClass("is-fill");
         const split = card.createDiv({ cls: "vls-edsplit" });
@@ -529,9 +593,25 @@ class VellumSettings extends PluginSettingTab {
         this.swatches(edList, blurb, [["", groups]],
             [["text", "panels", 4.5, "Panels"], ["text", "field", 4.5, "Input boxes"], ["muted", "panels", 3, "Panels"], ["onaccent", "accent", 3, "Accent"]], changed, edDemo, "Obsidian", !part);
         const cb = edList.querySelector<HTMLElement>(".vls-colbar")!, msg = cb.firstElementChild as HTMLElement;
+        // the themes under the preview, at the head of the row that says what the colours do
+        cb.prepend(this.themeChips(cb, names, part, {
+            tip: "Your Obsidian theme's colours, with any you change here",
+            taken: (n) => n in themes,
+            pick: use,
+            rename: (n, to) => {
+                s.uiThemes = Object.fromEntries(Object.entries(themes).map(([k, v]) => [k === n ? to : k, v]));
+                if (s.uiTheme === n) s.uiTheme = to;
+                const d = this.uiDrafts.get(n); if (d) { this.uiDrafts.delete(n); this.uiDrafts.set(to, d); }
+                this.uiPart = to; this.queueLook(); this.display();
+            },
+            copy: (n, to) => { themes[to] = { ...themes[n] }; use(to); },
+            drop: (n) => { delete themes[n]; this.uiDrafts.delete(n); if (s.uiTheme === n) s.uiTheme = ""; this.uiPart = undefined; this.queueLook(); this.display(); },
+            // a new theme starts as the colours shown now
+            add: (n) => { themes[n] = { ...uiColoursOf(s, part), ...this.uiDrafts.get(part) }; use(n); },
+        }));
         const reset = cb.createEl("button", { text: "Reset", attr: { "aria-label": "Back to the colours last saved" } });
         const save = cb.createEl("button", { cls: "mod-cta", text: "Save" });
-        state = () => { const on = this.uiDrafts.has(part); reset.toggle(on); save.toggle(on); if (on) msg.setText("Colours changed"); else if (msg.getText() === "Colours changed") msg.setText(blurb); };
+        state = () => { const on = this.uiDrafts.has(part); reset.toggle(on); save.toggle(on); if (on) msg.setText(part ? "Colours changed" : ""); else if (["", "Colours changed"].includes(msg.getText())) msg.setText(blurb); };   // (Obsidian's chip has Follow Obsidian there: no room for words)
         reset.addEventListener("click", () => { this.uiDrafts.delete(part); this.display(); });
         save.addEventListener("click", () => {
             const d = this.uiDrafts.get(part); if (!d) return;
@@ -552,40 +632,109 @@ class VellumSettings extends PluginSettingTab {
     screenColours(c: HTMLElement) {
         const apps = this.plugin.appFolders().map((f) => f.path).sort((x, y) => x.localeCompare(y));
         if (this.appDir && !apps.includes(this.appDir)) this.appDir = "";
-        const card = c.createDiv({ cls: "vls-card vls-studio" });
-        const bar = card.createDiv({ cls: "vls-sbar" });
-        const ag = bar.createDiv({ cls: "vls-sgrp" });
-        ag.createSpan({ cls: "vls-slabel", text: "Design" });
-        const sel = ag.createEl("select", { cls: "dropdown", attr: { "aria-label": "Whose colours: every design's, or one design's themes" } });
+        const bar = c.createDiv({ cls: "vls-for" });
+        setIcon(bar.createSpan({ cls: "vls-ricon" }), "layers"); bar.createSpan({ cls: "vls-forl", text: "Colours For" });
+        const sel = bar.createEl("select", { cls: "dropdown", attr: { "aria-label": "Whose colours: every design's, or one design's themes" } });
         sel.createEl("option", { value: "", text: "Every design" });
         for (const a of apps) sel.createEl("option", { value: a, text: a.split("/").pop() || a, attr: { title: a } });
         sel.value = this.appDir;
         sel.addEventListener("change", () => { this.appDir = sel.value; this.appPart = undefined; try { setLocal(APP_KEY, this.appDir || null); } catch { /* */ } this.display(); });
-        if (this.appDir && this.appData?.dir !== this.appDir) { card.createDiv({ cls: "vls-intro", text: "Reading the design…" }); void this.readApp(this.appDir); return; }
-        const co = card.createDiv({ cls: "vls-list" }), demo = createDiv();   // (no preview: the rows' hover outlines go nowhere)
-        if (this.appDir) this.oneApp(bar, co, demo); else this.everyApp(co, demo);
+        if (this.appDir && this.appData?.dir !== this.appDir) { c.createDiv({ cls: "vls-none", text: "Reading the design" }); void this.readApp(this.appDir); return; }
+        const themes = c.createDiv({ cls: "vls-for is-themes" }), both = c.createDiv({ cls: "vls-look" }), demo = this.demoPhone(both.createDiv({ cls: "vls-lookp" })), co = both.createDiv({ cls: "vls-box" }), foot = c.createDiv({ cls: "vls-foot" });
+        if (this.appDir) this.oneApp(bar, themes, co, demo, foot); else { themes.remove(); this.everyApp(bar, co, demo, foot); }
+    }
+    // a design's or the settings' colours: a row each (what it is for, the name screens use, its value; a click opens the
+    // picker, ↺ takes it back), then one of the user's own
+    colourRows(co: HTMLElement, list: Swatch[], changed: () => void, demo: HTMLElement) {
+        const rows = new Map<string, { e: Swatch; chip: HTMLElement; paint: () => void; warn: HTMLElement }>();
+        for (const e of list) {
+            const word = COLOUR_WORDS[e.name], r = co.createDiv({ cls: "vls-crow" });
+            const main = r.createEl("button", { cls: "vls-cmain", attr: { "aria-label": `Change ${word ?? e.name}` } });
+            const chip = main.createSpan({ cls: "vls-chip" }).createSpan();
+            main.createSpan({ cls: "vls-cword", text: word ?? e.name }); main.createSpan({ cls: "vls-cid", text: word ? e.name : "" });
+            const warn = main.createSpan({ cls: "vls-cwarn" }), val = main.createSpan({ cls: "vls-cval" });
+            const back = r.createEl("button", { cls: "vls-cb", attr: { "aria-label": e.drop ? `Remove ${e.name}` : "Back to Obsidian's" } }); setIcon(back, e.drop ? "x" : "rotate-ccw");
+            const chev = r.createSpan({ cls: "vls-cchev" }); setIcon(chev, "chevron-right");
+            const paint = () => {
+                const v = e.get();
+                chip.style.background = v ?? e.follow ?? "transparent";
+                val.setText(!v ? "From Obsidian" : v.startsWith("#") ? v.toUpperCase() : v); val.toggleClass("is-own", !!v);
+                back.toggle(!!(v || e.drop)); chev.toggle(!(v || e.drop));
+            };
+            rows.set(e.key, { e, chip, paint, warn });
+            main.addEventListener("click", () => this.picker(main, chip, (h) => { e.set(h); changed(); }));
+            back.addEventListener("click", () => { if (e.drop) { e.drop(); this.queueLook(); this.display(); } else { e.set(undefined); changed(); } });
+            const lit = (on: boolean) => demo.querySelectorAll(`[data-use~="${e.key}"]`).forEach((d) => d.toggleClass("is-lit", on));
+            r.addEventListener("mouseenter", () => lit(true)); r.addEventListener("mouseleave", () => lit(false));
+        }
+        const sync = () => {
+            for (const r of rows.values()) { r.paint(); r.warn.setText(""); }
+            const paper = rows.get("s-paper");
+            for (const [key, least] of [["s-text", 4.5], ["s-dim", 3]] as const) {
+                const r = rows.get(key); if (!r || !paper || !(r.e.get() || paper.e.get())) continue;
+                const x = solid(r.chip), y = solid(paper.chip);
+                if (x && y && contrast(x, y) < least) r.warn.setText("Hard to read");
+            }
+        };
+        this.syncs.push(sync); sync();
+    }
+    // the last row of the list: a click makes it a field for the new colour's name
+    addColour(co: HTMLElement, taken: (n: string) => boolean, add: (n: string) => void) {
+        const b = co.createEl("button", { cls: "vls-cadd" }); setIcon(b.createSpan(), "plus"); b.createSpan({ text: "Add A Colour" });
+        b.addEventListener("click", () => {
+            const row = createDiv({ cls: "vls-cadd is-open" }), i = this.input(row, "", () => i.removeClass("is-bad"), { placeholder: "Its name, such as leaf", label: "The new colour's name" }), ok = row.createEl("button", { text: "Add" });
+            b.replaceWith(row); i.focus();
+            const go = () => { const n = i.value.trim(); if (!n || taken(n)) { i.addClass("is-bad"); i.focus(); return; } add(n); this.display(); };
+            ok.addEventListener("click", go);
+            i.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) go(); if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.display(); } });
+        });
+    }
+    // Follow Obsidian: every colour of the list back, with an undo in the foot
+    followAll(bar: HTMLElement, list: Swatch[], changed: () => void) {
+        const b = bar.createEl("button", { cls: "vls-follow" }); setIcon(b.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); b.createSpan({ text: "Follow Obsidian" });
+        const mine = list.filter((e) => !e.drop), sync = () => { b.disabled = !mine.some((e) => e.get()); };
+        b.addEventListener("click", () => {
+            const was = mine.map((e) => [e, e.get()] as const);
+            for (const e of mine) e.set(undefined);
+            changed(); this.lookBack = { text: "Now following Obsidian.", undo: () => { for (const [e, v] of was) e.set(v); changed(); } }; this.display();
+        });
+        this.syncs.push(sync); sync();
+    }
+    lookBack: { text: string; undo: () => void } | null = null;   // the last thing put back at once, and how to undo it
+    // the line under the colours: what to do, or what was just done with its Undo
+    lookFoot(foot: HTMLElement, words: string) {
+        const b = this.lookBack; this.lookBack = null;
+        foot.createSpan({ text: b?.text ?? words });
+        if (!b) return;
+        const u = foot.createEl("button", { text: "Undo" });
+        u.addEventListener("click", () => { b.undo(); this.display(); });
+        this.syncs.push(() => u.remove());   // another change since: too late to undo this one
+    }
+    // colours (screens and editor) and fonts as Obsidian's. The editor's own themes are kept, and so is everything else
+    resetLook(foot: HTMLElement) {
+        const rb = foot.createEl("button", { cls: "mod-warning vls-follow is-end", attr: { "aria-label": "Screen colours, the editor's colours and fonts back to Obsidian's. Your editor themes are kept" } });
+        setIcon(rb.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); rb.createSpan({ text: "Reset Look" });
+        rb.addEventListener("click", () => {
+            const s = this.plugin.settings, was = structuredClone({ colors: s.colors, ui: s.ui, uiTheme: s.uiTheme, fonts: s.fonts });
+            Object.assign(s, structuredClone({ colors: DEFAULTS.colors, ui: {}, uiTheme: "", fonts: DEFAULTS.fonts }));
+            this.lookBack = { text: "Colours and fonts are Obsidian's again.", undo: () => { Object.assign(s, was); this.queueLook(); } };
+            this.queueLook(); this.display();
+        });
     }
     // the settings' screen colours: Obsidian's, unless changed here; every app shows them on its Obsidian chip
-    everyApp(co: HTMLElement, demo: HTMLElement) {
+    everyApp(bar: HTMLElement, co: HTMLElement, demo: HTMLElement, foot: HTMLElement) {
         const s = this.plugin.settings;
-        const changed = () => { for (const f of this.syncs) f(); this.queueLook(); };
+        const changed = () => { for (const f of this.syncs) f(); this.paintDemo(demo); this.queueLook(); };
         const list: Swatch[] = this.screenOrder(Object.keys(s.colors)).map((name) => name in DEFAULTS.colors
             ? { key: `s-${name}`, name, follow: DEFAULTS.colors[name], get: () => (s.colors[name] === DEFAULTS.colors[name] ? undefined : s.colors[name]), set: (v) => { s.colors[name] = v ?? DEFAULTS.colors[name]; } }
             : { key: `s-${name}`, name, get: () => s.colors[name], set: (v) => { if (v) s.colors[name] = v; }, drop: () => { delete s.colors[name]; } });
-        this.swatches(co, "Every design, unless it has a theme.", [["", [["", list]]]], [["s-text", "s-paper", 4.5, "paper"], ["s-dim", "s-paper", 3, "paper"]], changed, demo);
-        this.addName(co, (n) => n in s.colors, (n) => { s.colors[n] = "#888888"; this.queueLook(); });
+        this.colourRows(co, list, changed, demo); this.followAll(bar, list, changed);
+        this.addColour(co, (n) => n in s.colors, (n) => { s.colors[n] = "#888888"; this.queueLook(); });
+        this.lookFoot(foot, "Click a colour to change it. Point at one to see where it is used."); this.resetLook(foot);
+        this.paintDemo(demo);
     }
     // the base names in the order they read on a screen, then any others
     screenOrder(names: string[]) { const base = ["paper", "tile", "line", "text", "dim", "accent", "loud"]; return [...base.filter((n) => names.includes(n)), ...names.filter((n) => !base.includes(n))]; }
-    addName(parent: HTMLElement, taken: (n: string) => boolean, add: (n: string) => void) {
-        const row = parent.createDiv({ cls: "vls-add" });
-        let fresh = "";
-        const ni = this.input(row, "", (v) => { fresh = v.trim(); }, { placeholder: "New colour name" });
-        const ab = row.createEl("button", { text: "Add" });
-        const go = () => { if (!fresh || taken(fresh)) { ni.focus(); return; } add(fresh); this.display(); };
-        ab.addEventListener("click", go);
-        ni.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-    }
     async readApp(dir: string) {
         const f = this.app.vault.getAbstractFileByPath(normalizePath(`${dir}/_doc.json`));
         let meta: Record<string, unknown> = {};
@@ -660,11 +809,10 @@ class VellumSettings extends PluginSettingTab {
         plus.addEventListener("click", () => field(plus, "", o.add));
         return tg;
     }
-    // one app: its themes (chips, the one it opens in, a name, a copy, gone), then the colours of the theme shown beside a phone
     // one app: its themes as chips in the bar (Obsidian: the colours of every app; ⋯ on the one shown renames, copies or
     // deletes it; + a new one of any name), the one it opens in, then the colours of the theme shown. The same parts as
     // the editor's Colours window
-    oneApp(bar: HTMLElement, co: HTMLElement, demo: HTMLElement) {
+    oneApp(head: HTMLElement, bar: HTMLElement, co: HTMLElement, demo: HTMLElement, foot: HTMLElement) {
         const s = this.plugin.settings, d = this.appDoc(), themes = d.themes ?? {}, names = Object.keys(themes);
         if (this.appPart && !(this.appPart in themes)) this.appPart = undefined;
         const part = this.appPart ?? (d.theme && d.theme in themes ? d.theme : "");
@@ -695,9 +843,9 @@ class VellumSettings extends PluginSettingTab {
             },
             add: (n) => { d.themes = { ...themes, [n]: part ? { ...docColours(d, part) } : seed() }; this.appPart = n; save(); },
         });
-        const og = createDiv({ cls: "vls-sgrp" });   // into the colours' bar below, once it is drawn
         if (names.length) {
-            og.createSpan({ cls: "vls-slabel", text: "Default theme" });
+            const og = bar.createDiv({ cls: "vls-sgrp is-end" });
+            og.createSpan({ cls: "vls-slabel", text: "Default" });
             const opens = og.createEl("select", { cls: "dropdown", attr: { "aria-label": "The theme the design opens in (its theme in _doc.json): the editor shows it first, an agent builds it as the default" } });
             opens.createEl("option", { value: "", text: "Obsidian" });
             if (hasAuto(d)) opens.createEl("option", { value: "auto", text: "Auto (light / dark)" });
@@ -705,187 +853,195 @@ class VellumSettings extends PluginSettingTab {
             opens.value = d.theme && (d.theme === "auto" ? hasAuto(d) : d.theme in themes) ? d.theme : "";
             opens.addEventListener("change", () => { if (opens.value) d.theme = opens.value; else delete d.theme; save(false); });
         }
-        // Obsidian's chip: every app's colours, set under Every app
+        this.paintDemo(demo, docColours(d, part || undefined));
+        // Obsidian's chip: every app's colours, set under Every design
         if (!part) {
-            const cb = co.createDiv({ cls: "vls-colbar" });
-            if (og.childElementCount) cb.appendChild(og);
-            cb.createSpan({ text: "Set under Every design. + adds a theme." });
-            const g = co.createDiv({ cls: "vls-groups" }).createDiv({ cls: "vls-group" });
-            const look = docColours(d);
+            const look = docColours(d), body = getComputedStyle(activeDocument.body);
             for (const name of this.screenOrder(Object.keys(s.colors))) {
-                const r = g.createDiv({ cls: "vls-colour is-fixed" });
-                r.createDiv({ cls: "vls-cname" }).createDiv({ cls: "vls-cn", text: name });
-                const f = r.createDiv({ cls: "vls-cf" });
-                const ch = f.createSpan({ cls: "vls-chip" }).createSpan();
-                ch.style.background = (look[name] ?? s.colors[name]).replace(/var\((--[\w-]+)[^)]*\)/g, (_, v: string) => getComputedStyle(activeDocument.body).getPropertyValue(v).trim());
-                f.createSpan({ cls: "vls-cv", text: look[name] ?? (s.colors[name] === DEFAULTS.colors[name] ? "Obsidian" : s.colors[name]) });
+                const r = co.createDiv({ cls: "vls-crow is-fixed" }), main = r.createDiv({ cls: "vls-cmain" }), own = look[name] ?? s.colors[name];
+                main.createSpan({ cls: "vls-chip" }).createSpan().style.background = own.replace(/var\((--[\w-]+)[^)]*\)/g, (_, v: string) => body.getPropertyValue(v).trim());
+                main.createSpan({ cls: "vls-cword", text: COLOUR_WORDS[name] ?? name }); main.createSpan({ cls: "vls-cid", text: name in COLOUR_WORDS ? name : "" });
+                main.createSpan({ cls: "vls-cval", text: own === DEFAULTS.colors[name] ? "From Obsidian" : own });
             }
+            this.lookFoot(foot, "These are set for every design. Press + for a theme of this design's own.");
             return;
         }
         // a theme's colours: unset ones come from Obsidian's chip
         const pal = (): Record<string, string> => (d.themes![part] ??= {});
-        const changed = () => { for (const f of this.syncs) f(); save(false); };
+        const changed = () => { for (const f of this.syncs) f(); this.paintDemo(demo, docColours(d, part)); save(false); };
         const own = [...new Set([...Object.keys(d.colors ?? {}), ...names.flatMap((n) => Object.keys(themes[n]))])].filter((n) => !(n in s.colors));
         const list: Swatch[] = this.screenOrder([...Object.keys(s.colors), ...own]).map((name) => ({
             key: `s-${name}`, name, follow: s.colors[name],
             get: () => pal()[name], set: (v) => { if (v) pal()[name] = v; else delete pal()[name]; },
             ...(name in s.colors ? {} : { drop: () => { for (const t of names) delete themes[t][name]; save(false); } }),
         }));
-        this.swatches(co, "", [["", [["", list]]]], [["s-text", "s-paper", 4.5, "paper"], ["s-dim", "s-paper", 3, "paper"]], changed, demo, "Obsidian");
-        if (og.childElementCount) co.querySelector(".vls-colbar")?.prepend(og);
-        this.addName(co, (n) => n in s.colors || n in pal(), (n) => { for (const t of names) themes[t][n] = "#888888"; save(false); });
+        this.colourRows(co, list, changed, demo); this.followAll(head, list, changed);
+        this.addColour(co, (n) => n in s.colors || n in pal(), (n) => { for (const t of names) themes[t][n] = "#888888"; save(false); });
+        this.lookFoot(foot, `Only ${this.appDir.split("/").pop()}'s ${part} theme.`);
     }
-    // fonts (General → Fonts): a sample in the font, the name, its CSS value
+    // a page's title with the way back to its tab
+    subHead(c: HTMLElement, back: string, title: string) {
+        const h = c.createDiv({ cls: "vls-subh" }), b = h.createEl("button", { attr: { "aria-label": `Back to ${back}` } });
+        setIcon(b.createSpan(), "arrow-left"); b.createSpan({ text: back });
+        b.addEventListener("click", () => { this.sub = ""; this.display(); });
+        h.createDiv({ cls: "vls-subt", text: title });
+    }
+    // General → Fonts: a sample in the font, the name screens use, its CSS value
     fonts(c: HTMLElement) {
-        const s = this.plugin.settings;
-        c.createDiv({ cls: "vls-intro", text: "Follow Obsidian until changed." });
-        const fo = this.card(c, "Fonts", `${Object.keys(s.fonts).length} named`);
-        const fl = fo.createDiv({ cls: "vls-tokens" });
+        const s = this.plugin.settings, fl = this.card(c);
         for (const name of Object.keys(s.fonts)) {
-            const t = fl.createDiv({ cls: "vls-token" });
-            const aa = t.createDiv({ cls: "vls-aa", text: "Aa" });
+            const t = fl.createDiv({ cls: "vls-token" }), aa = t.createDiv({ cls: "vls-aa", text: "Aa" });
             aa.style.fontFamily = s.fonts[name];
             t.createDiv({ cls: "vls-tname", text: name });
-            this.input(t, s.fonts[name], (v) => { s.fonts[name] = v.trim(); aa.style.fontFamily = v; this.queueLook(); }, { cls: "is-mono" });
-            t.createDiv();
+            this.input(t, s.fonts[name], (v) => { s.fonts[name] = v.trim(); aa.style.fontFamily = v; this.queueLook(); }, { cls: "is-mono", label: `The font ${name}` });
         }
+        const foot = c.createDiv({ cls: "vls-foot" });
+        this.lookFoot(foot, "They follow Obsidian until changed."); this.resetLook(foot);
+    }
+    general(c: HTMLElement) {
+        const s = this.plugin.settings, ed = s.edit;
+        const d = this.card(c, "Designs");
+        const home = this.input(this.row(d, "Designs Folder", "Each design is a folder in it", "folder-open", "New designs go here, and a block in a note finds one by its name (design: Name). A design in another folder works too: src: path/to/folder in the block. Changing this moves no files."), s.home, (v) => { s.home = v.trim().replace(/^\/+|\/+$/g, "") || DEFAULTS.home; this.save(); }, { placeholder: DEFAULTS.home });
+        new FolderHint(this.app, home);
+        const oc = this.row(d, "Ribbon Button Opens", "", "mouse-pointer-click"), op = this.by(oc.createEl("select", { cls: "dropdown" }), oc);
+        const list = this.plugin.appFolders().map((f) => f.path).sort((a, b) => a.localeCompare(b)), base = `${normalizePath(s.home)}/`;
+        op.createEl("option", { value: "last", text: "Last used" }); op.createEl("option", { value: "ask", text: "Ask each time" });
+        for (const p of list) op.createEl("option", { value: p, text: p.startsWith(base) ? p.slice(base.length) : p });
+        op.value = s.opens === "ask" || list.includes(s.opens) ? s.opens : "last";
+        op.addEventListener("change", () => { s.opens = op.value; this.save(); });
+        const e = this.card(c, "Editing");
+        this.num(this.row(e, "Drag Step", "How far one notch moves. Shift: ×10", "move"), ed.arrow, "pt", (n) => { ed.arrow = n; this.save(); }, { min: 0.01, max: 1000, whole: false });
+        this.toggle(this.row(e, "Drag Numbers", "Hold, then drag. A click still types", "hand", "Hold a number box, then drag up or down."), ed.hold, (v) => { ed.hold = v; this.save(); });
+        this.num(this.row(e, "Label Size", "Names over blocks, tags in the Map", "tag", "In pixels on the monitor: the name tag over a block and the size label under it at any zoom; the Mock, From the agent and Not built tags in the Map when zoomed in (zoomed out, they shrink with the screens; the screens' names zoom with them)."), ed.labelSize, "px", (n) => { ed.labelSize = n; this.save(); refreshLook(); }, { min: 8, max: 24 });
+        const n = this.card(c, "Notes");
+        this.num(this.row(n, "Text Size", "Notes and area names", "baseline", "In points on the screen, when a mark sets none: at 100 % zoom a pixel on the monitor. Marks zoom with the screen, as the Map's tags zoom with the Map."), ed.markSize, "pt", (v) => { ed.markSize = v; this.save(); refreshLook(); }, { min: 8, max: 40 });
+        this.num(this.row(n, "Width", "Auto: as wide as the words", "move-horizontal", "In points on the screen, when a note sets none. Empty: as wide as its words, up to 200."), ed.noteW || "", "pt", (v) => { ed.noteW = v; this.save(); refreshLook(); }, { min: 60, max: 600, empty: "Auto" });
+        this.toggle(this.row(n, "Keep Notes Apart", "Notes on top of each other move aside", "layers", "Notes whose text would overlap are shown one under the other, with a line to their pin. A text box dragged by hand stays where it is. Only how they show: the files keep where the notes were put."), ed.noteStack, (v) => { ed.noteStack = v; this.save(); refreshLook(); });
+        // who made a change, in History: the agent's name; an icon each, a Lucide name or a picture in the vault (a logo you
+        // keep there: Vellum ships none, and fetches nothing). Their colours: Editor Theme → Agent, Not built
+        const h = this.card(c, "Review");
+        this.input(this.row(h, "Agent's Name", "", "user", "What Review calls it: Claude, Codex, Gemini, or any name."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); refreshLook(); }, { placeholder: "The agent" });
+        const look = "Its icon in Review. Its colour: Editor Theme.";
+        this.icons(this.row(h, "Agent's Changes", "", "bot", look), ["bot", "sparkles", "wand", "terminal"], () => ed.agentIcon || "bot", (v) => { ed.agentIcon = v; this.save(); refreshLook(); });
+        this.icons(this.row(h, "Edits Not Built", "", "hammer", look), ["hammer", "pencil", "user", "construction"], () => ed.youIcon || "hammer", (v) => { ed.youIcon = v; this.save(); refreshLook(); });
+        const o = this.card(c, "Vellum"), same = Object.keys(s.fonts).every((k) => s.fonts[k] === DEFAULTS.fonts[k]);
+        this.opens(this.row(o, "Fonts", "", "type"), same ? "As Obsidian" : "Changed", "fonts");
+        this.toggle(this.row(o, "Show What's New", "Once, after each update", "sparkles"), s.news, (v) => { s.news = v; this.save(); });
+    }
+    // what the snapping and measure choices do, on two small pictures; returns their redraw, and a settings row that
+    // outlines what it changes there while the pointer is on it (its place too when that part is hidden)
+    snapPreview(c: HTMLElement) {
+        const s = this.plugin.settings, pv = c.createDiv({ cls: "vls-pv", attr: { "aria-hidden": "true" } });
+        const half = (icon: string, name: string) => { const h = pv.createDiv({ cls: "vls-pvh" }), t = h.createDiv({ cls: "vls-pvt" }); setIcon(t.createSpan(), icon); t.createSpan({ text: name }); return h.createDiv({ cls: "vls-pvs" }); };
+        const a = half("magnet", "Dragging"), dr = a.createDiv({ cls: "vls-pd" });
+        div(dr, "vls-pdb"); const drag = div(dr, "vls-pdd"); setIcon(drag.createSpan(), "mouse-pointer-2");
+        const lines = [div(dr, "vls-pdg"), div(dr, "vls-pdg is-r"), div(dr, "vls-pdn", "16")];
+        const b = half("ruler", "Measuring"), me = b.createDiv({ cls: "vls-pm" });
+        const rows = [["Green tea", "$4"], ["Oolong", ""]].map(([x, y]) => { const r = div(me, "vls-pmr"); r.createSpan({ text: x }); r.createSpan({ text: y }); return r; });
+        div(me, "vls-pmn is-l", "16"); div(me, "vls-pmn is-g", "12"); const far = div(me, "vls-pmf"); far.createSpan({ text: "98" });
+        const ring = (at: HTMLElement, use: string, cls = "") => at.createDiv({ cls: ("vls-ring " + cls).trim(), attr: { "data-use": use } });
+        ring(dr, "snap step", "is-drag"); ring(dr, "snap dist line", "is-l"); ring(dr, "snap line", "is-r"); ring(dr, "line", "is-n");
+        const edges = ring(dr, "to edges", "is-item");
+        ring(me, "area lines"); ring(me, "far", "is-far"); for (const r of rows) { ring(r, "frames lines"); ring(r, "content", "is-text"); }
+        const row = (use: string, ...o: Parameters<VellumSettings["row"]>) => {
+            const ctl = this.row(...o), r = ctl.parentElement!;
+            const lit = (on: boolean) => { pv.querySelectorAll(`[data-use~="${use}"]`).forEach((x) => x.toggleClass("is-lit", on)); edges.toggleClass("is-edges", on && use === "edges"); };
+            r.addEventListener("pointerenter", () => lit(true)); r.addEventListener("pointerleave", () => lit(false));
+            return ctl;
+        };
+        const paint = () => {
+            const sn = s.snap, ms = s.measure, on = sn.on && (sn.frame || sn.others);
+            drag.toggleClass("is-loose", !on); for (const l of lines) l.toggle(on && sn.guides);
+            const step = Math.max(4, ms.step || sn.grid), ink = "var(--interactive-accent)", mix = (n: number) => `color-mix(in srgb, ${ink} ${Math.round(n)}%, transparent)`, edge = mix(ms.strength);
+            const back = [ms.stripes !== "off" ? `repeating-linear-gradient(90deg, ${mix(ms.hatchS)} 0 ${ms.hatchW * 2}px, transparent ${ms.hatchW * 2}px ${(ms.hatchW + ms.hatch) * 2}px)` : "", ms.grid ? `repeating-linear-gradient(0deg, ${mix(14)} 0 1px, transparent 1px ${step * 2}px)` : "", ms.grid ? `repeating-linear-gradient(90deg, ${mix(14)} 0 1px, transparent 1px ${step * 2}px)` : ""].filter(Boolean);
+            me.setCssStyles({ border: `${ms.weight}px solid ${edge}`, backgroundImage: back.join(", ") || "none" });
+            for (const r of rows) { r.setCssStyles({ border: `${ms.weight}px ${ms.frames} ${edge}` }); r.querySelectorAll<HTMLElement>("span").forEach((x) => x.setCssStyles({ opacity: ms.content === "hide" ? "0" : ms.content === "dim" ? String(ms.dim / 100) : "1" })); }
+            far.toggle(ms.far !== "hide"); far.setCssStyles({ borderTopWidth: `${ms.weight}px`, borderColor: edge, opacity: ms.far === "faint" ? "0.45" : "1" });
+            // the edge lines, shown while the pointer is on their row
+            edges.empty(); for (const m of sn.margins.filter((n) => n < 110)) { edges.createDiv().setCssStyles({ left: `${m}px` }); edges.createDiv().setCssStyles({ right: `${m}px` }); }
+        };
+        return { paint, row };
+    }
+    snapping(c: HTMLElement, top: HTMLElement) {
+        const s = this.plugin.settings, sn = s.snap, ms = s.measure, { paint, row } = this.snapPreview(top), done = () => { this.save(); paint(); };
+        const sp = this.card(c, "Snapping");
+        this.toggle(row("snap", sp, "Snap", "Hold Alt to drag without it", "magnet", "Blocks and items snap to the lines near them. The magnet under the phone switches it too."), sn.on, (v) => { sn.on = v; rest.toggleClass("is-off", !v); done(); });
+        const rest = sp.createDiv({ cls: "vls-rest" + (sn.on ? "" : " is-off") });
+        const to = row("to", rest, "Snap To", "", "crosshair", "The frame: an item's block, or a block's screen and safe area.").createDiv({ cls: "vls-pair" });
+        for (const [k, text, icon] of [["frame", "Frame", "frame"], ["others", "Other Items", "layers"]] as const) {
+            const b = to.createEl("button"); setIcon(b.createSpan(), icon); b.createSpan({ text });
+            const lit = () => { b.toggleClass("is-on", sn[k]); b.setAttr("aria-pressed", String(sn[k])); }; lit();
+            b.addEventListener("click", () => { sn[k] = !sn[k]; lit(); done(); });
+        }
+        this.range(row("dist", rest, "Snap Distance", "", "ruler", "How near a line pulls, in screen pixels."), sn.dist, "px", (v) => { sn.dist = v; done(); }, 2, 16);
+        this.num(row("step", rest, "Free Step", "With no line near. 1: any place", "layout-grid", "Points a drag steps by when no line is near; Shift + arrow keys too."), sn.grid, "pt", (n) => { sn.grid = n; done(); }, { min: 1, max: 64 });
+        this.input(row("edges", rest, "Edge Lines", "Inside each edge, such as 16, 24", "square-dashed", "In points, with commas between."), sn.margins.join(", "), (v) => { sn.margins = v.split(/[,\s]+/).map(Number).filter((n) => n > 0 && n < 400); done(); }, { cls: "is-mono", placeholder: "None" });
+        this.toggle(row("line", rest, "Show Snap Line", "", "align-center-vertical"), sn.guides, (v) => { sn.guides = v; done(); });
+        // measure (M or Alt held, then a drag)
+        const mc = this.card(c, "Measure");
+        this.options(row("content", mc, "Content Under It", "", "eye", "Faded, the measures read first. Hidden: frames only."), [["show", "As It Is"], ["dim", "Faded"], ["hide", "Hidden"]], () => ms.content, (v) => { ms.content = v; done(); });
+        this.options(row("lines", mc, "Lines", "", "minus", "Their width on the monitor. Their colour: Editor Theme → Measure."), [["1", "Thin"], ["1.5", "Normal"], ["2.5", "Bold"]], () => String(ms.weight) as "1" | "1.5" | "2.5", (v) => { ms.weight = Number(v); done(); });
+        this.options(row("area", mc, "Stripes", "", "hash", "In the blocks' empty space."), [["off", "None"], ["light", "Light"], ["strong", "Strong"]], () => ms.stripes, (v) => { ms.stripes = v; if (v === "light" || v === "strong") Object.assign(ms, STRIPES[v]); done(); });
+        this.options(row("far", mc, "Long Distances", "", "move-horizontal", "More room than spacing, such as a short text's line to the far edge."), [["faint", "Faded"], ["hide", "Hidden"]], () => ms.far, (v) => { ms.far = v; done(); });
+        this.toggle(row("area", mc, "Show The Grid", "", "layout-grid", "Its step is Free Step. Hidden when zoomed out too far to read."), ms.grid, (v) => { ms.grid = v; done(); });
+        this.opens(row("area", mc, "Advanced", "", "settings-2"), "Exact Numbers", "measure");
+        paint();
+    }
+    // Snapping & Measure → Exact Numbers: the numbers behind measure's choices
+    exact(c: HTMLElement, top: HTMLElement) {
+        const s = this.plugin.settings, ms = s.measure, { paint, row } = this.snapPreview(top), done = () => { this.save(); paint(); }, box = this.card(c);
+        const slide = (use: string, name: string, desc: string, icon: string, unit: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void) => this.range(row(use, box, name, desc, icon), get(), unit, (v) => { set(v); done(); }, min, max, step);
+        const stripe = (v: () => void) => { v(); if (ms.stripes !== "off") ms.stripes = "custom"; };
+        slide("content", "Faded Content", "How much of it shows", "sun-dim", "%", 10, 90, 5, () => ms.dim, (v) => { ms.dim = v; });
+        this.options(row("frames", box, "Frames", "Around blocks and items", "square-dashed", "The area's own edge stays dashed."), [["dashed", "Dashed"], ["solid", "Solid"]], () => ms.frames, (v) => { ms.frames = v; done(); });
+        slide("lines", "Line Strength", "How solid the lines are", "contrast", "%", 20, 100, 5, () => ms.strength, (v) => { ms.strength = v; });
+        slide("area", "Stripe Gap", "Space between stripes", "hash", "px", 2, 16, 1, () => ms.hatch, (v) => stripe(() => { ms.hatch = v; }));
+        slide("area", "Stripe Width", "Each stripe", "minus", "px", 0.5, 4, 0.5, () => ms.hatchW, (v) => stripe(() => { ms.hatchW = v; }));
+        slide("area", "Stripe Strength", "How solid the stripes are", "contrast", "%", 5, 80, 5, () => ms.hatchS, (v) => stripe(() => { ms.hatchS = v; }));
+        this.num(row("area", box, "Grid Step", "Empty: as Free Step", "layout-grid"), ms.step || "", "pt", (n) => { ms.step = n; done(); }, { min: 1, max: 64, empty: String(s.snap.grid) });
+        slide("far", "Long From", "Share of the block", "move-horizontal", "%", 10, 60, 5, () => ms.farAt, (v) => { ms.farAt = v; });
+        const foot = c.createDiv({ cls: "vls-foot" }), back = foot.createEl("button", { cls: "vls-follow is-end" });
+        setIcon(back.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); back.createSpan({ text: "Back To Defaults" });
+        back.addEventListener("click", () => { Object.assign(ms, MEASURE_DEFAULT); this.save(); this.display(); });
+        paint();
     }
     display() {
-        const root = this.containerEl, s = this.plugin.settings;
-        this.pickerOff?.(); this.syncs = [];
+        const root = this.containerEl;
+        this.pickerOff?.(); this.syncs = []; this.names = 0;
         root.empty(); root.addClass("vl-settings", "vls-split");
         const tab = this.tab();
         this.tabBar(root, tab);
-        // the tab's own part scrolls, under the tiles; it reaches the pane's right and bottom edge through the pane's
+        // the tab's own part scrolls, under the tabs; it reaches the pane's right and bottom edge through the pane's
         // padding (whatever Obsidian or a theme makes it), so its scrollbar sits where the pane's would
         // (the first time the pane opens it is not on the page yet and has no padding to read: read it again once it is)
-        const pads = () => { const pad = root.win.getComputedStyle(root); root.setCssProps({ "--vls-pr": pad.paddingRight, "--vls-pb": pad.paddingBottom }); };
-        pads(); root.win.requestAnimationFrame(pads);
         const c = root.createDiv({ cls: "vls-scroll" });
-        const bar = root.querySelector(".vls-tabs");
-        c.addEventListener("scroll", () => bar?.toggleClass("is-stuck", c.scrollTop > 2), { passive: true });
-        let part = "";
-        if (tab === "general") {
-            // General's parts as tabs of their own, one shown
-            part = this.subTabs(c, "vellum:setgeneral", [["screens", "Designs", "folder-open"], ["editing", "Editing", "mouse-pointer-2"], ["fonts", "Fonts", "type"], ["updates", "Updates", "sparkles"]]);
-            if (part === "screens") {
-                const sc = this.card(c, "");
-                this.input(this.row(sc, "Designs folder", "Where your designs live, a folder each.", "folder-open", "New designs go here, and a block in a note finds one by its name (design: Name). A design in another folder works too: src: path/to/folder in the block. Changing this moves no files."), s.home, (v) => { s.home = v.trim().replace(/^\/+|\/+$/g, "") || DEFAULTS.home; this.save(); }, { placeholder: DEFAULTS.home });
-                const op = this.row(sc, "Ribbon button opens", "The design you used last, a list, or one design.", "mouse-pointer-click").createEl("select", { cls: "dropdown", attr: { "aria-label": "What the ribbon button opens" } });
-                const list = this.plugin.appFolders().map((f) => f.path).sort((a, b) => a.localeCompare(b)), base = `${normalizePath(s.home)}/`;
-                op.createEl("option", { value: "last", text: "Last used" }); op.createEl("option", { value: "ask", text: "Ask each time" });
-                for (const p of list) op.createEl("option", { value: p, text: p.startsWith(base) ? p.slice(base.length) : p });
-                op.value = s.opens === "ask" || list.includes(s.opens) ? s.opens : "last";
-                op.addEventListener("change", () => { s.opens = op.value; this.save(); });
-            } else if (part === "editing") {
-                // number boxes, marks
-                const ed = s.edit;
-                const eg = this.card(c, "");
-                this.input(this.row(eg, "Drag step", "Per notch of a drag. Shift: ×10.", "move"), String(ed.arrow), (v) => { const n = Number(v); if (n > 0 && n <= 1000) { ed.arrow = n; this.save(); } }, { cls: "is-num", type: "number" });
-                this.input(this.row(eg, "Mark text size", "Notes and area names, in px.", "baseline", "In points on the screen, when a mark sets none: at 100 % zoom a pixel on the monitor. Marks zoom with the screen, as the Map's tags zoom with the Map."), String(ed.markSize), (v) => { const n = Math.round(Number(v)); if (n >= 8 && n <= 40) { ed.markSize = n; this.save(); refreshLook(); } }, { cls: "is-num", type: "number" });
-                this.input(this.row(eg, "Label size", "Block names, sizes, Map tags, in px.", "tag", "In pixels on the monitor: the name tag over a block and the size label under it at any zoom; the Mock, From the agent and Not built tags in the Map when zoomed in (zoomed out, they shrink with the screens; the screens' names zoom with them)."), String(ed.labelSize), (v) => { const n = Math.round(Number(v)); if (n >= 8 && n <= 24) { ed.labelSize = n; this.save(); refreshLook(); } }, { cls: "is-num", type: "number" });
-                this.input(this.row(eg, "Note width", "Empty: as wide as its text.", "sticky-note", "In points on the screen, when a note sets none. Empty or 0: as wide as its text, up to 200."), ed.noteW ? String(ed.noteW) : "", (v) => { const n = Math.round(Number(v || 0)); if (n === 0 || (n >= 60 && n <= 600)) { ed.noteW = n; this.save(); refreshLook(); } }, { cls: "is-num", type: "number", placeholder: "Auto" });
-                new ToggleComponent(this.row(eg, "Notes avoid each other", "Overlapping notes move apart.", "layers", "Notes whose text would overlap are shown one under the other, with a line to their pin. A text box dragged by hand stays where it is. Only how they show: the files keep where the notes were put.")).setValue(ed.noteStack).onChange((v) => { ed.noteStack = v; this.save(); refreshLook(); });
-                // who made a change, in History: the agent's name; an icon each, a Lucide name or a picture in the vault (a logo
-                // you keep there: Vellum ships none, and fetches nothing). Their colours: Editor theme → Agent, You
-                this.input(this.row(eg, "Agent name", "What History calls it.", "bot", "Claude, Codex, Gemini… Empty: \"The agent\"."), ed.agentName, (v) => { ed.agentName = v.trim(); this.save(); }, { cls: "is-short", placeholder: "The agent" });
-                for (const [k, name, desc, def] of [["agentIcon", "Agent icon", "Its changes, in History.", "bot"], ["youIcon", "Not built icon", "Screens to build, in History.", "hammer"]] as const) {
-                    const row = this.row(eg, name, desc, "image", "A Lucide icon name (lucide.dev: bot, sparkles, user…), or a picture in this vault (an .svg or .png path, such as a logo you keep there). Its colour: Editor theme → Agent or Not built.");
-                    const pv = row.createSpan({ cls: "vls-iconpv" });
-                    const show = () => {
-                        pv.empty(); const v = ed[k] || def;
-                        if (/\.(svg|png|jpe?g|webp|gif)$/i.test(v) && !/^[a-z]+:/i.test(v)) { pv.createEl("img", { attr: { src: pictureUrl(v), alt: "" } }); return; }
-                        setIcon(pv, v); if (!pv.querySelector("svg")) pv.setText("?");
-                    };
-                    this.input(row, ed[k], (v) => { ed[k] = v.trim() || def; this.save(); show(); }, { cls: "is-short", placeholder: def });
-                    show();
-                }
-                new ToggleComponent(this.row(eg, "Hold and drag", "Hold a number, drag to change.", "hand", "Hold a number box, then drag up or down. A click types the value.")).setValue(ed.hold).onChange((v) => { ed.hold = v; this.save(); });
-            } else if (part === "fonts") {
-                this.fonts(c);
-            } else {
-                const up = this.card(c, "");
-                new ToggleComponent(this.row(up, "Show what's new", "Once, after each update.", "sparkles")).setValue(s.news).onChange((v) => { s.news = v; this.save(); });
-            }
-        } else if (tab === "snapping") {
-            const sn = s.snap, sp = this.card(c, "");
-            const master = this.row(sp, "Snap while dragging", "Alt during a drag: off.", "magnet", "Blocks and items snap to the lines near them. The magnet under the phone switches it too.");
-            const rest = sp.createDiv({ cls: "vls-group" + (sn.on ? "" : " is-off") });
-            new ToggleComponent(master).setValue(sn.on).onChange((v) => { sn.on = v; rest.toggleClass("is-off", !v); this.save(); });
-            const to = this.row(rest, "Snap to", "", "crosshair", "The frame: an item's block, or a block's screen and safe area.");
-            const pill = (text: string, on: () => boolean, flip: () => void, icon = "") => {
-                const b = to.createEl("button", { cls: "vls-pill" + (on() ? " is-on" : "") });
-                if (icon) setIcon(b.createSpan({ cls: "vls-tabi" }), icon);
-                b.createSpan({ text });
-                b.addEventListener("click", () => { flip(); b.toggleClass("is-on", on()); this.save(); });
-            };
-            pill("The frame", () => sn.frame, () => { sn.frame = !sn.frame; }, "frame");
-            pill("Other items", () => sn.others, () => { sn.others = !sn.others; }, "layers");
-            const di = this.row(rest, "Distance", "How near a line pulls.", "ruler", "In screen pixels.");
-            new SliderComponent(di).setLimits(2, 16, 1).setValue(sn.dist).setDynamicTooltip().onChange((v) => { sn.dist = v; this.save(); });   // Obsidian shows its value
-            this.input(this.row(rest, "Grid", "Step with no line near. 1: free.", "layout-grid", "Points a drag steps by when no line is near; Shift + arrow keys too."), String(sn.grid), (v) => { const n = Math.round(Number(v)); if (n >= 1 && n <= 64) { sn.grid = n; this.save(); } }, { cls: "is-num", type: "number" });
-            this.input(this.row(rest, "Margins", "Lines inside each edge.", "square-dashed", "Comma separated, in points."), sn.margins.join(", "), (v) => { sn.margins = v.split(/[,\s]+/).map(Number).filter((n) => n > 0 && n < 400); this.save(); }, { cls: "is-short", placeholder: "16, 24" });
-            new ToggleComponent(this.row(rest, "Guide lines", "Show the line snapped to.", "align-center-vertical")).setValue(sn.guides).onChange((v) => { sn.guides = v; this.save(); });
-        } else if (tab === "measure") {
-            // measure (M or Alt held, then a drag): five choices, each a row of words
-            const ms = s.measure, mc = this.card(c, "");
-            // a choice in words; returns a redraw of which is lit (a change made elsewhere: none, when custom)
-            const pick = <T extends string>(ctl: HTMLElement, opts: [T, string][], get: () => T, set: (v: T) => void) => {
-                const lit = () => bs.forEach((x, i) => x.toggleClass("is-on", opts[i][0] === get()));
-                const bs = opts.map(([v, text]) => {
-                    const b = ctl.createEl("button", { cls: "vls-pill", text });
-                    b.addEventListener("click", () => { set(v); lit(); this.save(); });
-                    return b;
-                });
-                lit();
-                return lit;
-            };
-            pick(this.row(mc, "Content", "Under the area.", "eye", "Dim: faded, so the measures read first. Hide: frames only."), [["show", "As is"], ["dim", "Dim"], ["hide", "Hide"]], () => ms.content, (v) => { ms.content = v; });
-            pick(this.row(mc, "Lines", "Frames, edges, gaps.", "minus", "Their width on the monitor. Their colour: Editor theme → Measure."), [["1", "Thin"], ["1.5", "Normal"], ["2.5", "Bold"]], () => String(ms.weight) as "1" | "1.5" | "2.5", (v) => { ms.weight = Number(v); });
-            const stripesLit = pick(this.row(mc, "Stripes", "In the blocks' empty space.", "hash"), [["off", "Off"], ["light", "Light"], ["strong", "Strong"]], () => ms.stripes, (v) => {
-                ms.stripes = v; if (v === "light" || v === "strong") { Object.assign(ms, STRIPES[v]); this.save(); this.display(); }   // Advanced shows the new numbers
-            });
-            pick(this.row(mc, "Grid", "The snapping grid, in the area.", "layout-grid", "Its step is Snapping → Grid. Hidden when zoomed out too far to read."), [["off", "Off"], ["on", "On"]], () => (ms.grid ? "on" : "off"), (v) => { ms.grid = v === "on"; });
-            pick(this.row(mc, "Far distances", "More room than spacing.", "move-horizontal", "Past a share of their block (Advanced → Far from), such as a short text's line to the far edge."), [["faint", "Faint"], ["hide", "Hide"]], () => ms.far, (v) => { ms.far = v; });
-            // Advanced: the numbers behind the choices above, folded until opened (kept on the device)
-            const ADV = "vellum:measureAdv";
-            let open = false; try { open = getLocal(ADV) === "1"; } catch { /* */ }
-            const adv = c.createDiv({ cls: "vls-card vls-fold" + (open ? " is-open" : "") });
-            const head = adv.createEl("button", { cls: "vls-head vls-foldhead", attr: { "aria-expanded": String(open) } });
-            setIcon(head.createSpan({ cls: "vls-foldi" }), "chevron-right");
-            head.createSpan({ cls: "vls-title", text: "Advanced" });
-            head.createSpan({ cls: "vls-sum", text: "The numbers behind the choices" });
-            head.addEventListener("click", () => { open = !open; adv.toggleClass("is-open", open); head.setAttr("aria-expanded", String(open)); try { setLocal(ADV, open ? "1" : "0"); } catch { /* */ } });
-            const ab = adv.createDiv({ cls: "vls-body" });
-            const slide = (name: string, desc: string, icon: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void) =>
-                new SliderComponent(this.row(ab, name, desc, icon)).setLimits(min, max, step).setValue(get()).setDynamicTooltip().onChange((v) => { set(v); this.save(); });
-            slide("Dim to", "How much of the content shows, %.", "sun-dim", 10, 90, 5, () => ms.dim, (v) => { ms.dim = v; });
-            pick(this.row(ab, "Frames", "Around blocks and items.", "square-dashed", "The area's own edge stays dashed."), [["dashed", "Dashed"], ["solid", "Solid"]], () => ms.frames, (v) => { ms.frames = v; });
-            slide("Line strength", "How solid the lines are, %.", "contrast", 20, 100, 5, () => ms.strength, (v) => { ms.strength = v; });
-            const stripe = (v: () => void) => { v(); if (ms.stripes !== "off") { ms.stripes = "custom"; stripesLit(); } };
-            slide("Stripe gap", "Space between stripes, px.", "hash", 2, 16, 1, () => ms.hatch, (v) => stripe(() => { ms.hatch = v; }));
-            slide("Stripe width", "Each stripe, px.", "minus", 0.5, 4, 0.5, () => ms.hatchW, (v) => stripe(() => { ms.hatchW = v; }));
-            slide("Stripe strength", "How solid the stripes are, %.", "contrast", 5, 80, 5, () => ms.hatchS, (v) => stripe(() => { ms.hatchS = v; }));
-            this.input(this.row(ab, "Grid step", "In points. Empty: Snapping → Grid.", "ruler"), ms.step ? String(ms.step) : "", (v) => { const n = Math.round(Number(v || 0)); if (n >= 0 && n <= 64) { ms.step = n; this.save(); } }, { cls: "is-num", type: "number", placeholder: String(s.snap.grid) });
-            slide("Far from", "Share of the block, %.", "move-horizontal", 10, 60, 5, () => ms.farAt, (v) => { ms.farAt = v; });
-            const back = ab.createDiv({ cls: "vls-row vls-advback" }).createEl("button", { cls: "vls-pill" });
-            setIcon(back.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); back.createSpan({ text: "Back to the defaults" });
-            back.addEventListener("click", () => { Object.assign(ms, MEASURE_DEFAULT); this.save(); this.display(); });
-        } else if (tab === "keys") {
-            this.keys(c);
-        } else if (tab === "editor") {
-            this.editorTheme(c);
-        } else if (tab === "screens") {
-            this.screenColours(c);
-        }
-        if ((tab === "general" && part !== "fonts") || tab === "snapping" || tab === "measure" || tab === "editor" || (tab === "screens" && this.appDir)) return;   // (an app's own colours: not the settings' look; Editor theme: its own Reset and Follow Obsidian)
-        // back to the theme
-        const foot = c.createDiv({ cls: "vls-foot" });
-        foot.createSpan({ text: "Back to Obsidian's colours and fonts." });
-        const rb = foot.createEl("button", { cls: "mod-warning vls-follow" });
-        setIcon(rb.createSpan({ cls: "vls-tabi" }), "rotate-ccw"); rb.createSpan({ text: "Reset look" });
-        rb.addEventListener("click", () => { this.plugin.settings = { ...structuredClone(DEFAULTS), home: s.home, opens: s.opens, folder: s.folder, snap: s.snap, measure: s.measure, edit: s.edit }; this.queueLook(); this.display(); });
+        const pads = () => { const pad = root.win.getComputedStyle(root); root.setCssProps({ "--vls-pr": pad.paddingRight, "--vls-pb": pad.paddingBottom, "--vls-sb": `${c.offsetWidth - c.clientWidth}px` }); };
+        pads(); root.win.requestAnimationFrame(pads);
+        // what stays in view over the part that scrolls (Snapping & Measure: its preview)
+        const still = () => { const e = root.createDiv({ cls: "vls-still" }); root.insertBefore(e, c); return e; };
+        if (tab === "general" && this.sub === "fonts") { this.subHead(c, "General", "Fonts"); this.fonts(c); }
+        else if (tab === "snapping" && this.sub === "measure") { const top = still(); this.subHead(top, "Snapping & Measure", "Exact Numbers"); this.exact(c, top); }
+        else if (tab === "general") this.general(c);
+        else if (tab === "snapping") this.snapping(c, still());
+        else if (tab === "keys") this.keys(c);
+        else if (tab === "screens") this.screenColours(c);
+        else this.editorTheme(c);
     }
+}
+// the vault's folders, offered under the designs folder's field
+class FolderHint extends AbstractInputSuggest<TFolder> {
+    constructor(app: App, readonly el: HTMLInputElement) { super(app, el); }
+    getSuggestions(q: string) { const w = q.toLowerCase(); return this.app.vault.getAllLoadedFiles().filter((f): f is TFolder => f instanceof TFolder && f.path !== "/" && f.path.toLowerCase().includes(w)).slice(0, 50); }
+    renderSuggestion(f: TFolder, el: HTMLElement) { el.setText(f.path); }
+    selectSuggestion(f: TFolder) { this.el.value = f.path; this.el.dispatchEvent(new Event("input")); this.close(); }
+}
+// every icon Obsidian has, and the vault's pictures (a logo kept there), typed to find
+class IconPick extends FuzzySuggestModal<string> {
+    constructor(app: App, readonly pick: (v: string) => void) { super(app); this.setPlaceholder("An icon, or a picture in this vault"); this.modalEl.addClass("vls-iconpick"); }
+    getItems() { return [...new Set(getIconIds().map((n) => n.replace(/^lucide-/, "")))].sort().concat(this.app.vault.getFiles().map((f) => f.path).filter(isPicture)); }
+    getItemText(v: string) { return v; }
+    renderSuggestion(m: FuzzyMatch<string>, el: HTMLElement) { drawIcon(el.createSpan({ cls: "vls-iconpv" }), m.item); el.createSpan({ text: m.item }); }
+    onChooseItem(v: string) { this.pick(v); }
 }
 const div = (p: HTMLElement, cls: string, text = "", use = "") => { const e = p.createDiv({ cls }); if (text) e.setText(text); if (use) e.setAttr("data-use", use); return e; };
 // a row of a colour list. get: undefined while it follows Obsidian; drop: a colour of the user's, removable
@@ -902,18 +1058,68 @@ class FolderPick extends FuzzySuggestModal<TFolder> {
     getItemText(f: TFolder) { return this.base && f.path.startsWith(this.base) ? f.path.slice(this.base.length) : f.path; }
     onChooseItem(f: TFolder) { this.pick(f); }
 }
-// the name of a new design
+// a new design: its name, and what it is made for (a kind, then a device or a size of that kind; the last one used is offered)
+type Made = "phone" | "tablet" | "window";
+const OTHER = "other", LAST_DEVICE = "newDevice";
 class NewDesign extends Modal {
-    constructor(app: App, readonly home: string, readonly make: (name: string) => void) { super(app); }
+    constructor(app: App, readonly home: string, readonly make: (name: string, device: string) => void) { super(app); }
     onOpen() {
-        this.titleEl.setText("New design");
-        const row = this.contentEl.createDiv({ cls: "vls-add" }), i = row.createEl("input", { type: "text", attr: { placeholder: "Name", "aria-label": "Name of the new design" } }), b = row.createEl("button", { cls: "mod-cta", text: "Create" });
-        const note = this.contentEl.createDiv({ cls: "vls-intro" }), name = () => i.value.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
+        const { contentEl: c, modalEl } = this;
+        modalEl.addClass("vl-newd"); this.setTitle("New Design");
+        const i = c.createEl("input", { type: "text", attr: { placeholder: "Name", "aria-label": "Name of the new design" } }), where = c.createDiv({ cls: "vl-newdwhere" });
+        const name = () => i.value.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
         const taken = () => !!this.app.vault.getAbstractFileByPath(normalizePath(`${this.home}/${name()}`));
-        const show = () => { const n = name(); b.disabled = !n || taken(); note.setText(!n ? `A folder in ${this.home}` : taken() ? `${this.home}/${n} is there already` : `${this.home}/${n}, made on the first save`); };
-        const go = () => { if (b.disabled) return; const n = name(); this.close(); this.make(n); };
-        i.addEventListener("input", show); i.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); go(); } }); b.addEventListener("click", go);
-        show(); i.focus();
+        c.createDiv({ cls: "vl-newdh", text: "Made For" });
+        const last = deviceOf(getLocal(LAST_DEVICE) ?? "iphone-16-pro");
+        let kind: Made = last.kind === "web" ? "window" : last.kind;
+        const bar = c.createDiv({ cls: "vl-opts", attr: { role: "group", "aria-label": "Made for" } });
+        const tabs = ([["phone", "Phone", "smartphone"], ["tablet", "Tablet", "tablet"], ["window", "Window", "app-window"]] as [Made, string, string][]).map(([v, word, icon]) => {
+            const b = bar.createEl("button", { attr: { type: "button" } });
+            setIcon(b.createSpan(), icon); b.createSpan({ text: word });
+            b.addEventListener("click", () => { if (v !== kind) { kind = v; list(); show(); } });
+            return [v, b] as const;
+        });
+        const pick = c.createEl("select", { cls: "dropdown", attr: { "aria-label": "Device or size" } });
+        const size = c.createDiv({ cls: "vl-newdsize" }), side = (word: string, v: number) => size.createEl("input", { attr: { type: "number", min: "240", max: "2560", "aria-label": word, placeholder: word, value: String(v) } });
+        const wi = side("Width", last.w); size.createSpan({ text: "×" }); const hi = side("Height", last.h); size.createSpan({ text: "pt" });
+        // the devices or sizes of the kind, in their groups, then any other size
+        const list = () => {
+            pick.empty();
+            const rows: [string, string, string][] = kind === "phone" ? DEVICES.map((d) => [d.brand, d.name, d.id])
+                : SIZES.filter(([, , , , k]) => (k === "web" ? "window" : k) === kind).map(([g, n, w, h, k]) => [g, `${n} · ${w} × ${h}`, customDevice(w, h, k).id]);
+            const groups = new Map<string, HTMLElement>();
+            for (const [g, text, value] of rows) {
+                if (!groups.has(g)) groups.set(g, pick.createEl("optgroup", { attr: { label: g } }));
+                groups.get(g)!.createEl("option", { value, text });
+            }
+            pick.createEl("option", { value: OTHER, text: "Other Size" });
+            const mine = (last.kind === "web" ? "window" : last.kind) === kind;
+            pick.value = mine ? (rows.some(([, , v]) => v === last.id) ? last.id : OTHER) : kind === "phone" ? "iphone-16-pro" : rows[0][2];
+            for (const [v, b] of tabs) { b.toggleClass("is-on", v === kind); b.setAttr("aria-pressed", String(v === kind)); }
+        };
+        const foot = c.createDiv({ cls: "vl-newdfoot" }), ok = foot.createEl("button", { cls: "mod-cta", text: "Create" }), no = foot.createEl("button", { text: "Cancel" });
+        const device = () => {
+            if (pick.value !== OTHER) return pick.value;
+            const w = Math.round(Number(wi.value)), h = Math.round(Number(hi.value)), fits = (n: number) => n >= 240 && n <= 2560;
+            return fits(w) && fits(h) ? customDevice(w, h, last.kind === "web" && kind === "window" ? "web" : kind).id : "";
+        };
+        const show = () => {
+            const n = name(), there = !!n && taken(), other = pick.value === OTHER, bad = !device();
+            // the size is always in view (the device's own, dimmed), so nothing moves when it can be typed
+            for (const x of [wi, hi]) x.disabled = !other;
+            if (!other) { const d = deviceOf(pick.value); wi.value = String(d.w); hi.value = String(d.h); }
+            ok.disabled = !n || there || bad;
+            where.setText(there ? `${this.home}/${n} is there already` : bad ? "A width and a height of 240 to 2560" : `Saved in ${this.home}${n ? `/${n}` : ""}`);
+            where.toggleClass("is-bad", there || bad);
+        };
+        const go = () => { if (ok.disabled) return; const n = name(), d = device(); setLocal(LAST_DEVICE, d); this.close(); this.make(n, d); };
+        for (const el of [i, wi, hi]) {
+            el.addEventListener("input", show);
+            el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); go(); } });
+        }
+        pick.addEventListener("change", () => { show(); if (pick.value === OTHER) wi.focus(); });
+        ok.addEventListener("click", go); no.addEventListener("click", () => this.close());
+        list(); show(); i.focus();
     }
     onClose() { this.contentEl.empty(); }
 }

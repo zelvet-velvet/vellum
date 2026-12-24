@@ -24,12 +24,14 @@ GitHub runs check, lint and build on every PR (`.github/workflows/check.yml`). R
 | `src/store.ts` | A doc as a folder: one JSON per screen, plus `_doc.json` |
 | `src/render.ts` | Drawing blocks and items, shared by the note preview and the editor |
 | `src/editor.ts` | The editor: stage, map, side panels, number boxes, colours |
+| `src/export.ts` | Export: a drawn screen as a PNG, a design as one JSON file, and where they are saved |
 | `src/main.ts` | Plugin entry, settings tab |
 | `src/devices.ts` | Phone sizes and safe areas |
 | `scripts/convert-frames.py` | Turns rects drawn as frames into block looks and text boxes (dry run by default) |
 | `scripts/readme-art.py` | The README's pixel icons |
 | `scripts/readme-banner.py` | The README's banner (`assets/banner.svg`) |
 | `scripts/readme-nav.py` | The README's link row and the language and badge row under the banner: one-row tables of linked pictures (`assets/nav/`) |
+| `scripts/readme-cards.py` | Draws the README's cards (`assets/cards/`) from the screens they are designed on |
 | `scripts/cdp.mjs` | Drives a running Obsidian for tests and screenshots |
 | `scripts/ui-screens.mjs` | Captures Vellum's own windows from a running Obsidian as Vellum screens |
 | `scripts/shots/` | Helpers for the README's screenshots (see the `vl-readme-shots` skill) |

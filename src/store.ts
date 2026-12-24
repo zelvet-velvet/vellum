@@ -1,4 +1,6 @@
 import { App, normalizePath, TFile, TFolder } from "obsidian";
+import { deviceOf } from "./devices";
+import { getLocal, setLocal } from "./local";
 import { coloursOfDoc, Doc, frameOfDoc, insetsOf, Page, parseDoc, uid } from "./model";
 
 // A doc kept as a folder: one JSON file per screen (blocks one per line) and _doc.json (device, screen order). Small
@@ -26,6 +28,11 @@ export const figOf = (source: string): { screen?: string; bare?: boolean; map?: 
     return screen || mode === "show" || mode === "map" ? { screen, map: mode === "map", bare: off("toolbar"), noNames: off("names"), noLines: off("lines"), zoom, height, lock: /^(on|yes|true)$/i.test(line("lock") ?? "") } : null;
 };
 const DOC = "_doc.json";
+// the device a new design was made for, kept on this device until its first save writes it into _doc.json
+const startKey = (dir: string) => `start:${dir}`;
+export const startOn = (dir: string, device: string) => setLocal(startKey(dir), device);
+// made and not saved yet: it has no folder, and is not a deleted one
+export const isStarted = (dir: string) => !!getLocal(startKey(dir));
 // _before/: an agent's copy of a screen as it was before it changed it (the version the user last approved), waiting for
 // the user to keep the change (the copy goes) or undo it (the copy is put back). Never a screen of its own
 export const BEFORE = "_before";
@@ -45,7 +52,7 @@ export const pageText = (p: Page) => {
 };
 // a screen's file as Vellum writes it (an agent's own layout of the same screen is the same screen)
 const tidy = (text: string) => { const p = parseDoc(`{"pages": [${text}]}`).doc.pages[0]; return p ? pageText(p) : text; };
-const fileName = (name: string) => name.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "Screen";
+export const fileName = (name: string) => name.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "Screen";
 
 export class FolderStore {
     files = new Map<string, string>();   // page id → its file, as loaded or last saved
@@ -58,7 +65,7 @@ export class FolderStore {
         const folder = this.app.vault.getAbstractFileByPath(this.dir);
         this.files.clear();
         const id = this.dir.split("/").pop() || uid();
-        if (!(folder instanceof TFolder)) return { doc: { id, device: "iphone-16-pro", pages: [] } };
+        if (!(folder instanceof TFolder)) return { doc: { id, device: deviceOf(getLocal(startKey(this.dir)) ?? "iphone-16-pro").id, pages: [] } };
         let meta: { id?: string; device?: string; order?: string[]; safe?: unknown; safeLand?: unknown; radius?: unknown; bar?: unknown; colors?: unknown; themes?: unknown; theme?: unknown; build?: unknown } = {};
         const pages: Page[] = [], bad: string[] = [];
         for (const f of folder.children) {
@@ -99,6 +106,33 @@ export class FolderStore {
         frameOfDoc(meta, doc); coloursOfDoc(meta, doc);
         if (meta.build === true) doc.build = true;
         return { doc, error: bad.length ? `Not read (fix the JSON): ${bad.join(", ")}` : undefined };
+    }
+    // the last accept, revert or build, to be undone: the files it touched, as they were and as it left them (null: none)
+    last: { text: string; ids: string[]; files: { path: string; was: string; now: string | null }[] } | null = null;
+    private async textAt(path: string): Promise<string | null> {
+        const f = this.app.vault.getAbstractFileByPath(path);
+        try { return f instanceof TFile ? await this.app.vault.read(f) : null; } catch { return null; }
+    }
+    async recorded(text: string, ids: string[], paths: (string | undefined)[], act: () => Promise<void>): Promise<void> {
+        const files: { path: string; was: string; now: string | null }[] = [];
+        for (const path of paths) { const was = path ? await this.textAt(path) : null; if (path && was !== null) files.push({ path, was, now: null }); }
+        this.last = null; await act();
+        for (const f of files) f.now = await this.textAt(f.path);
+        if (files.length) this.last = { text, ids, files };
+    }
+    // false: one of the files changed since, so nothing is written over
+    async undoLast(): Promise<boolean> {
+        const l = this.last, v = this.app.vault; this.last = null; if (!l) return false;
+        for (const f of l.files) if ((await this.textAt(f.path)) !== f.now) return false;
+        this.ownUntil = Date.now() + 2000;
+        for (const { path, was } of l.files) {
+            const f = v.getAbstractFileByPath(path), dir = path.slice(0, path.lastIndexOf("/"));
+            if (f instanceof TFile) { await v.modify(f, was); continue; }
+            if (dir && !(v.getAbstractFileByPath(dir) instanceof TFolder)) await v.createFolder(dir);
+            await v.create(path, was);
+        }
+        this.ownUntil = Date.now() + 1500;
+        return true;
     }
     // the change to a screen kept: its copy goes
     async keep(id: string): Promise<void> {
@@ -211,7 +245,7 @@ export class FolderStore {
         const meta = JSON.stringify({ id: doc.id, device: doc.device, safe: doc.safe, safeLand: doc.safeLand, radius: doc.radius, bar: doc.bar, colors: doc.colors, themes: doc.themes, theme: doc.theme, build: doc.build || undefined, order: doc.pages.map((p) => p.id) }, null, 2) + "\n";
         const m = v.getAbstractFileByPath(`${this.dir}/${DOC}`);
         if (m instanceof TFile) { if ((await v.read(m)) !== meta) await v.modify(m, meta); }
-        else { await v.create(`${this.dir}/${DOC}`, meta); await storeHooks.newApp?.(this.dir).catch(() => { /* no guide: the app is saved all the same */ }); }
+        else { await v.create(`${this.dir}/${DOC}`, meta); setLocal(startKey(this.dir), null); await storeHooks.newApp?.(this.dir).catch(() => { /* no guide: the app is saved all the same */ }); }
         this.ownUntil = Date.now() + 1500;
     }
 }
