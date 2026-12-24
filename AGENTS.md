@@ -33,6 +33,7 @@ GitHub runs check, lint and build on every PR (`.github/workflows/check.yml`). R
 | `scripts/readme-nav.py` | The README's link row and the language and badge row under the banner: one-row tables of linked pictures (`assets/nav/`) |
 | `scripts/readme-cards.py` | Draws the README's cards (`assets/cards/`) from the screens they are designed on |
 | `scripts/cdp.mjs` | Drives a running Obsidian for tests and screenshots |
+| `scripts/ui-screens.mjs` | Captures Vellum's own windows from a running Obsidian as Vellum screens |
 | `scripts/shots/` | Helpers for the README's screenshots (see the `vl-readme-shots` skill) |
 
 ## Commands and skills
@@ -44,8 +45,12 @@ Commands are typed as `/cmd-*`. Task rules are skills in `.claude/skills/<name>/
 | `/cmd-release [version]` | `cmd-release` | Bump the version, push, tag, publish the GitHub release |
 | (the screen format, a change to `model.ts` or `store.ts`) | `vl-model` | Format rules that files and agents depend on |
 | (panels, controls, anything in the editor's UI) | `vl-ui` | The design rules, the panel system and decisions already made |
+| (a change to how a window, panel or settings tab looks; the editor's colours) | `vl-design` | Mock it in Vellum's own design, get it picked, build it, capture it again |
 | (seeing a change run in Obsidian) | `vl-test` | Testing and screenshots over remote debugging |
 | (a README image to add or retake) | `vl-readme-shots` | Which screen, what state, light screens, the agent demo |
+
+## Design first
+A new window or panel, or a new layout for one, starts as a `"mock": true` screen in Vellum's own design (kept in the maintainer's vault, its place in `AGENTS.local.md`; without it, mock in any vault). Build it only after the user picks it, then capture the real one over it. Small fixes go straight to code. Steps: the `vl-design` skill.
 
 ## Repo rules
 - Every change is a branch from an up-to-date `main`, one topic per branch: `feat/<name>`, `fix/<name>` or `docs/<name>`. Stage only the files of the change.
