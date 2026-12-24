@@ -69,13 +69,13 @@ For anything new, and for any part you change. Parts older than these rules are 
 - A button that can't be used now is dimmed, not hidden, so the row doesn't move. Hidden only where it can never work (no file picker on a phone).
 
 **Windows in the editor**
-- They open under (or beside) their button, one at a time. A click outside, Esc or the button again closes them.
+- They open under (or beside) their button, one at a time. A click outside, Esc or the button again closes them. Review is the exception: a window of its own (see the decisions below).
 - A title, a few faint words about what it covers, then ✕. The actions are in a foot under a line, always in view.
 - Choices are remembered on the device. They are not a change to the design: no undo step, no unsaved mark.
 
 **Colour**
 - Obsidian's variables only. The accent is for what is chosen, what is on and the main button, nothing else.
-- Mock, Changed and Edited keep their own colours everywhere, always with their word or icon beside them.
+- Mock, From the agent and Not built keep their own colours everywhere, always with their word or icon beside them.
 
 ## Decisions already made (the user tried the alternatives)
 - **Number boxes** copy the amount tiles from the ZeLedger app: hold 280 ms and drag up or down; a click types. No arrows, and a plain pointer on hover: the up-down cursor shows only while dragging. During the drag only the value and its bubble update, with one debounced redraw of the phone; the value is saved on release. Labels sit on top and values align right, so nothing is cut off.
