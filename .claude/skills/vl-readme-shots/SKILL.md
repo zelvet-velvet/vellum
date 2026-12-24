@@ -39,6 +39,8 @@ large words come out thin and wide: look at every card.
   card every screen is dimmed but the two being edited. On card 1
   the figure and the phone are dimmed; the website and the tablet are not. Things to
   compare get a bracket under them. The number is at the left, centred on what it marks.
+- **The panel behind things is dark blue (`#22242F`)**, so real windows stand out from it; only card 1, the editor itself, has
+  the editor's black. A screenshot with the black in it gets a recoloured copy (`…-blue.png`).
 - **Lock what the card stands on** (the belt picture, the stage, a dimming layer), each a block of its own, and the small
   shapes a mark is made of: a click then takes the phone, the words or the whole mark.
 - A speech bubble's tail points at who is speaking.
