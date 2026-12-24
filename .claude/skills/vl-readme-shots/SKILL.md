@@ -51,7 +51,10 @@ large words come out thin and wide: look at every card.
   shapes a mark is made of: a click then takes the phone, the words or the whole mark.
 - A speech bubble's tail points at who is speaking.
 
-`assets/editor.png` and `assets/map.png` are the pictures before the cards; older READMEs still show them.
+**The README shows the cards; the detail is folded** (`<details>`) under them. A new feature gets a line in a fold, not a new picture.
+
+The pictures from before the cards are no longer in the README, only in `assets/`: `editor.png`, `map.png`, `agent.png`, `overlay.png`, `show.png`
+and `screens/`. `measure.gif` is still used, in a fold. What follows is how they were taken, for when one is wanted again.
 
 ## The shots
 All dark Obsidian theme, light screens. Images in `assets/`, the same file names, both READMEs' captions updated.
