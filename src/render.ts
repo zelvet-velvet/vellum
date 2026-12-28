@@ -142,6 +142,9 @@ const lines = new WeakMap<Element, () => void>();
 const drawnEnds = new WeakMap<Item, [Pt, Pt]>();
 // where a drawn line's two ends are, in what holds it
 export const endsOf = (it: Item) => drawnEnds.get(it);
+// a line's middle handle: where it is drawn, the way it goes (a unit), and the bend it has now
+const drawnBends = new WeakMap<Item, { at: Pt; way: Pt; bend: number }>();
+export const bendOf = (it: Item) => drawnBends.get(it);
 // draw the lines in root now (after a change, before anything measures them)
 export const joinLines = (root: HTMLElement) => root.querySelectorAll(".is-drawn, .is-arc").forEach((el) => lines.get(el)?.());
 
@@ -169,6 +172,68 @@ const between = (a: Rect, b: Rect, ga: number, gb: number): [Pt, Pt] => {
     return (out[1].x - out[0].x) * (d.x - c.x) + (out[1].y - out[0].y) * (d.y - c.y) > 16 || (!ga && !gb) ? out : run(0, 0);
 };
 
+// an end of an elbow: its box, the room left there, and the way the line leaves it when it keeps to a side
+type Tie = { r: Rect; gap: number; way?: Pt };
+// an elbow between two ends: out of each, level or upright, with one piece between them that bend moves. An end with no side
+// of its own takes the one that faces the other. No way is looked for round other things
+const elbow = (a: Tie, b: Tie, bend: number): { pts: Pt[]; way?: Pt; at: number } => {
+    const p = mid(a.r), q = mid(b.r), sign = (v: number) => (v < 0 ? -1 : 1);
+    const apart = (x: boolean) => (x ? Math.max(b.r.L - a.r.L - a.r.W, a.r.L - b.r.L - b.r.W) : Math.max(b.r.T - a.r.T - a.r.H, a.r.T - b.r.T - b.r.H));
+    const face = (from: Pt, to: Pt, x: boolean): Pt => (x ? { x: sign(to.x - from.x), y: 0 } : { x: 0, y: sign(to.y - from.y) });
+    // the other end keeps to a side: face it when there is room ahead of it, else come in from across
+    const answer = (way: Pt, from: Pt, r: Rect, c: Pt): Pt => {
+        const ahead = way.x > 0 ? r.L - from.x : way.x < 0 ? from.x - r.L - r.W : way.y > 0 ? r.T - from.y : from.y - r.T - r.H;
+        return ahead > 8 ? { x: -way.x, y: -way.y } : face(c, from, !way.x);
+    };
+    const level = apart(true) >= apart(false), wa = a.way ?? (b.way ? answer(b.way, q, a.r, p) : face(p, q, level)), wb = b.way ?? (a.way ? answer(a.way, p, b.r, q) : face(q, p, level));
+    const out = (t: Tie, w: Pt): Pt => { const c = mid(t.r); return { x: c.x + w.x * (t.r.W / 2 + t.gap), y: c.y + w.y * (t.r.H / 2 + t.gap) }; };
+    const A = out(a, wa), B = out(b, wb);
+    if (!!wa.x !== !!wb.x) return { pts: [A, wa.x ? { x: B.x, y: A.y } : { x: A.x, y: B.y }, B], at: 0 };
+    // both leave the same way: the middle piece past the further one
+    const x = !!wa.x, u = x ? A.x : A.y, v = x ? B.x : B.y, s = x ? wa.x : wa.y, same = s === (x ? wb.x : wb.y), m = (same ? (s > 0 ? Math.max(u, v) + 20 : Math.min(u, v) - 20) : (u + v) / 2) + bend;
+    return { pts: x ? [A, { x: m, y: A.y }, { x: m, y: B.y }, B] : [A, { x: A.x, y: m }, { x: B.x, y: m }, B], way: x ? { x: 1, y: 0 } : { x: 0, y: 1 }, at: 1 };
+};
+// a line's pieces: straight, or bent towards c (a quadratic curve)
+type Piece = { a: Pt; b: Pt; c?: Pt };
+const lerp = (p: Pt, q: Pt, t: number): Pt => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+const onPiece = (p: Piece, t: number) => (p.c ? lerp(lerp(p.a, p.c, t), lerp(p.c, p.b, t), t) : lerp(p.a, p.b, t));
+const partOf = (p: Piece, t0: number, t1: number): Piece => ({ a: onPiece(p, t0), b: onPiece(p, t1), ...(p.c ? { c: lerp(lerp(p.a, p.c, t0), lerp(p.c, p.b, t0), t1) } : {}) });
+const long = (p: Piece) => { if (!p.c) return Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y); let l = 0, was = p.a; for (let i = 1; i <= 24; i++) { const q = onPiece(p, i / 24); l += Math.hypot(q.x - was.x, q.y - was.y); was = q; } return l; };
+// through these points, the corners rounded by r (no more than half of the piece at either side)
+const rounded = (pts: Pt[], r: number): Piece[] => {
+    const p = pts.filter((q, i) => !i || Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y) > 0.01), out: Piece[] = []; let from = p[0];
+    for (let i = 1; i < p.length - 1; i++) {
+        const la = long({ a: p[i - 1], b: p[i] }), lb = long({ a: p[i], b: p[i + 1] }), k = Math.min(r, la / 2, lb / 2);
+        if (k <= 0) { out.push({ a: from, b: p[i] }); from = p[i]; continue; }
+        const a = lerp(p[i], p[i - 1], k / la), b = lerp(p[i], p[i + 1], k / lb);
+        out.push({ a: from, b: a }, { a, b, c: p[i] }); from = b;
+    }
+    if (p.length > 1) out.push({ a: from, b: p[p.length - 1] });
+    return out;
+};
+// where words sit: a straight line's and a curve's middle; on an elbow the middle of its middle piece, or of its longest when
+// they don't fit there (or it has only one corner), never on a corner
+const wordsAt = (pts: Pt[], on: Pt | null, bent: boolean, W: number, H: number): Pt => {
+    if (pts.length < 3) return bent && on ? on : lerp(pts[0], pts[1], 0.5);
+    const runs = pts.slice(1).map((b, i) => ({ a: pts[i], b })), room = (r: Piece) => Math.abs(r.b.x - r.a.x) >= W + 8 || Math.abs(r.b.y - r.a.y) >= H + 8;
+    const r = runs.length === 3 && room(runs[1]) ? runs[1] : runs.reduce((m, q) => (long(q) > long(m) ? q : m));
+    return lerp(r.a, r.b, 0.5);
+};
+// what is left of the pieces outside a box (the words' room)
+const outside = (ps: Piece[], r: Rect): Piece[] => {
+    const inn = (p: Pt) => p.x > r.L && p.x < r.L + r.W && p.y > r.T && p.y < r.T + r.H, out: Piece[] = [];
+    for (const p of ps) {
+        const n = Math.max(8, Math.ceil(long(p) / 4)); let t0 = 0, was = inn(p.a);
+        for (let i = 1; i <= n; i++) {
+            const now = inn(onPiece(p, i / n)); if (now === was) continue;
+            let lo = (i - 1) / n, hi = i / n; for (let j = 0; j < 12; j++) { const m = (lo + hi) / 2; if (inn(onPiece(p, m)) === was) lo = m; else hi = m; }
+            if (now) out.push(partOf(p, t0, lo)); t0 = hi; was = now;
+        }
+        if (!was) out.push(partOf(p, t0, 1));
+    }
+    return out;
+};
+
 const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
     const w = lineThick(it), c = colorOf(t, it.fill ?? "line"), wire = isWire(it);
     el.addClass("is-drawn"); if (wire) el.addClass("is-wire");
@@ -178,6 +243,8 @@ const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
     if (it.dash === "dot") { ln.setAttribute("stroke-dasharray", `0 ${2.5 * w}`); ln.setAttribute("stroke-linecap", "round"); }
     const tip = () => { const p = svg.createSvg("path", { attr: { "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" } }), solid = it.head === "fill" || it.head === "dot"; p.style.stroke = solid ? "none" : c; p.style.fill = solid ? c : "none"; return p; };
     const h0 = it.arrow === "start" || it.arrow === "both" ? tip() : null, h1 = it.arrow === "end" || it.arrow === "both" ? tip() : null;
+    const word = it.v ? el.createDiv({ cls: "vl-lword", text: it.v }) : null;
+    if (word) word.setCssStyles({ fontFamily: fontOf(t, it.font), fontSize: px(it.size ?? 13), fontWeight: it.wt ? String(it.wt) : "", color: colorOf(t, it.color ?? "text") });
     const seen = new Set<Element>(); let eye: ResizeObserver | null = null;
     const watch = (x: Element | null) => { if (x && !seen.has(x)) { seen.add(x); eye?.observe(x); } };
     const n2 = (v: number) => String(Math.round(v * 100) / 100), at = (p: Pt) => `${n2(p.x)} ${n2(p.y)}`;
@@ -185,10 +252,10 @@ const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
         const block = el.closest<HTMLElement>(".vl-block"), box = el.parentElement; if (!block || !box) return;
         const bw = block.getBoundingClientRect().width, k = bw / parseFloat(block.style.width); if (!bw || !k) return;
         const o = box.getBoundingClientRect(), rect = (x: Element): Rect => { const r = x.getBoundingClientRect(); return { L: (r.left - o.left) / k, T: (r.top - o.top) / k, W: r.width / k, H: r.height / k, round: x.hasClass("vl-i-ellipse") }; };
-        let A: Pt, B: Pt;
+        let pts: Pt[], C: Pt | null = null, hold: { way: Pt; bend: number; on: Pt } | null = null;
         if (wire) {
             let out = false;
-            const end = (e: End): { r: Rect; gap: number } | null => {
+            const end = (e: End): Tie | null => {
                 const a = attached(e);
                 if (!a) { const p = e as [number, number]; return { r: { L: p[0] + (it.dx ?? 0), T: p[1] + (it.dy ?? 0), W: 0, H: 0 }, gap: 0 }; }
                 const find = (id: string) => { const q = CSS.escape(id), own = block.querySelector(`[data-id="${q}"]`); if (own) return own; const x = block.parentElement?.querySelector(`:scope > .vl-block [data-id="${q}"], :scope > .vl-block[data-block="${q}"]`) ?? null; if (x && x !== block) out = true; return x; };
@@ -197,35 +264,54 @@ const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
                 const r = rect(x), gap = it.gap ?? 6; if (whole && whole.getAttribute("data-id") !== a.id && whole.getAttribute("data-block") !== a.id) return { r, gap };
                 if (!a.side) return { r, gap };
                 const [sx, sy] = axes(a.side), d = Math.hypot(sx, sy) || 1;
-                return { r: { L: r.L + r.W * (sx + 1) / 2 + sx / d * gap, T: r.T + r.H * (sy + 1) / 2 + sy / d * gap, W: 0, H: 0 }, gap: 0 };
+                return { r: { L: r.L + r.W * (sx + 1) / 2 + sx / d * gap, T: r.T + r.H * (sy + 1) / 2 + sy / d * gap, W: 0, H: 0 }, gap: 0, ...(!sx !== !sy ? { way: { x: sx, y: sy } } : {}) };
             };
             let a = end(it.from), b = end(it.to);
             el.toggleClass("is-reach", out); block.toggleClass("has-reach", !!block.querySelector(".is-reach"));
-            svg.toggleClass("is-off", !a && !b); if (!a && !b) return;
+            svg.toggleClass("is-off", !a && !b); word?.toggleClass("is-off", !a && !b); if (!a && !b) return;
             // attached to what is not there: a short piece at the end that is
             const stub = (r: Rect, s: number): Rect => ({ L: mid(r).x + s * (r.W / 2 + 40), T: mid(r).y, W: 0, H: 0 });
             a ??= { r: stub(b!.r, -1), gap: 0 }; b ??= { r: stub(a.r, 1), gap: 0 };
-            [A, B] = between(a.r, b.r, a.gap, b.gap);
-            const L = Math.min(A.x, B.x), T = Math.min(A.y, B.y);
-            drawnEnds.set(it, [A, B]);
-            el.setCssStyles({ left: px(L), top: px(T), width: px(Math.abs(A.x - B.x)), height: px(Math.abs(A.y - B.y)) });
-            A = { x: A.x - L, y: A.y - T }; B = { x: B.x - L, y: B.y - T };
+            if (it.path === "elbow") { const e = elbow(a, b, it.bend ?? 0); pts = e.pts; if (e.way) hold = { way: e.way, bend: it.bend ?? 0, on: lerp(pts[e.at], pts[e.at + 1], 0.5) }; }
+            else pts = between(a.r, b.r, a.gap, b.gap);
+            if (it.path === "curve") {
+                const [p, q] = pts, d = Math.hypot(q.x - p.x, q.y - p.y) || 1, way = { x: -(q.y - p.y) / d, y: (q.x - p.x) / d }, bend = it.bend ?? Math.round(d / 5), m = lerp(p, q, 0.5);
+                C = { x: m.x + way.x * bend * 2, y: m.y + way.y * bend * 2 }; hold = { way, bend, on: { x: m.x + way.x * bend, y: m.y + way.y * bend } };
+            }
+            // the box: all the line passes through
+            const all = C && hold ? [...pts, hold.on] : pts, L = Math.min(...all.map((p) => p.x)), T = Math.min(...all.map((p) => p.y)), to = (p: Pt): Pt => ({ x: p.x - L, y: p.y - T });
+            drawnEnds.set(it, [pts[0], pts[pts.length - 1]]);
+            el.setCssStyles({ left: px(L), top: px(T), width: px(Math.max(...all.map((p) => p.x)) - L), height: px(Math.max(...all.map((p) => p.y)) - T) });
+            pts = pts.map(to); if (C) C = to(C); if (hold) hold.on = to(hold.on);
         } else {
             const r = rect(el); watch(el);
-            [A, B] = lineDown(it) ? [{ x: r.W / 2, y: 0 }, { x: r.W / 2, y: r.H }] : [{ x: 0, y: r.H / 2 }, { x: r.W, y: r.H / 2 }];
+            pts = lineDown(it) ? [{ x: r.W / 2, y: 0 }, { x: r.W / 2, y: r.H }] : [{ x: 0, y: r.H / 2 }, { x: r.W, y: r.H / 2 }];
         }
-        hit.setAttribute("d", `M${at(A)}L${at(B)}`);
-        const len = Math.hypot(B.x - A.x, B.y - A.y) || 1, u = { x: (B.x - A.x) / len, y: (B.y - A.y) / len }, s = Math.min(headLen(it), len);
-        // a head at p, pointing along d; answers where the line stops for it
-        const put = (h: SVGPathElement, p: Pt, d: Pt): Pt => {
-            const q = (back: number, side: number): Pt => ({ x: p.x - d.x * back - d.y * side, y: p.y - d.y * back + d.x * side });
+        const pieces = (p: Pt[]): Piece[] => (C ? [{ a: p[0], b: p[1], c: C }] : rounded(p, it.path === "elbow" && typeof it.r === "number" ? it.r : 0));
+        const path = (ps: Piece[]) => ps.map((p, i) => (i && Math.hypot(p.a.x - ps[i - 1].b.x, p.a.y - ps[i - 1].b.y) < 0.01 ? "" : `M${at(p.a)}`) + (p.c ? `Q${at(p.c)} ${at(p.b)}` : `L${at(p.b)}`)).join("");
+        const whole = pieces(pts); hit.setAttribute("d", path(whole));
+        // the way each end points: along its own piece
+        const n = pts.length - 1, toward = (p: Pt, q: Pt) => { const l = Math.hypot(q.x - p.x, q.y - p.y); return { l: l || 1, u: l ? { x: (q.x - p.x) / l, y: (q.y - p.y) / l } : { x: 1, y: 0 } }; };
+        const first = toward(C ?? pts.slice(1).find((p) => Math.hypot(p.x - pts[0].x, p.y - pts[0].y) > 0.01) ?? pts[n], pts[0]), last = toward(C ?? pts.slice(0, n).reverse().find((p) => Math.hypot(p.x - pts[n].x, p.y - pts[n].y) > 0.01) ?? pts[0], pts[n]);
+        // a head at p, pointing along d, on a piece l long; answers where the line stops for it
+        const put = (h: SVGPathElement, p: Pt, { u: d, l }: { u: Pt; l: number }): Pt => {
+            const s = Math.min(headLen(it), l), q = (back: number, side: number): Pt => ({ x: p.x - d.x * back - d.y * side, y: p.y - d.y * back + d.x * side });
             if (it.head === "fill") { h.setAttribute("d", `M${at(p)}L${at(q(s, s * 0.45))}L${at(q(s, -s * 0.45))}Z`); return q(s * 0.8, 0); }
             if (it.head === "dot") { const r = n2(s * 0.4); h.setAttribute("d", `M${at(p)}A${r} ${r} 0 1 0 ${at(q(s * 0.8, 0))}A${r} ${r} 0 1 0 ${at(p)}Z`); return q(s * 0.4, 0); }
             if (it.head === "bar") { h.setAttribute("d", `M${at(q(0, s * 0.6))}L${at(q(0, -s * 0.6))}`); return p; }
             h.setAttribute("d", `M${at(q(s, s * 0.75))}L${at(p)}L${at(q(s, -s * 0.75))}`); return p;
         };
-        const a2 = h0 ? put(h0, A, { x: -u.x, y: -u.y }) : A, b2 = h1 ? put(h1, B, u) : B;
-        ln.setAttribute("d", `M${at(a2)}L${at(b2)}`);
+        const cut = [...pts]; if (h0) cut[0] = put(h0, pts[0], first); if (h1) cut[n] = put(h1, pts[n], last);
+        let ps = pieces(cut), grip = hold?.on;
+        if (word) {
+            const r = word.getBoundingClientRect(), W = r.width / k + 12, H = r.height / k + 4, m = wordsAt(pts, hold?.on ?? null, !!C, W, H);
+            word.setCssStyles({ left: px(m.x), top: px(m.y) }); watch(word);
+            ps = outside(ps, { L: m.x - W / 2, T: m.y - H / 2, W, H });
+            // the handle off the words: on the piece that bends, just past them
+            if (hold && grip && Math.abs(grip.x - m.x) < W / 2 && Math.abs(grip.y - m.y) < H / 2) grip = C ? { x: grip.x + hold.way.x * (Math.abs(hold.way.x) * W + Math.abs(hold.way.y) * H) / 2, y: grip.y + hold.way.y * (Math.abs(hold.way.x) * W + Math.abs(hold.way.y) * H) / 2 } : hold.way.x ? { x: grip.x, y: m.y + H / 2 + 6 } : { x: m.x + W / 2 + 6, y: grip.y };
+        }
+        ln.setAttribute("d", path(ps));
+        if (hold && grip) drawnBends.set(it, { at: { x: grip.x + parseFloat(el.style.left), y: grip.y + parseFloat(el.style.top) }, way: hold.way, bend: hold.bend }); else drawnBends.delete(it);
     };
     lines.set(el, draw);
     const win = el.ownerDocument.defaultView;
@@ -313,7 +399,7 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             break;
         }
         case "line": {
-            if (isWire(it) || it.arrow || it.dash) drawLine(t, el, it); else s.background = colorOf(t, it.fill ?? "line");
+            if (isWire(it) || it.arrow || it.dash || it.v) drawLine(t, el, it); else s.background = colorOf(t, it.fill ?? "line");
             if (it.h === "hug" || it.h === undefined) s.height = "1px";
             if (it.w === "hug" || it.w === undefined) s.width = "40px";
             break;

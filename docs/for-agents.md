@@ -247,6 +247,14 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   - A line chart is one `ellipse` a point and one `line` between each two, from middle to middle with no gap, all in one
     `group`: `{"id": "seg-1", "type": "line", "from": "day-1:c", "to": "day-8:c", "gap": 0, "sw": 2, "fill": "accent"}`.
   - An id that is not on the screen draws a short stub: check for one after you rename or remove an item.
+- **Elbows and curves**: `"path": "elbow"` on a `line` with `from` and `to` makes it of level and upright pieces (a flow chart, a
+  tree, a wiring diagram), `"path": "curve"` one soft bow (a loop back, a jump over something, two lines between the same two
+  things). Straight is best when the two face each other. An elbow leaves by the sides you name (`"ask:b"`, `"done:t"`), else by
+  those that face; two ends on the same side go round (`"a:r"`, `"b:r"`). `r` rounds its corners. It doesn't look for a way round other
+  items: choose sides, or move its middle piece with `bend` (pt, right or down). On a curve `bend` is how far it bows, to the right as
+  you go from `from` to `to` (negative: left).
+- **Words on a line** are its own `v` (`"v": "Yes"`), never a `text` laid over it: they sit at its middle (an elbow's: its
+  middle piece), move with it, and the line leaves room. `size` (13), `color`, `wt` and `font` as on a `text`. Keep them to a word or two.
 - **On every `line`**, thin boxes too: `arrow` (`end`, `start`, `both`), `head` (`open`, `fill`, `dot`, `bar`), `headSize` (pt; by
   the thickness if left out), `dash` (`dash`, `dot`). A thin box ends at its right or its bottom.
 - **A part of a ring is one `ellipse`** with `sweep` (degrees, clockwise) from `start` (`0`: the top): with `stroke` and `sw` an
@@ -273,6 +281,7 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 | Shapes and dividers | `rect`, `ellipse`, `line` |
 | A spinner, a progress ring, a gauge, a donut or pie chart | `ellipse` with `start` and `sweep`, one item for each part, over a full `ellipse` as the track; never many short lines |
 | An arrow, a connector, a flow between two things, a chart's segment | `line` with `from`, `to`, `arrow`, `dash`: one item for each line, joined by `id`, never dots, characters (`→`) or thin boxes in a row |
+| A flow chart's elbow, a curved arrow, a label on an arrow | The same `line` with `path` (`elbow`, `curve`) and `v` |
 | Icons | `icon` with a [Lucide](https://lucide.dev/icons) name (`"name": "wallet"`); or an emoji in a `text` |
 | Pictures | `img` with `src`: an `https://` address or a vault path; `fit`, `r` |
 | A flow: a list of rows, chips, a label beside its value | `row` / `col` with `gap pad main cross` (spacing done for you) |

@@ -63,8 +63,8 @@ export function describeEdit(was: Page, now: Page): string[] {
 export type Tone = "add" | "rem" | "";
 export interface Tag { text: string; tone?: Tone; dots?: [string, string]; words?: [string, string] }   // dots: a colour before and after
 export interface Change { name: string; id?: string; land?: boolean; state?: "New" | "Removed"; tags: Tag[] }   // id: the block
-const LOOK: Record<string, string> = { fill: "Colour", stroke: "Colour", color: "Colour", bg: "Background", sw: "Outline", sides: "Outline", dash: "Outline", r: "Corners", size: "Font", wt: "Font", font: "Font", ls: "Font", lh: "Font", upper: "Font", align: "Alignment", valign: "Alignment", src: "Picture", fit: "Picture", pos: "Picture", op: "Opacity", start: "Arc", sweep: "Arc", cap: "Arc" };
-const LOOKS = ["Colour", "Background", "Outline", "Corners", "Font", "Alignment", "Picture", "Opacity", "Arc"];
+const LOOK: Record<string, string> = { fill: "Colour", stroke: "Colour", color: "Colour", bg: "Background", sw: "Outline", sides: "Outline", dash: "Outline", r: "Corners", size: "Font", wt: "Font", font: "Font", ls: "Font", lh: "Font", upper: "Font", align: "Alignment", valign: "Alignment", src: "Picture", fit: "Picture", pos: "Picture", op: "Opacity", start: "Arc", sweep: "Arc", cap: "Arc", path: "Path", bend: "Path" };
+const LOOKS = ["Colour", "Background", "Outline", "Corners", "Font", "Alignment", "Picture", "Opacity", "Arc", "Path"];
 const PLACED = ["x", "y", "dx", "dy", "g", "w", "h", "rot"];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const short = (s: string) => { const t = s.split("\n")[0]; return !t ? "Empty" : t.length > 24 ? `${t.slice(0, 23)}…` : t; };

@@ -31,6 +31,11 @@ export interface Item {
     // group), or the id of an item or a block on the screen, which it stays attached to: "phone", or "phone:r" for one
     // side; gap: the room left there. arrow, head, headSize and dash work on both forms; a thin box ends at its right or bottom
     from?: End; to?: End; arrow?: "end" | "start" | "both"; head?: "open" | "fill" | "dot" | "bar"; headSize?: number; dash?: "dash" | "dot";
+    // path (between two ends): an elbow of level and upright pieces, its corners rounded by r, or a curve; none: straight.
+    // bend: pt; an elbow's middle piece moved right or down from where it falls by itself, a curve's middle off the straight
+    // line, to the right as you go (left out: a fifth of its length). v: words at its middle, the line open round them (either
+    // form), with a text's size, color, wt and font
+    path?: "elbow" | "curve"; bend?: number;
     // img: a picture by address (https://…) or a vault path; fit as CSS object-fit, pos as CSS object-position
     src?: string; fit?: "cover" | "contain" | "fill"; pos?: string;
     // icon: a Lucide icon by name (Obsidian's set), drawn size × size in color (sw: its stroke width, else the theme's)
@@ -91,7 +96,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
         const fixOp = (items: Item[]) => { for (const it of items) { if (!it || typeof it !== "object") continue;
             if (typeof it.op === "number" && it.op > 0 && it.op < 1) it.op = Math.round(it.op * 100);
             for (const k of ["start", "sweep"] as const) if (it[k] !== undefined && !Number.isFinite(it[k])) delete it[k];
-            if (it.type === "line") { if (isEnd(it.from) && isEnd(it.to)) settleLine(it); else { delete it.from; delete it.to; } }
+            if (it.type === "line") { if (it.path !== undefined && !PATHS.includes(it.path)) delete it.path; if (it.bend !== undefined && !Number.isFinite(it.bend)) delete it.bend; if (isEnd(it.from) && isEnd(it.to)) settleLine(it); else { delete it.from; delete it.to; } }
             if (Array.isArray(it.items)) fixOp(it.items); } };
         const ok = (list: Block[]) => list.filter((b) => b && typeof b.x === "number").map((b) => { const items = Array.isArray(b.items) ? b.items : []; fixOp(items); return { ...b, items }; });
         const pages = v.pages.filter((p) => p && typeof p.id === "string" && Array.isArray(p.blocks)).map((p) => {
@@ -221,6 +226,7 @@ export const settleLine = (it: Item) => {
     if (typeof it.to !== "string") it.to = [half(it.to[0] + mx), half(it.to[1] + my)];
     delete it.g; delete it.dx; delete it.dy; delete it.w; delete it.h;
 };
+const PATHS = ["elbow", "curve"];
 const isEnd = (e: unknown) => (typeof e === "string" && !!e) || (Array.isArray(e) && e.length === 2 && e.every((v) => typeof v === "number" && isFinite(v)));
 // a thin-box line that runs down, not across
 export const lineDown = (it: Item) => it.w !== "fill" && (it.h === "fill" || (typeof it.h === "number" && it.h > (typeof it.w === "number" ? it.w : 40)));
