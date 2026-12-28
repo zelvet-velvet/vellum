@@ -129,7 +129,7 @@ Vellum/
    ├─ _doc.json       裝置、顏色與畫面順序
    ├─ Home.json       一個畫面
    ├─ Settings.json   另一個畫面
-   ├─ _before/        agent 修改前的畫面，保留到你決定為止
+   ├─ _before/        agent 的修改與新畫面，保留到你決定為止
    └─ _edited/        你修改前的畫面，保留到 agent 實作為止
 ```
 
