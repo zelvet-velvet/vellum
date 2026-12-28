@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import { attached, axes, End, headLen, isArc, isWire, Item, lineDown, lineThick } from "./model";
+import { attached, axes, End, headLen, isArc, isWire, Item, lineDown, lineThick, turnOf } from "./model";
 
 // The look a doc is drawn in: named colours and fonts (an item's colour / font is one of these names, or a CSS value).
 export interface Theme { colors: Record<string, string>; fonts: Record<string, string> }
@@ -134,6 +134,15 @@ const flow = (el: HTMLElement, it: Item, dir: "row" | "col") => {
     s.flexShrink = main === "fill" ? "1" : "0";
 };
 
+// measure something as if it, and what it is in, were not turned: a turned item's box on the screen is not its own
+const TURN = / ?rotate\([^)]*\)$/;
+export const flat = <T>(el: Element, fn: () => T): T => {
+    const was: [HTMLElement, string][] = [];
+    for (let e = el.closest<HTMLElement>(".is-turned"); e; e = e.parentElement?.closest<HTMLElement>(".is-turned") ?? null) { was.push([e, e.style.transform]); unturn(e); }
+    try { return fn(); } finally { for (const [e, t] of was) e.setCssStyles({ transform: t }); }
+};
+export const unturn = (e: HTMLElement) => e.setCssStyles({ transform: e.style.transform.replace(TURN, "") });
+
 // ---- a line between two ends, or with an arrow or dashes: drawn from what it measures, once its block is laid out, and
 // again when that or what it is attached to changes size
 type Pt = { x: number; y: number };
@@ -248,10 +257,14 @@ const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
     const seen = new Set<Element>(); let eye: ResizeObserver | null = null;
     const watch = (x: Element | null) => { if (x && !seen.has(x)) { seen.add(x); eye?.observe(x); } };
     const n2 = (v: number) => String(Math.round(v * 100) / 100), at = (p: Pt) => `${n2(p.x)} ${n2(p.y)}`;
-    const draw = () => {
+    const draw = () => flat(el, () => {   // in a turned group: drawn in it as if it were not, and turned with it
         const block = el.closest<HTMLElement>(".vl-block"), box = el.parentElement; if (!block || !box) return;
         const bw = block.getBoundingClientRect().width, k = bw / parseFloat(block.style.width); if (!bw || !k) return;
-        const o = box.getBoundingClientRect(), rect = (x: Element): Rect => { const r = x.getBoundingClientRect(); return { L: (r.left - o.left) / k, T: (r.top - o.top) / k, W: r.width / k, H: r.height / k, round: x.hasClass("vl-i-ellipse") }; };
+        const o = box.getBoundingClientRect(), rect = (x: Element): Rect => {
+            const r = x.getBoundingClientRect(), w = (x as HTMLElement).offsetWidth;
+            // a turned circle is still that circle, not the box around its turned one
+            if (x.hasClass("vl-i-ellipse") && x.closest(".is-turned") && w === (x as HTMLElement).offsetHeight) return { L: (r.left + r.width / 2 - o.left) / k - w / 2, T: (r.top + r.height / 2 - o.top) / k - w / 2, W: w, H: w, round: true };
+            return { L: (r.left - o.left) / k, T: (r.top - o.top) / k, W: r.width / k, H: r.height / k, round: x.hasClass("vl-i-ellipse") }; };
         let pts: Pt[], C: Pt | null = null, hold: { way: Pt; bend: number; on: Pt } | null = null;
         if (wire) {
             let out = false;
@@ -312,7 +325,7 @@ const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
         }
         ln.setAttribute("d", path(ps));
         if (hold && grip) drawnBends.set(it, { at: { x: grip.x + parseFloat(el.style.left), y: grip.y + parseFloat(el.style.top) }, way: hold.way, bend: hold.bend }); else drawnBends.delete(it);
-    };
+    });
     lines.set(el, draw);
     const win = el.ownerDocument.defaultView;
     if (win) { eye = new win.ResizeObserver(draw); watch(el.parentElement); }
@@ -331,7 +344,7 @@ const drawArc = (t: Theme, el: HTMLElement, it: Item & { sweep: number }) => {
     const draw = () => {
         let W = typeof it.w === "number" ? it.w : 40, H = typeof it.h === "number" ? it.h : 40;
         if (it.w === "fill" || it.h === "fill") {   // as wide or as high as it is laid out
-            const block = el.closest<HTMLElement>(".vl-block"), k = block ? block.getBoundingClientRect().width / parseFloat(block.style.width) : 0, r = el.getBoundingClientRect(); if (!k) return;
+            const block = el.closest<HTMLElement>(".vl-block"), k = block ? block.getBoundingClientRect().width / parseFloat(block.style.width) : 0, r = flat(el, () => el.getBoundingClientRect()); if (!k) return;
             if (it.w === "fill") W = r.width / k; if (it.h === "fill") H = r.height / k;
         }
         // in halves, so a whole turn is drawn too
@@ -356,6 +369,7 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
     if (isWire(it)) el.addClass("is-abs"); else if (inFlow) flow(el, it, inFlow); else { el.addClass("is-abs"); place(el, it); }
     const s = el.style;
     if (it.op !== undefined && it.op < 100) s.opacity = String(it.op / 100);
+    if (turnOf(it)) { el.addClass("is-turned"); s.transform = `${s.transform} rotate(${turnOf(it)}deg)`.trim(); }   // last: about its middle, where it is
     switch (it.type) {
         case "text": {
             el.setText(it.v ?? "");

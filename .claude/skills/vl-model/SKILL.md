@@ -16,6 +16,7 @@ description: Vellum's screen format. Use when reading or writing Vellum screen J
 - A block sits at fixed x / y. An item is placed by gravity `g` (`tl`…`br`) with an inward `dx` / `dy`. Sizes are a number, `"hug"` or `"fill"`.
 - A text's `align` / `valign` place its words in its own `w h`, apart from `g`; left out, `g` decides as before.
 - An `ellipse` with `sweep` is a part of one (`isArc`, `drawArc`): degrees clockwise from `start` (0: the top), its outline along the curve only, its fill a slice; `cap` is `round` or `butt`. No `sweep`: the whole ellipse.
+- `rot` turns an item about its middle; `dx dy w h` stay the unturned box's. In the editor `itemBox` measures that box (`flat()` in `render.ts`), `seenBox` the one around it as seen (snapping, lining up). Not on a `line`: `parseDoc` drops it.
 - A `line` is a thin box coloured by `fill`, or with `from` and `to` a line between two ends (an id it stays attached to, or a point), `sw` thick, with no `g dx dy w h`: during an edit its move is in `dx dy`, which `settleLine` puts in its points. `arrow`, `head`, `headSize`, `dash` and `v` (words at its middle) work on both. `path` (`elbow`, `curve`) and `bend` only between two ends: `elbow()` and `drawLine` in `render.ts` work out the way, nothing of it is saved.
 - `r` is one number or four, `[tl, tr, br, bl]`.
 - Don't draw a frame as a `rect` under content: it is hard to select and hard-coded. Use the block's own look (`fill`, `stroke`, `sw`, `r`, `sides`), or a text's own box (`fill`, `stroke`, `sw`, `r`, `pad`; with a set `h` its text is centred).

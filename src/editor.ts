@@ -1,7 +1,7 @@
 import { addIcon, App, FuzzySuggestModal, getIconIds, ItemView, Menu, MarkdownPostProcessorContext, MarkdownRenderChild, normalizePath, Notice, Platform, Plugin, Scope, setIcon, setTooltip, TFile, TFolder, ViewStateResult, WorkspaceLeaf , ToggleComponent } from "obsidian";
 import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type Device, type DeviceKind } from "./devices";
-import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isArc, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
-import { applyLook, BASE_KINDS, BASE_THEME, bendOf, colorOf, drawItem, endsOf, joinLines, Kind, onArc, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
+import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isArc, isWire, settleLine, spin, turnOf, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
+import { applyLook, BASE_KINDS, BASE_THEME, bendOf, colorOf, drawItem, endsOf, flat, joinLines, Kind, onArc, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { isStarted, figOf, fileName, FolderStore, designIn, srcOf } from "./store";
 import { Area, canPick, fitScale, isLocal, Out, pickPlace, toJson, toPng, toVault } from "./export";
@@ -4314,7 +4314,7 @@ class Editor {
                 if (it && b.items.includes(it)) { const [ax, ay] = axes(it.g); const d = el.createDiv({ cls: "vl-anchor" }); d.style.left = `${(ax + 1) * 50}%`; d.style.top = `${(ay + 1) * 50}%`; }
                 if (it && b.items.includes(it) && RESIZE.includes(it.type)) this.itemGrips(el, b, it);
                 if (it && isArc(it)) this.arcGrips(el, b, it);
-                if (it && it.type !== "line" && this.ov.ratio && this.ov.show) { const bx = this.itemBox(el, b, it); if (bx) { const r = el.createDiv({ cls: "vl-ratio is-item", text: ratioText(bx.W, bx.H) }); r.setCssStyles({ left: `${bx.L + bx.W / 2}px`, top: `${bx.T + bx.H}px` }); } }   // right under the item, centred on it
+                if (it && it.type !== "line" && this.ov.ratio && this.ov.show) { const bx = this.itemBox(el, b, it), sb = this.seenBox(el, b, it); if (bx && sb) { const r = el.createDiv({ cls: "vl-ratio is-item", text: ratioText(bx.W, bx.H) }); r.setCssStyles({ left: `${sb.L + sb.W / 2}px`, top: `${sb.T + sb.H}px` }); } }   // right under the item, centred on it
             } else {
                 el.createDiv({ cls: "vl-grip", attr: { "data-grip": "1" } });
                 if (this.ov.ratio && this.ov.show) { const r = el.createDiv({ cls: "vl-ratio", text: ratioText(b.w, b.h) }); r.addClass("is-under"); }
@@ -4328,7 +4328,7 @@ class Editor {
         const box = this.itemBox(bEl, b, it); if (!box) return;
         for (const c of ["bl", "br"] as const) {
             const g = bEl.createDiv({ cls: `vl-igrip is-${c}`, attr: { "data-igrip": c, "aria-label": "Resize (Shift: keep the shape, Alt: 1 px)" } });
-            g.style.left = `${c === "bl" ? box.L : box.L + box.W}px`; g.style.top = `${box.T + box.H}px`;
+            const q = this.seenAt(bEl, b, it, { x: c === "bl" ? box.L : box.L + box.W, y: box.T + box.H }); g.setCssStyles({ left: `${q.x}px`, top: `${q.y}px` });
         }
     }
     // a chosen arc: a ring at each end to drag round, wherever it is (its box stays)
@@ -4336,7 +4336,7 @@ class Editor {
         const box = this.itemBox(bEl, b, it); if (!box) return;
         for (const [k, a, name] of [["arc0", it.start ?? 0, "start"], ["arc1", (it.start ?? 0) + it.sweep, "end"]] as const) {
             const q = onArc(box.W, box.H, a, (it.sw ?? 0) / 2), g = bEl.createDiv({ cls: "vl-igrip is-turn", attr: { "data-igrip": k, "aria-label": `Drag the arc's ${name} round (Shift: by 15°, Alt: 1°)` } });
-            g.style.left = `${box.L + q.x}px`; g.style.top = `${box.T + q.y}px`;
+            const s = this.seenAt(bEl, b, it, { x: box.L + q.x, y: box.T + q.y }); g.setCssStyles({ left: `${s.x}px`, top: `${s.y}px` });
         }
     }
     // a chosen line (not one in a row): a ring at each end to drag
@@ -4348,11 +4348,12 @@ class Editor {
         e.ends.forEach((q, i) => {
             const at = isWire(it) && attached(i ? it.to : it.from);
             const g = bEl.createDiv({ cls: "vl-igrip is-end" + (at ? " is-at" : ""), attr: { "data-igrip": i ? "end" : "start", "aria-label": at ? "Attached: drag it off, or onto something else" : "Move this end, or drop it on something to attach it (Shift: level, upright or 45°, Alt: free)" } });
-            g.style.left = `${q.x + e.ox}px`; g.style.top = `${q.y + e.oy}px`;
+            const s = this.seenAt(bEl, b, it, { x: q.x + e.ox, y: q.y + e.oy }); g.setCssStyles({ left: `${s.x}px`, top: `${s.y}px` });
         });
         const m = isWire(it) && it.path ? bendOf(it) : undefined; if (!m) return;
         const g = bEl.createDiv({ cls: "vl-igrip is-bend", attr: { "data-igrip": "bend", "aria-label": "Bend it (Alt: 1 px)" } });
-        g.setCssStyles({ left: `${m.at.x + e.ox}px`, top: `${m.at.y + e.oy}px`, cursor: Math.abs(m.way.x) > Math.abs(m.way.y) ? "ew-resize" : "ns-resize" });
+        const s = this.seenAt(bEl, b, it, { x: m.at.x + e.ox, y: m.at.y + e.oy }), way = spin(m.way.x, m.way.y, this.turnIn(b, it));
+        g.setCssStyles({ left: `${s.x}px`, top: `${s.y}px`, cursor: Math.abs(way.x) > Math.abs(way.y) ? "ew-resize" : "ns-resize" });
     }
     // a line's ends in what holds it (the block, or a group), where that starts in the block, and its size; none in a row
     lineAt(bEl: HTMLElement, b: Block, it: Item) {
@@ -4394,12 +4395,28 @@ class Editor {
         }
         return null;
     }
-    // an item's box in its block's points, as drawn (hug and fill too)
-    itemBox(bEl: HTMLElement, b: Block, it: Item) {
+    // an item's box in its block's points, as drawn (hug and fill too), as if nothing were turned: what its place and size are in
+    itemBox(bEl: HTMLElement, b: Block, it: Item) { const el = bEl.querySelector(`[data-id="${it.id}"]`); return el ? flat(el, () => this.seenBox(bEl, b, it)) : null; }
+    // the box around it as it is seen, turned: what others snap to and line up with
+    seenBox(bEl: HTMLElement, b: Block, it: Item) {
         const iEl = bEl.querySelector<HTMLElement>(`[data-id="${it.id}"]`), br = bEl.getBoundingClientRect();
         if (!iEl || !br.width) return null;
         const ir = iEl.getBoundingClientRect(), k = br.width / b.w;
         return { L: (ir.left - br.left) / k, T: (ir.top - br.top) / k, W: ir.width / k, H: ir.height / k };
+    }
+    // the turned items a point of it is drawn in: itself, then what holds it
+    turned(b: Block, it: Item) { const out: Item[] = []; for (let x: Item | null | undefined = it; x; x = parentOf(b.items, x.id)) if (turnOf(x)) out.push(x); return out; }
+    turnIn(b: Block, it: Item) { return this.turned(b, it).reduce((n, x) => n + turnOf(x), 0); }
+    // where a point of an unturned box (itemBox) is seen; back: the other way
+    seenAt(bEl: HTMLElement, b: Block, it: Item, q: { x: number; y: number }, back = false) {
+        const all = this.turned(b, it); if (back) all.reverse();
+        for (const x of all) { const o = this.itemBox(bEl, b, x); if (!o) continue; const cx = o.L + o.W / 2, cy = o.T + o.H / 2, r = spin(q.x - cx, q.y - cy, back ? -turnOf(x) : turnOf(x)); q = { x: cx + r.x, y: cy + r.y }; }
+        return q;
+    }
+    // a turned box became another one: how far to move that, so what is in it is seen where it was (it turns about its middle)
+    holdTurn(was: Box, now: Box, deg: number) {
+        const x = was.L + was.W / 2 - now.L - now.W / 2, y = was.T + was.H / 2 - now.T - now.H / 2, r = spin(x, y, deg);
+        return { x: x - r.x, y: y - r.y };
     }
     // the lines a box snaps to: an item's in its block (block points), a block's on the screen
     itemLines(bEl: HTMLElement, b: Block, it: Item, skip?: Set<string>): Lines {
@@ -4412,7 +4429,7 @@ class Editor {
         }
         if (snap.others) for (const o of b.items) {
             if (o === it || skip?.has(o.id)) continue;
-            const r = this.itemBox(bEl, b, o); if (!r) continue;
+            const r = this.seenBox(bEl, b, o); if (!r) continue;
             x.push(r.L, r.L + r.W / 2, r.L + r.W); y.push(r.T, r.T + r.H / 2, r.T + r.H);
         }
         return { x, y };
@@ -4434,7 +4451,7 @@ class Editor {
     // the boxes of a block's top-level items (skip: those moving), in the block's points
     itemBoxes(bEl: HTMLElement, b: Block, skip: Set<string>): Box[] {
         const out: Box[] = [];
-        for (const o of b.items) { if (skip.has(o.id)) continue; const r = this.itemBox(bEl, b, o); if (r) out.push(r); }
+        for (const o of b.items) { if (skip.has(o.id)) continue; const r = this.seenBox(bEl, b, o); if (r) out.push(r); }
         return out;
     }
     // the other blocks drawn on a screen, in screen points
@@ -4474,16 +4491,16 @@ class Editor {
         const box0 = it && bEl ? this.itemBox(bEl, b, it) : null;
         if (!it || !box0) return;
         const L0 = Math.round(box0.L), T0 = Math.round(box0.T), W0 = Math.round(box0.W), H0 = Math.round(box0.H);
-        const [ax, ay] = axes(it.g), x0 = e.clientX, y0 = e.clientY, z = this.v.zoom;
+        const [ax, ay] = axes(it.g), x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, deg = turnOf(it);   // turned: sized along its own sides, to the grid only
         let moved = false;
         const lines = this.itemLines(bEl!, b, it), near0 = this.itemBoxes(bEl!, b, new Set([it.id]));
         scr.setPointerCapture(e.pointerId);
         const move = (m: PointerEvent) => {
-            const dx = (m.clientX - x0) / z, dy = (m.clientY - y0) / z;
+            const { x: dx, y: dy } = spin((m.clientX - x0) / z, (m.clientY - y0) / z, -deg);
             if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
             if (!moved) { moved = true; this.begin(); }
             const sn = (v: number) => Math.max(4, m.altKey ? Math.round(v) : Math.round(v / grid()) * grid());
-            const on = snap.on && !m.altKey, reach = snap.dist / z, gx: number[] = [], gy: number[] = [];
+            const on = snap.on && !m.altKey && !deg, reach = snap.dist / z, gx: number[] = [], gy: number[] = [];
             // the moving edges snap to a line in reach, else the size to the grid
             const gX = on ? near([corner === "br" ? L0 + W0 + dx : L0 + dx], lines.x, reach) : null;
             if (gX) gx.push(gX.at);
@@ -4497,10 +4514,10 @@ class Editor {
             const gm: GapMark[] = [], me: Box = { L: corner === "br" ? L0 : L0 + W0 - W, T: T0, W, H };
             if (sw !== null) this.sizeMarks(gm, near0, me, "x");
             if (sh !== null) this.sizeMarks(gm, near0, me, "y");
-            const L = corner === "br" ? L0 : L0 + W0 - W;
+            const t = deg ? this.holdTurn({ L: L0, T: T0, W: W0, H: H0 }, me, deg) : { x: 0, y: 0 }, L = tidy(me.L + t.x), T = tidy(T0 + t.y);
             it.w = W; it.h = H;
             it.dx = ax < 0 ? L : ax > 0 ? b.w - L - W : Math.round(L + W / 2 - b.w / 2);
-            it.dy = ay < 0 ? T0 : ay > 0 ? b.h - T0 - H : Math.round(T0 + H / 2 - b.h / 2);
+            it.dy = ay < 0 ? T : ay > 0 ? b.h - T - H : Math.round(T + H / 2 - b.h / 2);
             this.redrawBlock(scr, p, b);
             this.guides(scr, gx.map((v) => v + b.x), gy.map((v) => v + b.y), shiftMarks(gm, b.x, b.y));
             this.livePanel();
@@ -4512,10 +4529,10 @@ class Editor {
     // drag a line's middle: an elbow's middle piece, a curve's bow; only the way it can go
     dragBend(e: PointerEvent, p: Page, b: Block, scr: HTMLElement) {
         const it = this.item()?.item, m0 = it && bendOf(it); if (!it || !m0) return;
-        const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom; let moved = false;
+        const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, deg = this.turnIn(b, it); let moved = false;
         scr.setPointerCapture(e.pointerId);
         const move = (m: PointerEvent) => {
-            const dx = (m.clientX - x0) / z, dy = (m.clientY - y0) / z;
+            const { x: dx, y: dy } = spin((m.clientX - x0) / z, (m.clientY - y0) / z, -deg);
             if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
             if (!moved) { moved = true; this.begin(); }
             const v = m0.bend + dx * m0.way.x + dy * m0.way.y, bend = m.altKey ? Math.round(v) : Math.round(v / grid()) * grid();
@@ -4531,7 +4548,8 @@ class Editor {
         if (!it || !isArc(it) || !bEl || !box || !box.W || !box.H) return;
         const angle = (m: PointerEvent) => {   // the pointer's place on the ellipse, as onArc counts it
             const r = bEl0.getBoundingClientRect(), k = r.width / b.w;
-            return Math.atan2(((m.clientX - r.left) / k - box.L - box.W / 2) / box.W, (box.T + box.H / 2 - (m.clientY - r.top) / k) / box.H) * 180 / Math.PI;
+            const q = this.seenAt(bEl0, b, it, { x: (m.clientX - r.left) / k, y: (m.clientY - r.top) / k }, true);
+            return Math.atan2((q.x - box.L - box.W / 2) / box.W, (box.T + box.H / 2 - q.y) / box.H) * 180 / Math.PI;
         };
         let bEl0 = bEl, was = angle(e), turned = 0, moved = false;
         const s0 = it.start ?? 0, w0 = it.sweep, x0 = e.clientX, y0 = e.clientY;
@@ -4558,11 +4576,11 @@ class Editor {
         const it = this.item()?.item, bEl = scr.querySelector<HTMLElement>(`:scope > [data-block="${b.id}"]`), at = it && bEl ? this.lineAt(bEl, b, it) : null;
         if (!it || !at) return;
         const i = which === "start" ? 0 : 1, from = at.ends[i], still = at.ends[1 - i], held: End = isWire(it) ? (i ? it.from : it.to) : [tidy(still.x), tidy(still.y)], g0 = it.g, holder = parentOf(b.items, it.id);
-        const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, bl = this.itemLines(bEl!, b, it), lines = { x: [...bl.x.map((v) => v - at.ox), still.x], y: [...bl.y.map((v) => v - at.oy), still.y] };
+        const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, deg = this.turnIn(b, it), bl = deg ? { x: [], y: [] } : this.itemLines(bEl!, b, it), lines = { x: [...bl.x.map((v) => v - at.ox), still.x], y: [...bl.y.map((v) => v - at.oy), still.y] };
         let moved = false;
         scr.setPointerCapture(e.pointerId);
         const move = (m: PointerEvent) => {
-            const dx = (m.clientX - x0) / z, dy = (m.clientY - y0) / z;
+            const { x: dx, y: dy } = spin((m.clientX - x0) / z, (m.clientY - y0) / z, -deg);
             if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
             if (!moved) { moved = true; this.begin(); }
             const on = snap.on && !m.altKey, reach = snap.dist / z, gx: number[] = [], gy: number[] = [], raw = { x: from.x + dx, y: from.y + dy };
@@ -4589,7 +4607,7 @@ class Editor {
             this.redrawBlock(scr, p, b);
             scr.querySelectorAll(".is-aim").forEach((x) => x.removeClass("is-aim"));
             if (typeof end === "string" && aim) { const id = aim.el.dataset.id ?? ""; (id ? scr.querySelector(`[data-id="${id}"]`) : aim.el)?.addClass("is-aim"); }
-            this.guides(scr, gx.map((v) => v + b.x + at.ox), gy.map((v) => v + b.y + at.oy));
+            if (!deg) this.guides(scr, gx.map((v) => v + b.x + at.ox), gy.map((v) => v + b.y + at.oy));
             this.livePanel();
         };
         const up = () => {
@@ -4662,12 +4680,12 @@ class Editor {
         const blockChosen = before?.page === p.id && before.block === b.id;
         const target: Sel = pickId && !wholeBlock ? { page: p.id, block: b.id, item: pickId } : { page: p.id, block: b.id };
         const dragItem = target?.item ? findItem(b.items, dragId!)?.item : undefined;
-        const holder = dragItem ? parentOf(b.items, dragItem.id) : null, inGroup = holder?.type === "group";   // in a group: grid steps, then the group fits its items again
+        const holder = dragItem ? parentOf(b.items, dragItem.id) : null, inGroup = holder?.type === "group", deg = holder ? this.turnIn(b, holder) : 0;   // in a group: grid steps, then the group fits its items again
         const x0 = e.clientX, y0 = e.clientY, z = this.v.zoom, start = { ...b }, istart = dragItem ? { dx: dragItem.dx ?? 0, dy: dragItem.dy ?? 0 } : null;
         let moved = false;
         // what the drag snaps to, measured once as it starts (the rest stays put): the item's box and its block's lines,
         // or the block's lines on the screen
-        let ib: { L: number; T: number; W: number; H: number } | null = null, lines: Lines = { x: [], y: [] };
+        let ib: Box | null = null, sb: Box | null = null, lines: Lines = { x: [], y: [] };
         let near0: Box[] = [];   // the neighbours, for equal gaps and sizes: the block's other items, or the screen's other blocks
         let ex: Edges | undefined, ey: Edges | undefined;   // the frame's edges, neighbours for equal gaps: the block's sides, or the screen's room
         const R = this.room(p, b), keep = !b.bleed && inRoom(b, R);
@@ -4679,12 +4697,12 @@ class Editor {
             this.areaIn(e, p, b, e.shiftKey, () => { this.choose(target); });
         }, HOLD);
         const move = (m: PointerEvent) => {
-            const dx = (m.clientX - x0) / z, dy = (m.clientY - y0) / z;
+            const { x: dx, y: dy } = spin((m.clientX - x0) / z, (m.clientY - y0) / z, -deg);
             if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
             if (!moved) {
                 moved = true; this.begin(); window.clearTimeout(hold);
                 const be = scr.querySelector<HTMLElement>(`[data-block="${b.id}"]`);
-                if (dragItem && be && !inGroup) { ib = this.itemBox(be, b, dragItem); lines = this.itemLines(be, b, dragItem); near0 = this.itemBoxes(be, b, new Set([dragItem.id])); ex = [0, b.w]; ey = [0, b.h]; }
+                if (dragItem && be && !inGroup) { ib = this.itemBox(be, b, dragItem); sb = this.seenBox(be, b, dragItem); lines = this.itemLines(be, b, dragItem); near0 = this.itemBoxes(be, b, new Set([dragItem.id])); ex = [0, b.w]; ey = [0, b.h]; }
                 else if (!dragItem) { lines = this.blockLines(p, b); near0 = this.blockBoxes(p, b); ex = [R.l, R.r]; ey = [R.t, R.b]; }
                 if (!blockChosen || target?.item !== this.sel?.item) { this.sel = target; this.drawPanel(); }
             }
@@ -4709,16 +4727,16 @@ class Editor {
             if (dragItem && istart) {
                 const [ax, ay] = axes(dragItem.g), wire = isWire(dragItem) && !!ib, bx = wire ? ib!.L - istart.dx : 0, by = wire ? ib!.T - istart.dy : 0;   // a line between two ends: dx dy is how far it moved
                 ox = b.x; oy = b.y;
-                const me: Box | null = ib ? { L: ib.L + dx, T: ib.T + dy, W: ib.W, H: ib.H } : null;
+                const me: Box | null = sb ? { L: sb.L + dx, T: sb.T + dy, W: sb.W, H: sb.H } : null, tx = ib && sb ? sb.L - ib.L : 0, ty = ib && sb ? sb.T - ib.T : 0;   // turned: it snaps as it is seen
                 if (dragItem.w !== "fill") {
-                    const L = (ib?.L ?? 0) + dx, W = ib?.W ?? 0, g = ib ? pick([L, L + W / 2, L + W], lines.x, gx) : null;
+                    const L = (ib?.L ?? 0) + dx, W = ib?.W ?? 0, g = me ? pick([me.L, me.L + me.W / 2, me.L + me.W], lines.x, gx) : null;
                     const s = me ? gap(me, "x", g ? g.d : null) : null;
-                    dragItem.dx = s ? toD(ax, s.at, W, b.w) - bx : g ? toD(ax, L + g.d, W, b.w) - bx : sn(istart.dx + (ax > 0 ? -dx : dx));
+                    dragItem.dx = s ? toD(ax, s.at - tx, W, b.w) - bx : g ? toD(ax, L + g.d, W, b.w) - bx : sn(istart.dx + (ax > 0 ? -dx : dx));
                 }
                 if (dragItem.h !== "fill") {
-                    const T = (ib?.T ?? 0) + dy, H = ib?.H ?? 0, g = ib ? pick([T, T + H / 2, T + H], lines.y, gy) : null;
+                    const T = (ib?.T ?? 0) + dy, H = ib?.H ?? 0, g = me ? pick([me.T, me.T + me.H / 2, me.T + me.H], lines.y, gy) : null;
                     const s = me ? gap(me, "y", g ? g.d : null) : null;
-                    dragItem.dy = s ? toD(ay, s.at, H, b.h) - by : g ? toD(ay, T + g.d, H, b.h) - by : sn(istart.dy + (ay > 0 ? -dy : dy));
+                    dragItem.dy = s ? toD(ay, s.at - ty, H, b.h) - by : g ? toD(ay, T + g.d, H, b.h) - by : sn(istart.dy + (ay > 0 ? -dy : dy));
                 }
             } else if (grip) {
                 const gR = pick([start.x + start.w + dx], lines.x, gx), gB = pick([start.y + start.h + dy], lines.y, gy);
@@ -4960,7 +4978,7 @@ class Editor {
             const bEl = scr.querySelector<HTMLElement>(`[data-block="${b.id}"]`), kids: MeasureModel["groups"][number]["kids"] = new Map();
             // an item's box, and its parts' (a group, a row, a column), all the way down
             const add = (it: Item): Box | null => {
-                const q = bEl && this.itemBox(bEl, b, it); if (!q || q.W <= 0 || q.H <= 0) return null;
+                const q = bEl && this.seenBox(bEl, b, it); if (!q || q.W <= 0 || q.H <= 0) return null;
                 const ib: Box = { L: q.L + b.x, T: q.T + b.y, W: q.W, H: q.H };
                 name.set(ib, `${this.itemRef(it, 30)} in "${b.name}"`);
                 if (it.items?.length) kids.set(ib, { boxes: it.items.map(add).filter((x): x is Box => !!x) });
@@ -5166,7 +5184,7 @@ class Editor {
         const start = list.map((x) => ({ ...x, dx: x.it.dx ?? 0, dy: x.it.dy ?? 0 }));
         // all in one block: the outline around them snaps as one box, to that block's lines and its other items
         const one = list.every((x) => x.b === hitB) ? hitB : null, bEl = one ? scr.querySelector<HTMLElement>(`[data-block="${one.id}"]`) : null;
-        const ids = new Set(list.map((x) => x.it.id)), boxes = one && bEl ? list.map((x) => this.itemBox(bEl, one, x.it)).filter((r): r is Box => !!r) : [];
+        const ids = new Set(list.map((x) => x.it.id)), boxes = one && bEl ? list.map((x) => this.seenBox(bEl, one, x.it)).filter((r): r is Box => !!r) : [];
         const U: Box | null = boxes.length ? (() => { const L = Math.min(...boxes.map((r) => r.L)), T = Math.min(...boxes.map((r) => r.T)); return { L, T, W: Math.max(...boxes.map((r) => r.L + r.W)) - L, H: Math.max(...boxes.map((r) => r.T + r.H)) - T }; })() : null;
         const lines: Lines = one && bEl && U ? this.itemLines(bEl, one, list[0].it, ids) : { x: [], y: [] };
         let moved = false;
@@ -5252,14 +5270,14 @@ class Editor {
         const bEl = scr.querySelector<HTMLElement>(`[data-block="${b.id}"]`), gEl = bEl?.querySelector<HTMLElement>(`.vl-it[data-id="${g.id}"]`);
         const box = bEl ? this.itemBox(bEl, b, g) : null;
         if (!bEl || !gEl || !box || !g.items?.length) return;
-        const k = bEl.getBoundingClientRect().width / b.w, gr = gEl.getBoundingClientRect();
-        const kids = g.items.map((c) => { const q = gEl.querySelector<HTMLElement>(`:scope > [data-id="${c.id}"]`)?.getBoundingClientRect(); return q ? { c, L: (q.left - gr.left) / k, T: (q.top - gr.top) / k, W: q.width / k, H: q.height / k } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
+        const kids = g.items.map((c) => { const r = this.itemBox(bEl, b, c), s = flat(gEl, () => this.seenBox(bEl, b, c)); return r && s ? { c, L: r.L - box.L, T: r.T - box.T, W: r.W, H: r.H, s: { ...s, L: s.L - box.L, T: s.T - box.T } } : null; }).filter((x): x is NonNullable<typeof x> => !!x);   // s: as seen in the group
         if (!kids.length) return;
-        const L = Math.min(...kids.map((x) => x.L)), T = Math.min(...kids.map((x) => x.T));
-        const W = Math.max(...kids.map((x) => x.L + x.W)) - L, H = Math.max(...kids.map((x) => x.T + x.H)) - T;
+        const L = Math.min(...kids.map((x) => x.s.L)), T = Math.min(...kids.map((x) => x.s.T));
+        const W = Math.max(...kids.map((x) => x.s.L + x.s.W)) - L, H = Math.max(...kids.map((x) => x.s.T + x.s.H)) - T;
         for (const x of kids) { if (isWire(x.c)) { x.c.dx = (x.c.dx ?? 0) - Math.round(L); x.c.dy = (x.c.dy ?? 0) - Math.round(T); continue; } x.c.g = "tl"; x.c.dx = Math.round(x.L - L); x.c.dy = Math.round(x.T - T); if (x.c.w === "fill") x.c.w = Math.round(x.W); if (x.c.h === "fill") x.c.h = Math.round(x.H); }
         const [ax, ay] = axes(g.g), nW = Math.max(1, Math.round(W)), nH = Math.max(1, Math.round(H));
-        g.w = nW; g.h = nH; g.dx = toD(ax, box.L + L, nW, b.w); g.dy = toD(ay, box.T + T, nH, b.h);
+        const t = this.holdTurn(box, { L: box.L + L, T: box.T + T, W: nW, H: nH }, turnOf(g));
+        g.w = nW; g.h = nH; g.dx = toD(ax, box.L + L + t.x, nW, b.w); g.dy = toD(ay, box.T + T + t.y, nH, b.h);
     }
     // Ctrl+G: the chosen items (of one block) become one group, where they are; Ctrl+Shift+G: a group's items back in the block
     groupSel() {
@@ -5271,10 +5289,10 @@ class Editor {
         if (list.some((x) => x.b !== b)) { new Notice("Vellum: a group holds items of one block; choose items in one block"); return; }
         if (list.some((x) => !b.items.includes(x.it))) { new Notice("Vellum: a group holds items placed in the block; choose items that are not in a row, a column or a group"); return; }
         const bEl = this.wall.querySelector<HTMLElement>(`.vl-screen [data-block="${b.id}"]`); if (!bEl) return;
-        const boxes = list.map((x) => ({ it: x.it, r: this.itemBox(bEl, b, x.it) })).filter((x): x is { it: Item; r: NonNullable<typeof x.r> } => !!x.r).sort((a, c) => b.items.indexOf(a.it) - b.items.indexOf(c.it));
+        const boxes = list.map((x) => ({ it: x.it, r: this.itemBox(bEl, b, x.it), s: this.seenBox(bEl, b, x.it) })).filter((x): x is { it: Item; r: Box; s: Box } => !!x.r && !!x.s).sort((a, c) => b.items.indexOf(a.it) - b.items.indexOf(c.it));
         if (!boxes.length) return;
-        const L = Math.min(...boxes.map((x) => x.r.L)), T = Math.min(...boxes.map((x) => x.r.T));
-        const W = Math.max(...boxes.map((x) => x.r.L + x.r.W)) - L, H = Math.max(...boxes.map((x) => x.r.T + x.r.H)) - T;
+        const L = Math.min(...boxes.map((x) => x.s.L)), T = Math.min(...boxes.map((x) => x.s.T));
+        const W = Math.max(...boxes.map((x) => x.s.L + x.s.W)) - L, H = Math.max(...boxes.map((x) => x.s.T + x.s.H)) - T;
         const g: Item = { id: uid(), type: "group", g: "tl", dx: Math.round(L), dy: Math.round(T), w: Math.max(1, Math.round(W)), h: Math.max(1, Math.round(H)), items: [] };
         this.edit(() => {
             b.items.splice(b.items.indexOf(boxes[boxes.length - 1].it) + 1, 0, g);   // where the topmost of them was
@@ -6313,7 +6331,7 @@ class Editor {
         s.createDiv({ cls: "vl-frameinfo", text: `${mi.length} items chosen${nb > 1 ? ` in ${nb} blocks` : ""}. ${how}` });
         // each item's box on the screen (its block's place added), and a move by (mx, my) screen points
         const scr = () => this.wall.querySelector<HTMLElement>(".vl-screen");
-        const boxes = () => mi.filter((x) => !x.flow).map((x) => { const bEl = scr()?.querySelector<HTMLElement>(`[data-block="${x.b.id}"]`), r = bEl ? this.itemBox(bEl, x.b, x.it) : null; return r ? { ...x, L: r.L + x.b.x, T: r.T + x.b.y, W: r.W, H: r.H } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
+        const boxes = () => mi.filter((x) => !x.flow).map((x) => { const bEl = scr()?.querySelector<HTMLElement>(`[data-block="${x.b.id}"]`), r = bEl ? this.seenBox(bEl, x.b, x.it) : null; return r ? { ...x, L: r.L + x.b.x, T: r.T + x.b.y, W: r.W, H: r.H } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
         const shift = (it: Item, mx: number, my: number) => { const [ax, ay] = axes(it.g); if (it.w !== "fill") it.dx = Math.round((it.dx ?? 0) + (ax > 0 ? -mx : mx)); if (it.h !== "fill") it.dy = Math.round((it.dy ?? 0) + (ay > 0 ? -my : my)); };
         type Bx = ReturnType<typeof boxes>[number];
         const line = (f: (all: Bx[]) => (x: Bx) => [number, number]) => () => { const all = boxes(); if (!all.length) return; const g = f(all); for (const x of all) { const [mx, my] = g(x); shift(x.it, mx, my); } };
@@ -6582,6 +6600,7 @@ class Editor {
         // the same order as a block: where it sits, then what it holds or looks like, then its note (the lock is in the header)
         this.titleHead(body, label(it), (h) => { h.createSpan({ cls: "vl-kchip is-static", text: isArc(it) ? "Arc" : TYPE_NAME[it.type] }); });
         this.placePanel(body, b, it, top);
+        this.turnPanel(body, it);
         this.stylePanel(body, b, it);
         this.text(this.section(body, "Note", true, { shut: true, hint: it.note ? it.note.split("\n")[0].slice(0, 26) : "empty" }), () => it.note ?? "", (v) => { if (v.trim()) it.note = v; else delete it.note; }, { area: true, placeholder: "Why it is here, what to change (for the agent)" });
     }
@@ -6825,7 +6844,7 @@ class Editor {
     // a rectangle drawn as a frame: one that covers its block becomes the block's look; one under a single text becomes
     // that text's box (a chip, a tile, a button). Agents draw frames with rectangles; this turns them into what they are
     rectToLook(body: HTMLElement, b: Block, it: Item) {
-        if (it.type !== "rect" || !b.items.includes(it)) return;
+        if (it.type !== "rect" || turnOf(it) || !b.items.includes(it)) return;
         const bEl = this.wall?.querySelector<HTMLElement>(`.vl-block[data-block="${b.id}"]`); if (!bEl) return;
         const box = this.itemBox(bEl, b, it); if (!box) return;
         const look = (to: { fill?: string; stroke?: string; sw?: number; r?: number | number[] }) => { if (it.fill) to.fill = it.fill; if (it.sw) { to.sw = it.sw; to.stroke = it.stroke; } if (it.r) to.r = it.r; };
@@ -6836,7 +6855,7 @@ class Editor {
         }
         // the items lying on it: exactly one text, and nothing else
         const on = b.items.filter((x) => x !== it).map((x) => ({ x, r: this.itemBox(bEl, b, x) })).filter((o) => o.r && o.r.L + o.r.W / 2 > box.L && o.r.L + o.r.W / 2 < box.L + box.W && o.r.T + o.r.H / 2 > box.T && o.r.T + o.r.H / 2 < box.T + box.H);
-        if (on.length !== 1 || on[0].x.type !== "text") return;
+        if (on.length !== 1 || on[0].x.type !== "text" || turnOf(on[0].x)) return;
         const t = on[0].x, tr = on[0].r!;
         this.actions(body, [["text-select", "Make it the text's box", () => this.edit(() => {
             look(t);
@@ -6859,7 +6878,7 @@ class Editor {
     // the items of a block that may move when their words change, with the anchor that keeps them where they sit
     anchorsOff(b: Block): AnchorOff[] {
         const bEl = this.wall?.querySelector<HTMLElement>(`.vl-screen > .vl-block[data-block="${b.id}"]`); if (!bEl) return [];
-        return b.items.flatMap((it) => { const r = this.itemBox(bEl, b, it), g = r && r.W > 0 ? anchorFor(it, r, b.w) : null; return r && g ? [{ b, it, g, r }] : []; });
+        return b.items.flatMap((it) => { const r = this.itemBox(bEl, b, it), g = r && r.W > 0 && !turnOf(it) ? anchorFor(it, r, b.w) : null; return r && g ? [{ b, it, g, r }] : []; });
     }
     // how many there are, in the Screen title's own row (nothing moves when it comes or goes); Show chooses the first, whose
     // Place panel has a ring on the anchor it should have
@@ -6944,6 +6963,14 @@ class Editor {
         this.num(r, "Opacity", () => it.op ?? 100, (v) => { it.op = v >= 100 ? undefined : v; }, { min: 0, max: 100, unit: "%" });
         if (it.sw) this.colors(o, it.stroke ?? "line", (v) => { it.stroke = v; });
     }
+    // turned about its middle, by the number or a quarter turn at a time
+    turnPanel(body: HTMLElement, it: Item) {
+        if (it.type === "line") return;
+        const set = (v: number) => { const r = ((v % 360) + 540) % 360 - 180; it.rot = (r === -180 ? 180 : Math.round(r * 10) / 10) || undefined; };
+        const s = this.section(body, "Turn", true, { shut: !turnOf(it), hint: turnOf(it) ? `${turnOf(it)}°` : "none" });
+        this.num(s.createDiv({ cls: "vl-nums" }), "Angle", () => it.rot ?? 0, set, { min: -180, max: 180, unit: "°" });
+        this.actions(s, [["rotate-ccw", "90° left", () => this.edit(() => set(turnOf(it) - 90))], ["rotate-cw", "90° right", () => this.edit(() => set(turnOf(it) + 90))]]);
+    }
     placePanel(body: HTMLElement, b: Block, it: Item, top: boolean) {
         if (isWire(it)) { this.endsPanel(body, b, it); return; }
         const s = this.section(body, "Place", true);
@@ -6956,7 +6983,7 @@ class Editor {
             const ib = ib0 && grp ? (gb ? { ...ib0, L: ib0.L - gb.L, T: ib0.T - gb.T } : null) : ib0;
             const k = Math.min(250 / fw, 110 / fh), pv = s.createDiv({ cls: "vl-apv" });
             Object.assign(pv.style, { width: `${fw * k}px`, height: `${fh * k}px` });
-            if (ib) { const r = pv.createDiv({ cls: "vl-abox" }); Object.assign(r.style, { left: `${ib.L * k}px`, top: `${ib.T * k}px`, width: `${Math.max(2, ib.W * k)}px`, height: `${Math.max(2, ib.H * k)}px` }); }
+            if (ib) { const r = pv.createDiv({ cls: "vl-abox" }); Object.assign(r.style, { left: `${ib.L * k}px`, top: `${ib.T * k}px`, width: `${Math.max(2, ib.W * k)}px`, height: `${Math.max(2, ib.H * k)}px`, transform: turnOf(it) ? `rotate(${turnOf(it)}deg)` : "" }); }
             const [cx, cy] = axes(it.g);
             // the anchor it should have, when its own lets it move: a ring on that dot (once the screen is drawn)
             let next: AnchorOff | undefined;
@@ -7209,7 +7236,7 @@ function crisp(scr: HTMLElement, z: number, move = true) {
     const dev = (v: number) => Math.max(1, Math.round(v * u)) / u;   // a size in points, rounded to whole device pixels
     const own = (el: HTMLElement) => /inset 0 0 0 [\d.]+px/.test(el.style.getPropertyValue("--vl-own")) || !!el.style.borderWidth;
     for (const sel of move ? [".vl-block", ".vl-it"] : [".vl-it"]) {
-        const els = [...scr.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.closest(".vl-past"));
+        const els = [...scr.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.closest(".vl-past, .is-turned"));   // a turned item's edges have no whole pixels to keep to
         for (const el of els) el.setCssStyles({ translate: "" });
         const plan = els.map((el) => {
             const r = el.getBoundingClientRect(), w = r.width / z, h = r.height / z, thinW = w <= 1.5, thinH = h <= 1.5;
