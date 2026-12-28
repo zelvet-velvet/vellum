@@ -129,7 +129,7 @@ Vellum/
    ├─ _doc.json       the device, the colours, the screen order
    ├─ Home.json       a screen
    ├─ Settings.json   another screen
-   ├─ _before/        your agent's changes: the old screens, until you decide
+   ├─ _before/        your agent's changes and new screens, until you decide
    └─ _edited/        your changes: the old screens, until they are built
 ```
 

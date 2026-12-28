@@ -213,6 +213,13 @@ For "change it", change the real screen, and leave its old version where Vellum 
 - Don't edit or delete files in `_before/` yourself, and never treat them as screens.
 - Options stay mock sub screens, as above.
 
+### A new screen: it waits for review too
+When you add a real screen to a design that already has screens, mark it so the user finds it:
+- Write the screen, then `_before/<its file name>` holding only `{"id": "<its id>", "name": "<its name>", "new": true}`.
+- Vellum marks it **New from the agent**, in the Map and in Review. Accept keeps it (the marker goes); Revert deletes
+  the screen and takes it out of `order`.
+- No marker for a mock (it is an option already) or for the first screens of a design you are drafting from nothing.
+
 ## 4. What a screen can hold
 A screen file, whole (the file is named after the screen: `Home.json`):
 

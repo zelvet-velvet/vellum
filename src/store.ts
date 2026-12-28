@@ -34,8 +34,10 @@ export const startOn = (dir: string, device: string) => setLocal(startKey(dir), 
 // made and not saved yet: it has no folder, and is not a deleted one
 export const isStarted = (dir: string) => !!getLocal(startKey(dir));
 // _before/: an agent's copy of a screen as it was before it changed it (the version the user last approved), waiting for
-// the user to keep the change (the copy goes) or undo it (the copy is put back). Never a screen of its own
+// the user to keep the change (the copy goes) or undo it (the copy is put back). Never a screen of its own.
+// `{"id", "name", "new": true}`: a screen the agent added, waiting the same way (undone: the screen is deleted)
 export const BEFORE = "_before";
+export type Before = { path: string; page?: Page; text: string; new: boolean };   // page: the copy (none for a new screen)
 // _edited/: the user's side of it. A screen as it was last built, copied there by the editor's first save that changes it
 // (`{"id", "name", "new": true}` for a screen made since; the old file for one deleted since). The agent compares, builds
 // the difference and deletes the copy; "Mark as built" deletes it too. A save that puts a screen back as it was drops it
@@ -56,7 +58,8 @@ export const fileName = (name: string) => name.replace(/[\\/:*?"<>|#^[\]]/g, "-"
 
 export class FolderStore {
     files = new Map<string, string>();   // page id → its file, as loaded or last saved
-    befores = new Map<string, { path: string; page: Page; text: string }>();   // page id → its copy in _before/, read with the folder
+    befores = new Map<string, Before>();   // page id → its copy in _before/, read with the folder
+    get docPath() { return normalizePath(`${this.dir}/${DOC}`); }   // _doc.json
     edits = new Map<string, Edit>();     // page id → its copy in _edited/: the user's edits waiting to be built
     ownUntil = 0;                        // our own writes, not outside changes
     constructor(readonly app: App, readonly dir: string) {}
@@ -81,8 +84,12 @@ export class FolderStore {
         const bf = this.app.vault.getAbstractFileByPath(`${this.dir}/${BEFORE}`);
         if (bf instanceof TFolder) for (const f of bf.children) {
             if (!(f instanceof TFile) || f.extension !== "json") continue;
-            const text = await this.app.vault.read(f), { doc, error } = parseDoc(`{"pages": [${text}]}`), p = doc.pages[0];
-            if (!error && p && pages.some((q) => q.id === p.id)) this.befores.set(p.id, { path: f.path, page: p, text });
+            const text = await this.app.vault.read(f);
+            let raw: { id?: unknown; new?: unknown } = {};
+            try { raw = JSON.parse(text) as typeof raw; } catch { continue; }
+            if (raw.new === true) { if (typeof raw.id === "string" && pages.some((q) => q.id === raw.id)) this.befores.set(raw.id, { path: f.path, text, new: true }); continue; }
+            const { doc, error } = parseDoc(`{"pages": [${text}]}`), p = doc.pages[0];
+            if (!error && p && pages.some((q) => q.id === p.id)) this.befores.set(p.id, { path: f.path, page: p, text, new: false });
         }
         // the user's edits waiting to be built (a copy of a deleted screen: one removed since it was built)
         this.edits.clear();
@@ -143,11 +150,25 @@ export class FolderStore {
         this.befores.delete(id);
         this.ownUntil = Date.now() + 1500;
     }
-    // the change undone: the copy written back as the screen's file, then the copy goes (to the trash, as a kept one)
+    // the change undone: the copy written back as the screen's file, then the copy goes (to the trash, as a kept one).
+    // A new screen undone: its file goes to the trash and its id out of `order`
     async restore(id: string): Promise<void> {
         const b = this.befores.get(id); if (!b) return;
-        const v = this.app.vault, path = this.files.get(id) ?? normalizePath(`${this.dir}/${fileName(b.page.name)}.json`);
+        const v = this.app.vault;
         this.ownUntil = Date.now() + 2000;
+        if (!b.page) {
+            const path = this.files.get(id), f = path ? v.getAbstractFileByPath(path) : null;
+            if (f instanceof TFile) await this.app.fileManager.trashFile(f);
+            this.files.delete(id);
+            const m = v.getAbstractFileByPath(this.docPath);
+            if (m instanceof TFile) try {
+                const was = await v.read(m), meta = JSON.parse(was) as { order?: unknown };
+                if (Array.isArray(meta.order) && meta.order.includes(id)) { meta.order = meta.order.filter((x) => x !== id); await v.modify(m, JSON.stringify(meta, null, 2) + "\n"); }
+            } catch { /* a broken _doc.json: left as it is (a screen missing from order is listed last) */ }
+            await this.keep(id);
+            return;
+        }
+        const path = this.files.get(id) ?? normalizePath(`${this.dir}/${fileName(b.page.name)}.json`);
         const f = v.getAbstractFileByPath(path), text = pageText(b.page);
         if (f instanceof TFile) await v.modify(f, text); else await v.create(path, text);
         await this.keep(id);

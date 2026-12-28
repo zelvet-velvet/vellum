@@ -807,6 +807,7 @@ class Editor {
     beforeKey() { return [...(this.store?.befores.keys() ?? [])].sort().join(",") + "|" + [...(this.store?.edits ?? [])].map(([id, e]) => id + e.kind).sort().join(","); }
     changed(p: Page) { return !!this.store?.befores.has(p.id); }
     changes() { return this.doc.pages.filter((p) => this.changed(p)); }
+    added(id: string) { return !!this.store?.befores.get(id)?.new; }   // a screen the agent added (Revert deletes it)
     // ---- the user's edits waiting to be built: a screen edited since it was built has its copy in _edited/ (the store reads them)
     edited(p: Page) { return !!this.doc.build && !!this.store?.edits.has(p.id); }
     edits() { return this.doc.build ? [...(this.store?.edits.entries() ?? [])].map(([id, e]) => ({ id, ...e })) : []; }
@@ -852,10 +853,11 @@ class Editor {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
         const st = this.store;
-        await st.recorded(this.histDone([p.id], "reverted"), [p.id], [st.befores.get(p.id)?.path, st.files.get(p.id)], () => st.restore(p.id));
+        const add = this.added(p.id);
+        await st.recorded(this.histDone([p.id], add ? "deleted" : "reverted"), [p.id], [st.befores.get(p.id)?.path, st.files.get(p.id), add ? st.docPath : undefined], () => st.restore(p.id));
         this.dropMap();
         await this.outside(); this.draw();
-        this.hint(`${p.name}: reverted`);
+        this.hint(`${p.name}: ${add ? "deleted" : "reverted"}`);
     }
     // the review button: the next changed screen after the one open, opened in Edit
     nextChange() { this.nextOf(this.changes()); }
@@ -2671,7 +2673,7 @@ class Editor {
                 if (has) b.setAttr("aria-current", "true");
             }
             else for (const pid of list) {
-                const parts = this.histChanges(tab, pid), kind = tab === "you" ? st.edits.get(pid)?.kind : undefined, mine = pid === id;
+                const parts = this.histChanges(tab, pid), kind = tab === "you" ? st.edits.get(pid)?.kind : tab === "agent" && this.added(pid) ? "new" : undefined, mine = pid === id;
                 const set = body.createDiv({ cls: `vl-hset is-${tab}` + (mine ? " is-on" : "") });
                 const b = row(set, "vl-hrow", this.histName(pid), kind === "removed" ? "Deleted" : kind === "new" ? "New" : "", kind === "removed" ? " is-rem" : kind === "new" ? " is-add" : "", () => this.histGo(pid));
                 if (!mine) continue;
@@ -2689,14 +2691,14 @@ class Editor {
                 const n = pics.createDiv({ cls: "vl-histnone" }); n.createDiv({ cls: "vl-hnt", text: "The screen on show is not in this list" }); n.createDiv({ text: "Choose one at the right." });
                 foot(name, "Not on show");
             } else {
-                const parts = this.histChanges(tab, id), kind = tab === "you" ? st.edits.get(id)?.kind : undefined, n = parts.filter((c) => c.id).length;
+                const parts = this.histChanges(tab, id), kind = tab === "you" ? st.edits.get(id)?.kind : tab === "agent" && this.added(id) ? "new" : undefined, n = parts.filter((c) => c.id).length;
                 this.histPair(pics, tab, id, this.histChosen(id, parts), again);
                 const at = ago(st.since((tab === "agent" ? st.befores.get(id)?.path : st.edits.get(id)?.path) ?? ""));
                 foot(name, `${kind === "removed" ? "Deleted" : kind === "new" ? "A new screen" : n ? `The whole screen, ${plural(n, "block")} changed` : parts.length ? "The whole screen" : "No change to the design"} · ${at}`);
             }
             if (!id) act("arrow-right", "Open", `Open ${name}`, true, () => this.histGo(to));
             else if (tab === "agent") {
-                act("undo-2", "Revert", keyed("R", "Revert"), false, () => { void this.histAct("undo"); });
+                act("undo-2", "Revert", keyed("R", this.added(id) ? "Revert: delete this new screen" : "Revert"), false, () => { void this.histAct("undo"); });
                 act("check", "Accept", keyed("A", "Accept"), true, () => { void this.histAct("keep"); });
             } else if (tab === "you") {
                 act("check", "Mark Built", "The agent has built it: stop tracking these edits", false, () => { void this.histAct("built"); });
@@ -2769,7 +2771,7 @@ class Editor {
             const step = (icon: string, tip: string, n: number, off: boolean) => this.btn(w, icon, tip, () => { this.histStep(n); this.histWin?.focus({ preventScroll: true }); }, off);
             step("chevron-left", "The change before", -1, i <= 0 && k <= 0);
             step("chevron-right", "The next change", 1, i >= list.length - 1 && k >= parts.length - 1);
-            who(this.histName(id), [cur ? `${cur.name}${parts.length > 1 ? ` (${k + 1} of ${parts.length})` : ""}` : page ? "" : "Deleted: nothing to see", list.length > 1 ? `screen ${i + 1} of ${list.length}` : ""].filter(Boolean).join(" · "));
+            who(this.histName(id), [cur ? `${cur.name}${parts.length > 1 ? ` (${k + 1} of ${parts.length})` : ""}` : page ? ((agent ? this.added(id) : st.edits.get(id)?.kind === "new") ? "A new screen" : "") : "Deleted: nothing to see", list.length > 1 ? `screen ${i + 1} of ${list.length}` : ""].filter(Boolean).join(" · "));
             if (page) {
                 const live = !this.v.map && this.current()?.id === id, old = this.histOld === id || (agent && this.holdBefore), was = !!this.histWas(tab, id);
                 const names: [string, string][] = [["old", agent ? "Before" : "Last built"], ["now", agent ? "After" : "Now"]];
@@ -2922,7 +2924,7 @@ class Editor {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
         const st = this.store;
-        await st.recorded(this.histDone(ids, "reverted"), ids, ids.flatMap((id) => [st.befores.get(id)?.path, st.files.get(id)]), async () => { for (const id of ids) await st.restore(id); });
+        await st.recorded(this.histDone(ids, "reverted"), ids, [...ids.flatMap((id) => [st.befores.get(id)?.path, st.files.get(id)]), ids.some((id) => this.added(id)) ? st.docPath : undefined], async () => { for (const id of ids) await st.restore(id); });
         this.dropMap();
         await this.outside(); this.draw();
         this.hint(ids.length > 1 ? `${ids.length} screens reverted` : "Reverted");
@@ -3837,7 +3839,7 @@ class Editor {
             // user's edit, a mock
             if (s.ch || s.ed || s.mock) {
                 const tg = t.createDiv({ cls: "vl-ttags" });
-                if (s.ch) tg.createDiv({ cls: "vl-ttag is-changed", text: "From the agent" });
+                if (s.ch) tg.createDiv({ cls: "vl-ttag is-changed", text: this.added(p.id) ? "New from the agent" : "From the agent" });
                 if (s.ed) tg.createDiv({ cls: "vl-ttag is-edited", text: "Not built" });
                 if (s.mock) tg.createDiv({ cls: "vl-ttag", text: "Mock" });
             }
@@ -6117,7 +6119,7 @@ class Editor {
         // the agent changed it: accept the change or revert it (its copy from before is in _before/)
         if (this.changed(p)) {
             const c = this.section(body, "From the agent");
-            c.createDiv({ cls: "vl-frameinfo", text: `The agent changed this screen: accept the change or revert it. Hold ${keyText(keyOf("before"))} to see the old version.` });
+            c.createDiv({ cls: "vl-frameinfo", text: this.added(p.id) ? "The agent added this screen: accept it, or revert it to delete it." : `The agent changed this screen: accept the change or revert it. Hold ${keyText(keyOf("before"))} to see the old version.` });
             const n = this.changes().length;
             this.actions(c, [
                 ["check", "Accept", () => { void this.keepChange([p.id]); }],
