@@ -53,7 +53,8 @@ const shape = (b: Box, r: Radii, look: string) => {
 const SHAPES = new Set(["path", "line", "circle", "ellipse", "rect", "polyline", "polygon"]);
 const GEOMETRY = ["d", "x", "y", "width", "height", "cx", "cy", "r", "rx", "ry", "x1", "y1", "x2", "y2", "points", "transform"];
 
-export const toShapes = async (root: HTMLElement, at: Area, back?: string): Promise<{ svg: string; skipped: number }> => {
+// pre: before the names its parts call each other by, when several stand in one page
+export const toShapes = async (root: HTMLElement, at: Area, back?: string, pre = ""): Promise<{ svg: string; skipped: number }> => {
     const win = root.win, defs: string[] = [], families = new Set<string>(), chars = new Set<number>(), names = new Set<string>(), pics = new Map<HTMLImageElement, string>();
     let ids = 0, skipped = 0;
     await Promise.all(Array.from(root.querySelectorAll("img")).map(async (im) => { try { pics.set(im, await asData(im.currentSrc || im.src)); } catch { /* left out */ } }));
@@ -69,7 +70,7 @@ export const toShapes = async (root: HTMLElement, at: Area, back?: string): Prom
         const f = Math.min(1, b.w / (r[0][0] + r[1][0] || 1e-9), b.w / (r[3][0] + r[2][0] || 1e-9), b.h / (r[0][1] + r[3][1] || 1e-9), b.h / (r[1][1] + r[2][1] || 1e-9));
         return r.map(([x, y]) => [x * f, y * f]);
     };
-    const clip = (b: Box, r: Radii) => { const id = `clip${ids++}`; defs.push(`<clipPath id="${id}">${shape(b, r, "")}</clipPath>`); return `clip-path="url(#${id})"`; };
+    const clip = (b: Box, r: Radii) => { const id = `${pre}clip${ids++}`; defs.push(`<clipPath id="${id}">${shape(b, r, "")}</clipPath>`); return `clip-path="url(#${id})"`; };
 
     // ---- a box's own look: shadows round it, fill, gradients, shadows in it, borders, outline
     const shadows = (cs: CSSStyleDeclaration, b: Box, r: Radii, s: number, inset: boolean) => parts(cs.boxShadow === "none" ? "" : cs.boxShadow).reverse().map((v) => {
@@ -82,7 +83,7 @@ export const toShapes = async (root: HTMLElement, at: Area, back?: string): Prom
             const hole = grown({ ...b, x: b.x + dx, y: b.y + dy }, -spread); return `<path fill-rule="evenodd" d="${outline(b, r)}${outline(hole, grownR(r, -spread))}" ${paint("fill", k)}/>`;
         }
         const big = grown({ ...b, x: b.x + dx, y: b.y + dy }, spread), R = grownR(r, spread);
-        if (blur) { const id = `blur${ids++}`; defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${n(blur / 2)}"/></filter>`); return shape(big, R, `${paint("fill", k)} filter="url(#${id})"`); }
+        if (blur) { const id = `${pre}blur${ids++}`; defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${n(blur / 2)}"/></filter>`); return shape(big, R, `${paint("fill", k)} filter="url(#${id})"`); }
         if (!dx && !dy) return shape(grown(b, spread / 2), grownR(r, spread / 2), `fill="none" ${paint("stroke", k)} stroke-width="${n(spread)}"`);
         return `<path fill-rule="evenodd" d="${outline(big, R)}${outline(b, r)}" ${paint("fill", k)}/>`;
     }).join("");
@@ -101,7 +102,7 @@ export const toShapes = async (root: HTMLElement, at: Area, back?: string): Prom
             const stops = args.map((a) => { const t = /^(.*?)(?:\s+(-?[\d.]+)(%|px))?$/.exec(a)!; return { k: ink(t[1]), at: t[2] === undefined ? null : t[3] === "%" ? +t[2] / 100 : null }; });
             let look = paint("fill", stops[0].k);
             if (stops.some((t) => t.k.c !== stops[0].k.c || t.k.a !== stops[0].k.a)) {
-                const a = deg * Math.PI / 180, l = (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2, cx = q.x + w / 2, cy = q.y + h / 2, id = `fade${ids++}`;
+                const a = deg * Math.PI / 180, l = (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2, cx = q.x + w / 2, cy = q.y + h / 2, id = `${pre}fade${ids++}`;
                 stops[0].at ??= 0; stops[stops.length - 1].at ??= 1;
                 for (let j = 1; j < stops.length; j++) if (stops[j].at === null) { let z = j; while (stops[z].at === null) z++; const from = stops[j - 1].at!; stops[j].at = from + (stops[z].at! - from) / (z - j + 1); }
                 defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(cx - Math.sin(a) * l)}" y1="${n(cy + Math.cos(a) * l)}" x2="${n(cx + Math.sin(a) * l)}" y2="${n(cy - Math.cos(a) * l)}">${stops.map((t) => `<stop offset="${n(t.at!)}" stop-color="${t.k.c}"${t.k.a < 1 ? ` stop-opacity="${n(t.k.a)}"` : ""}/>`).join("")}</linearGradient>`);
