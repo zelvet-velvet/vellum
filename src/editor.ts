@@ -4,6 +4,7 @@ import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, 
 import { applyLook, BASE_KINDS, BASE_THEME, bendOf, colorOf, drawItem, endsOf, flat, joinLines, Kind, onArc, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { isStarted, figOf, fileName, FolderStore, designIn, srcOf } from "./store";
+import { toShapes } from "./svg";
 import { Area, canPick, fitScale, isLocal, Out, pickPlace, toJson, toPng, toVault } from "./export";
 import { Change, changesOf, describeEdit } from "./diff";
 import { canUngroup, ungroupBlock } from "./flatten";
@@ -109,7 +110,7 @@ export const comboOf = (e: KeyboardEvent): string => {
 // a key as the user reads it: Ctrl or Cmd
 export const keyText = (k: string) => k.split("+").map((p) => (p === "Mod" ? (Platform.isMacOS ? "Cmd" : "Ctrl") : p)).join("+");
 // the Export window's choices. mocks: with JSON, blocks parked past the screen too
-interface ExpCfg { kind: "png" | "json"; what: "one" | "some" | "all" | "map"; scale: number; frame: boolean; bars: boolean; notes: boolean; mocks: boolean }
+interface ExpCfg { kind: "png" | "svg" | "json"; what: "one" | "some" | "all" | "map"; scale: number; frame: boolean; bars: boolean; notes: boolean; mocks: boolean }
 const EXP_DEFAULT: ExpCfg = { kind: "png", what: "one", scale: 2, frame: true, bars: true, notes: false, mocks: false };
 type Lines = { x: number[]; y: number[] };
 // measure: a screen's blocks as boxes (screen points), each with its items (every: all of them; all: the outer ones)
@@ -2988,7 +2989,7 @@ class Editor {
         w.addEventListener("keydown", (e) => { if (e.key === "Escape" && !this.picker) { e.preventDefault(); e.stopPropagation(); this.openLooks(false); } });
         if (focus || had) w.focus({ preventScroll: true });
     }
-    // ---- Export: screens as pictures (PNG), the Map as one, or the design as one JSON file. Drawn in the theme on show
+    // ---- Export: screens as pictures (PNG, or SVG in real shapes), the Map as one, or the design as one JSON file. Drawn in the theme on show
     expOpen = false; expWin: HTMLElement | null = null; expOff: (() => void) | null = null; expBusy = false;
     expIds = new Set<string>();   // Several: the screens ticked
     expCfg: ExpCfg | null = null;
@@ -3027,7 +3028,7 @@ class Editor {
         };
         // a choice on one line: its icon, its name, the options
         const row = (icon: string, label: string) => { const c = this.frow(body, label); setIcon(c.parentElement!.createSpan({ cls: "vl-expi" }), icon); return c; };
-        pick(row("file", "File"), [["png", "PNG", "Pictures"], ["json", "JSON", "The design as data, in one file"]], x.kind, (v) => set({ kind: v as ExpCfg["kind"], ...(v === "json" && x.what === "map" ? { what: "all" as const } : {}) }));
+        pick(row("file", "File"), [["png", "PNG", "Pictures"], ["svg", "SVG", "Pictures that scale, in shapes and words a drawing tool can change"], ["json", "JSON", "The design as data, in one file"]], x.kind, (v) => set({ kind: v as ExpCfg["kind"], ...(v === "json" && x.what === "map" ? { what: "all" as const } : {}) }));
         pick(row("smartphone", "Screens"), [["one", "One", `The one on show: ${this.current()?.name ?? "none"}`], ["some", "Several", "The ones you tick"], ["all", "Every", "Every screen"], ...(json ? [] : [["map", "Map", "The Map as one picture"] as [string, string, string]])], x.what, (v) => {
             if (v === "some" && !this.expIds.size) { const c = this.current(); if (c) this.expIds.add(c.id); }
             set({ what: v as ExpCfg["what"] });
@@ -3040,7 +3041,7 @@ class Editor {
                 b.addEventListener("click", () => { if (on) this.expIds.delete(p.id); else this.expIds.add(p.id); const at = l.scrollTop; this.drawExport(true); this.expWin?.querySelector(".vl-explist")?.scrollTo(0, at); });
             }
         }
-        if (!json) pick(row("scaling", "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(x.scale), (v) => set({ scale: Number(v) }));
+        if (x.kind === "png") pick(row("scaling", "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(x.scale), (v) => set({ scale: Number(v) }));
         // what goes in, each on or off
         const withs = body.createDiv({ cls: "vl-expwith" });
         const sw = (icon: string, label: string, tip: string, on: boolean, to: (v: boolean) => void) => {
@@ -3058,7 +3059,7 @@ class Editor {
         const act = (icon: string, text: string, to: "vault" | "disk" | "copy", tip: string) => { const b = acts.createEl("button", { cls: "vl-act" + (to === "vault" ? " mod-cta" : ""), attr: { "aria-label": tip } }); setIcon(b.createSpan(), icon); b.appendText(text); b.disabled = !n || this.expBusy; b.addEventListener("click", () => { void this.runExport(to); }); };
         act("folder-down", "Save", "vault", `Save in the vault, in ${this.expDir()}. A file of the same name there is replaced`);
         if (canPick(R.win)) act("hard-drive-download", "Save As", "disk", "Save on the computer: choose where");
-        if (n === 1) act("copy", "Copy", "copy", json ? "Copy the JSON" : "Copy the picture");
+        if (n === 1) act("copy", "Copy", "copy", json ? "Copy the JSON" : x.kind === "svg" ? "Copy the SVG: paste it in a drawing tool" : "Copy the picture");
         body.scrollTop = keep;
         const btn = this.bar?.querySelector<HTMLElement>(".vl-expbtn");
         if (!Platform.isMobile && btn) {
@@ -3089,21 +3090,22 @@ class Editor {
             // asked first: the system's window opens only right after the click
             const place = to === "disk" ? await pickPlace(R.win, names.length === 1 ? names[0] : undefined) : null;
             if (to === "disk" && !place) return;
-            const left = { web: 0, small: 0 };
+            const left = { web: 0, small: 0, fills: 0 }, scale = x.kind === "svg" ? 0 : x.scale;   // 0: as an SVG
             const make = async (): Promise<Out[]> => {
                 if (x.kind === "json") return [{ name: names[0], data: new Blob([this.expJson(pages, x)], { type: "application/json" }) }];
-                if (x.what === "map") return [{ name: names[0], data: await this.shoot((h) => this.expMap(h, pages), x.scale, left) }];
+                if (x.what === "map") return [{ name: names[0], data: await this.shoot((h) => this.expMap(h, pages), scale, left) }];
                 const out: Out[] = [];
-                for (let i = 0; i < pages.length; i++) out.push({ name: names[i], data: await this.shoot((h) => this.expScreen(h, pages[i], x), x.scale, left) });
+                for (let i = 0; i < pages.length; i++) out.push({ name: names[i], data: await this.shoot((h) => this.expScreen(h, pages[i], x), scale, left) });
                 return out;
             };
             if (to === "copy") {
                 const clip = R.win.navigator.clipboard;
                 if (x.kind === "json") await clip.writeText(this.expJson(pages, x));
+                else if (x.kind === "svg") await clip.writeText(await (await make())[0].data.text());
                 else { const [f] = await make(); await clip.write([new (R.win as typeof window).ClipboardItem({ "image/png": f.data })]); }
             } else if (place) await place.put(await make());
             else await toVault(this.plugin.app, this.expDir(), await make());
-            const extra = [left.web ? `${left.web} ${left.web === 1 ? "picture" : "pictures"} from the web left out` : "", left.small ? "drawn smaller: the size asked for is too large for one picture" : ""].filter(Boolean).join("; ");
+            const extra = [left.web ? `${left.web} ${left.web === 1 ? "picture" : "pictures"} from the web left out` : "", left.small ? "drawn smaller: the size asked for is too large for one picture" : "", left.fills ? `${left.fills} ${left.fills === 1 ? "effect" : "effects"} an SVG can't hold left out` : ""].filter(Boolean).join("; ");
             const n = names.length, said = to === "copy" ? "Copied" : n === 1 ? `Saved as ${place?.name ?? names[0]}` : `${n} files saved${place ? ` in ${place.name}` : ""}`;
             if (extra) new Notice(`${said}. ${extra[0].toUpperCase()}${extra.slice(1)}.`, 8000);
             this.hint(said, at());
@@ -3114,7 +3116,7 @@ class Editor {
     }
     // the files' names: a screen's own (two of one name: a number), @2x as pictures of twice the size are named
     expFiles(x: ExpCfg, pages: Page[]): string[] {
-        const end = x.scale > 1 ? `@${x.scale}x.png` : ".png";
+        const end = x.kind === "svg" ? ".svg" : x.scale > 1 ? `@${x.scale}x.png` : ".png";
         if (x.kind === "json") return [`${x.what === "one" ? fileName(pages[0].name) : this.expName()}.json`];
         if (x.what === "map") return [`${this.expName()} map${end}`];
         const had = new Set<string>();
@@ -3130,7 +3132,7 @@ class Editor {
         return toJson(this.doc, new Set(pages.map((p) => p.id)), { notes: x.notes, drafts: x.mocks, theme: this.themeName(), colors, fonts, draft: (p, b, land) => { const { W, H } = this.screen(p, land); return isDraft(b, W, H); } });
     }
     // drawn out of sight at its real size, beside the editor (its colours reach it), then made a picture
-    async shoot(draw: (h: HTMLElement) => { el: HTMLElement; area: () => Area; back?: string }, scale: number, left: { web: number; small: number }): Promise<Blob> {
+    async shoot(draw: (h: HTMLElement) => { el: HTMLElement; area: () => Area; back?: string }, scale: number, left: { web: number; small: number; fills: number }): Promise<Blob> {
         const R = this.root!, h = (R.parentElement ?? R).createDiv({ cls: "vl vl-exporting" + (R.hasClass("is-light") ? " is-light" : ""), attr: { "aria-hidden": "true" } });
         try {
             this.paintLook(h);
@@ -3140,7 +3142,9 @@ class Editor {
             await h.doc.fonts.ready;
             for (let i = 0; i < 200 && h.querySelector(".vl-i-img:not(.is-loaded, .is-broken) > img"); i++) await new Promise((ok) => window.setTimeout(ok, 50));
             joinLines(h);
-            const a = area(); if (fitScale(a, scale) < scale) left.small++;
+            const a = area();
+            if (!scale) { const { svg, skipped } = await toShapes(el, a, back); left.fills += skipped; return new Blob([svg], { type: "image/svg+xml" }); }
+            if (fitScale(a, scale) < scale) left.small++;
             return (await toPng(el, a, scale, back)).blob;
         } finally { h.remove(); }
     }
@@ -3153,7 +3157,7 @@ class Editor {
         this.drawDeviceOn(scr, p, { bars: x.bars, cut: x.frame });
         const keep = this.sel; this.sel = null;
         try {
-            for (const b of this.onScreen(p, drawnBlocks(this.doc.pages, p, this.land))) this.drawBlock(scr, p, b, true);
+            for (const b of this.onScreen(p, drawnBlocks(this.doc.pages, p, this.land))) this.drawBlock(scr, p, b, true).dataset.layer = b.name;   // an SVG's layers
             if (x.notes) this.drawMarks(scr, p, 1);
         } finally { this.sel = keep; }
         // the screen, its frame, and what of its notes sits past them
@@ -3169,6 +3173,7 @@ class Editor {
     // the Map as one picture, on the stage's colour: every screen 200 points wide at 1×
     expMap(h: HTMLElement, pages: Page[]): { el: HTMLElement; area: () => Area; back: string } {
         const el = h.createDiv({ cls: "vl-expshot vl-stagemap" }), { size } = this.drawMap(el, 200, () => { /* a picture */ }, false, pages, true), { w, h: tall } = size(200), PAD = 32;
+        el.querySelectorAll<HTMLElement>(".vl-screen[data-page]").forEach((q) => { q.dataset.layer = pages.find((p) => p.id === q.dataset.page)?.name ?? ""; });
         let back = ""; for (let e: HTMLElement | null = this.wall; e; e = e.parentElement) { const c = e.win.getComputedStyle(e).backgroundColor; if (c && c !== "transparent" && !/(,|\/)\s*0\)$/.test(c)) { back = c; break; } }
         // the bottom row's names hang under the map's own box
         return { el, back: back || "white", area: () => {

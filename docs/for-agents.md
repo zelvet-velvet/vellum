@@ -93,6 +93,8 @@ The user can export screens from the editor (the download icon in its top bar), 
 designs or anywhere on their computer. An export is a copy from that moment: change the screens' own files, never an export.
 - **PNG**: a screen (`Home.png`, `Home@2x.png` at twice its size) or the whole Map (`Remote map.png`), in the theme that was
   on show, with or without the device's frame, status bar and notes. Read positions and sizes from the JSON, not from the picture.
+- **SVG**: the same pictures (`Home.svg`, `Remote map.svg`) in shapes, words and paths, 1 unit a point, for a drawing tool. Each
+  block is a group with the block's name as its `id` (on the Map, each screen). Words are `text`, a line at a time: the reader needs the fonts.
 - **JSON**: the design, or some of its screens, in one file: what `_doc.json` holds, then `pages`, each a screen as in its own
   file (with the screens they are framed on). `shown` has the colours and fonts it was drawn in, worked out (`"text":
   "rgb(…)"`), for use without Obsidian; Vellum doesn't read it. Notes, mocks and parked blocks are left out unless

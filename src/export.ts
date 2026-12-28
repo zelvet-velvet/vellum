@@ -28,7 +28,7 @@ export const isLocal = (url: string) => {
 };
 const kept = new Map<string, Promise<string>>();   // fonts, as data: read once
 // a local file as data: (requestUrl is for the network and can't open the app's own addresses)
-const asData = (url: string): Promise<string> => url.startsWith("data:") ? Promise.resolve(url) : new Promise((ok, no) => {
+export const asData = (url: string): Promise<string> => url.startsWith("data:") ? Promise.resolve(url) : new Promise((ok, no) => {
     const bad = () => no(new Error("not read")); if (!isLocal(url)) { bad(); return; }
     const q = new XMLHttpRequest(); q.open("GET", url); q.responseType = "blob";
     q.onload = () => { if (q.status >= 400 || !q.response) { bad(); return; } const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = bad; r.readAsDataURL(q.response as Blob); };
@@ -44,7 +44,7 @@ const inRange = (range: string, chars: Set<number>) => {
     for (const c of chars) if (spans.some(([a, b]) => c >= a && c <= b)) return true;
     return false;
 };
-const fontRules = async (doc: Document, families: Set<string>, chars: Set<number>): Promise<string> => {
+export const fontRules = async (doc: Document, families: Set<string>, chars: Set<number>): Promise<string> => {
     const found = new Map<string, { style: CSSStyleDeclaration; url: string }>();
     const walk = (rules: CSSRuleList, base: string) => {
         for (const r of Array.from(rules)) {
