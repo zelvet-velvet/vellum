@@ -98,7 +98,7 @@ Just want to look around? Copy [`examples/Vellum Demo.md`](examples/Vellum%20Dem
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **Frames**: screens share a layout and store only what they change.
 - <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **Its own window**: the editor in a window of its own, one per design, its top bar as the window's bar; a bottom sheet on a phone.
 - <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **Themes**: a design's own colours and themes (light, dark, any name) for its screens, and a theme for the editor itself.
-- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **Export**: a screen, several, or the whole Map as PNG at 1×, 2× or 3× or as SVG a drawing tool can edit, or the design as one JSON file; into the vault, onto the computer, or copied.
+- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **Export**: a screen, several, or the whole Map as PNG at 1×, 2× or 3× as SVG a drawing tool can edit or as one PDF (on a computer), or the design as one JSON file; into the vault, onto the computer, or copied.
 </details>
 
 <details>

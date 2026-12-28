@@ -95,6 +95,8 @@ designs or anywhere on their computer. An export is a copy from that moment: cha
   on show, with or without the device's frame, status bar and notes. Read positions and sizes from the JSON, not from the picture.
 - **SVG**: the same pictures (`Home.svg`, `Remote map.svg`) in shapes, words and paths, 1 unit a point, for a drawing tool. Each
   block is a group with the block's name as its `id` (on the Map, each screen). Words are `text`, a line at a time: the reader needs the fonts.
+- **PDF**: screens in one file (`Remote.pdf`, `Home.pdf` for one), a page for each in the list's order, or the Map on one page
+  (`Remote map.pdf`). Its words can be read and searched.
 - **JSON**: the design, or some of its screens, in one file: what `_doc.json` holds, then `pages`, each a screen as in its own
   file (with the screens they are framed on). `shown` has the colours and fonts it was drawn in, worked out (`"text":
   "rgb(…)"`), for use without Obsidian; Vellum doesn't read it. Notes, mocks and parked blocks are left out unless
