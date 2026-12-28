@@ -308,7 +308,7 @@ const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
             word.setCssStyles({ left: px(m.x), top: px(m.y) }); watch(word);
             ps = outside(ps, { L: m.x - W / 2, T: m.y - H / 2, W, H });
             // the handle off the words: on the piece that bends, just past them
-            if (hold && grip && Math.abs(grip.x - m.x) < W / 2 && Math.abs(grip.y - m.y) < H / 2) grip = C ? { x: grip.x + hold.way.x * (Math.abs(hold.way.x) * W + Math.abs(hold.way.y) * H) / 2, y: grip.y + hold.way.y * (Math.abs(hold.way.x) * W + Math.abs(hold.way.y) * H) / 2 } : hold.way.x ? { x: grip.x, y: m.y + H / 2 + 6 } : { x: m.x + W / 2 + 6, y: grip.y };
+            if (hold && grip && Math.abs(grip.x - m.x) < W / 2 && Math.abs(grip.y - m.y) < H / 2) grip = C ? { x: grip.x + hold.way.x * ((Math.abs(hold.way.x) * W + Math.abs(hold.way.y) * H) / 2 + 6), y: grip.y + hold.way.y * ((Math.abs(hold.way.x) * W + Math.abs(hold.way.y) * H) / 2 + 6) } : hold.way.x ? { x: grip.x, y: m.y + H / 2 + 6 } : { x: m.x + W / 2 + 6, y: grip.y };
         }
         ln.setAttribute("d", path(ps));
         if (hold && grip) drawnBends.set(it, { at: { x: grip.x + parseFloat(el.style.left), y: grip.y + parseFloat(el.style.top) }, way: hold.way, bend: hold.bend }); else drawnBends.delete(it);
