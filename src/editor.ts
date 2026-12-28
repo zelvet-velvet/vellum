@@ -458,7 +458,7 @@ const roomFor = (el: HTMLElement, key: string, first: number) => {
         all.delete(key); all.set(key, n); for (const k of all.keys()) { if (all.size <= 200) break; all.delete(k); }
         window.clearTimeout(roomT); roomT = window.setTimeout(() => setLocal(ROOM, JSON.stringify([...all])), 1000);
     };
-    roomOf.set(el, () => { el.style.minHeight = ""; if (el.offsetHeight) note(); else window.setTimeout(note, 500); });   // once it is drawn: its own height again, remembered
+    roomOf.set(el, () => { el.setCssStyles({ minHeight: "" }); if (el.offsetHeight) note(); else window.setTimeout(note, 500); });   // once it is drawn: its own height again, remembered
 };
 class Editor {
     doc: Doc; saved: string; past: string[] = []; future: string[] = []; sel: Sel = null; pending: string | null = null;
@@ -1236,7 +1236,7 @@ class Editor {
     drawFig() {
         // drawn again with its height kept: emptied for a moment, the note got shorter and its scroll jumped
         const c = this.card, h = c.offsetHeight; if (h) c.style.minHeight = `${h}px`;
-        try { this.drawFigNow(); } finally { c.style.minHeight = ""; }
+        try { this.drawFigNow(); } finally { c.setCssStyles({ minHeight: "" }); }
         if (this.figW > 0) roomOf.get(this.el!)?.();
     }
     private drawFigNow() {
@@ -1458,7 +1458,7 @@ class Editor {
         const c = this.card; let ro: ResizeObserver | null = null, raf = 0;
         const watch = () => {
             ro?.disconnect();
-            const win = c.win as Window & typeof globalThis;
+            const win = c.win as typeof window;
             // the first time it has a width: drawn at once, before the note is painted (a frame later, it showed empty)
             ro = new win.ResizeObserver(() => { win.cancelAnimationFrame(raf); if (this.figW <= 0 && c.clientWidth > 0) { this.drawFig(); return; } raf = win.requestAnimationFrame(() => { if (c.clientWidth > 0 && Math.abs(c.clientWidth - this.figW) >= 1) { if (this.figFit) { this.figFit(); roomOf.get(this.el!)?.(); } else this.drawFig(); } }); });
             ro.observe(c);
@@ -1567,7 +1567,7 @@ class Editor {
             // is drawn before it has its size)
             let raf = 0;
             // the editor's own window's observer: one from Obsidian's main window never hears an element in a pop-out
-            new (R.win as Window & typeof globalThis).ResizeObserver(() => {
+            new (R.win as typeof window).ResizeObserver(() => {
                 if (!R.isConnected) return;
                 window.cancelAnimationFrame(raf);
                 raf = window.requestAnimationFrame(() => {
@@ -2732,7 +2732,7 @@ class Editor {
         if (!Platform.isMobile) {
             // its window made larger or smaller (its own observer: one from Obsidian's main window never hears a pop-out)
             let was = `${w.offsetWidth} ${w.offsetHeight}`;
-            const ro = new (w.win as Window & typeof globalThis).ResizeObserver(() => {
+            const ro = new (w.win as typeof window).ResizeObserver(() => {
                 const now = `${w.offsetWidth} ${w.offsetHeight}`; if (!w.isConnected || now === was) return;
                 was = now; w.toggleClass("is-narrow", w.offsetWidth < 560); for (const go of again) go();
             });
@@ -2799,7 +2799,7 @@ class Editor {
         this.btn(w, "maximize-2", `The whole window${more}`, () => this.histFold(false)).addClass("vl-hbmore");
         this.btn(w, "x", "Close (Esc)", () => this.openHistory(false));
         const fit = () => { w.toggleClass("is-tight", w.offsetWidth < 700); w.toggleClass("is-slim", w.offsetWidth < 460); };
-        const ro = new (w.win as Window & typeof globalThis).ResizeObserver(fit); ro.observe(w); this.histOff = () => ro.disconnect(); fit();
+        const ro = new (w.win as typeof window).ResizeObserver(fit); ro.observe(w); this.histOff = () => ro.disconnect(); fit();
         this.histKeys(w); this.ringChanged(); this.histInSight();
         if (focus) w.focus({ preventScroll: true });
     }
@@ -3098,7 +3098,7 @@ class Editor {
             if (to === "copy") {
                 const clip = R.win.navigator.clipboard;
                 if (x.kind === "json") await clip.writeText(this.expJson(pages, x));
-                else { const [f] = await make(); await clip.write([new (R.win as Window & typeof globalThis).ClipboardItem({ "image/png": f.data })]); }
+                else { const [f] = await make(); await clip.write([new (R.win as typeof window).ClipboardItem({ "image/png": f.data })]); }
             } else if (place) await place.put(await make());
             else await toVault(this.plugin.app, this.expDir(), await make());
             const extra = [left.web ? `${left.web} ${left.web === 1 ? "picture" : "pictures"} from the web left out` : "", left.small ? "drawn smaller: the size asked for is too large for one picture" : ""].filter(Boolean).join("; ");
@@ -3121,9 +3121,9 @@ class Editor {
     expJson(pages: Page[], x: ExpCfg): string {
         // the colours worked out (a name may stand for one of Obsidian's variables)
         const probe = this.root!.createDiv(), colors: Record<string, string> = {};
-        for (const [k, v] of Object.entries(this.theme.colors)) { probe.style.color = ""; probe.style.color = v; colors[k] = probe.style.color ? probe.win.getComputedStyle(probe).color : v; }
+        for (const [k, v] of Object.entries(this.theme.colors)) { probe.setCssStyles({ color: "" }); probe.setCssStyles({ color: v }); colors[k] = probe.style.color ? probe.win.getComputedStyle(probe).color : v; }
         const fonts: Record<string, string> = {};
-        for (const [k, v] of Object.entries(this.theme.fonts)) { probe.style.fontFamily = ""; probe.style.fontFamily = v; fonts[k] = probe.win.getComputedStyle(probe).fontFamily.replace(/"\?\?",\s*/g, ""); }   // "??": Obsidian's stand-in for a font not set
+        for (const [k, v] of Object.entries(this.theme.fonts)) { probe.setCssStyles({ fontFamily: "" }); probe.setCssStyles({ fontFamily: v }); fonts[k] = probe.win.getComputedStyle(probe).fontFamily.replace(/"\?\?",\s*/g, ""); }   // "??": Obsidian's stand-in for a font not set
         probe.remove();
         return toJson(this.doc, new Set(pages.map((p) => p.id)), { notes: x.notes, drafts: x.mocks, theme: this.themeName(), colors, fonts, draft: (p, b, land) => { const { W, H } = this.screen(p, land); return isDraft(b, W, H); } });
     }
