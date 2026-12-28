@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import { attached, axes, End, headLen, isWire, Item, lineDown, lineThick } from "./model";
+import { attached, axes, End, headLen, isArc, isWire, Item, lineDown, lineThick } from "./model";
 
 // The look a doc is drawn in: named colours and fonts (an item's colour / font is one of these names, or a CSS value).
 export interface Theme { colors: Record<string, string>; fonts: Record<string, string> }
@@ -143,7 +143,7 @@ const drawnEnds = new WeakMap<Item, [Pt, Pt]>();
 // where a drawn line's two ends are, in what holds it
 export const endsOf = (it: Item) => drawnEnds.get(it);
 // draw the lines in root now (after a change, before anything measures them)
-export const joinLines = (root: HTMLElement) => root.querySelectorAll(".is-drawn").forEach((el) => lines.get(el)?.());
+export const joinLines = (root: HTMLElement) => root.querySelectorAll(".is-drawn, .is-arc").forEach((el) => lines.get(el)?.());
 
 const mid = (r: Rect): Pt => ({ x: r.L + r.W / 2, y: r.T + r.H / 2 });
 // how far a box reaches from its middle towards a direction; for an ellipse, its edge
@@ -232,6 +232,37 @@ const drawLine = (t: Theme, el: HTMLElement, it: Item) => {
     if (win) { eye = new win.ResizeObserver(draw); watch(el.parentElement); }
 };
 
+// a point on an ellipse W × H, in by inset, at a degrees clockwise from the top
+export const onArc = (W: number, H: number, a: number, inset = 0): Pt => { const r = a * Math.PI / 180; return { x: W / 2 + Math.max(0, W / 2 - inset) * Math.sin(r), y: H / 2 - Math.max(0, H / 2 - inset) * Math.cos(r) }; };
+// a part of an ellipse: its slice in the fill, its outline along the curve only, inside the box as a whole ellipse's is
+const drawArc = (t: Theme, el: HTMLElement, it: Item & { sweep: number }) => {
+    el.addClass("is-arc");
+    const svg = el.createSvg("svg"), sw = it.sw ?? 0, turn = Math.max(-360, Math.min(360, it.sweep)), a0 = it.start ?? 0;
+    const pie = it.fill && it.fill !== "none" ? svg.createSvg("path", { attr: { stroke: "none" } }) : null, arc = sw ? svg.createSvg("path", { attr: { fill: "none", "stroke-width": sw, "stroke-linecap": it.cap === "round" ? "round" : "butt" } }) : null;
+    if (pie) pie.style.fill = colorOf(t, it.fill);
+    if (arc) arc.style.stroke = colorOf(t, it.stroke ?? "line");
+    const n2 = (v: number) => String(Math.round(v * 100) / 100);
+    const draw = () => {
+        let W = typeof it.w === "number" ? it.w : 40, H = typeof it.h === "number" ? it.h : 40;
+        if (it.w === "fill" || it.h === "fill") {   // as wide or as high as it is laid out
+            const block = el.closest<HTMLElement>(".vl-block"), k = block ? block.getBoundingClientRect().width / parseFloat(block.style.width) : 0, r = el.getBoundingClientRect(); if (!k) return;
+            if (it.w === "fill") W = r.width / k; if (it.h === "fill") H = r.height / k;
+        }
+        // in halves, so a whole turn is drawn too
+        const run = (inset: number, move: string) => {
+            const rx = n2(Math.max(0, W / 2 - inset)), ry = n2(Math.max(0, H / 2 - inset)), at = (a: number) => { const p = onArc(W, H, a, inset); return `${n2(p.x)} ${n2(p.y)}`; }, to = (a: number) => `A${rx} ${ry} 0 0 ${turn < 0 ? 0 : 1} ${at(a)}`;
+            return `${move}${at(a0)}${to(a0 + turn / 2)}${to(a0 + turn)}`;
+        };
+        const whole = Math.abs(turn) === 360;
+        pie?.setAttribute("d", !turn ? "" : whole ? `${run(0, "M")}Z` : `M${n2(W / 2)} ${n2(H / 2)}${run(0, "L")}Z`);
+        arc?.setAttribute("d", !turn ? "" : run(sw / 2, "M") + (whole ? "Z" : ""));
+    };
+    draw();
+    if (it.w !== "fill" && it.h !== "fill") return;
+    lines.set(el, draw);
+    const win = el.ownerDocument.defaultView; if (win) new win.ResizeObserver(draw).observe(el);
+};
+
 // draw an item into its parent (a block, a row / column, a group); every element gets data-id, the top-level one data-top
 // (an item in a group is placed as in a block, in the group's box, but is not top-level: data-in-group)
 export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row" | "col", lineUp: "left" | "center" | "right" = "left", inGroup = false, mid = false): HTMLElement => {
@@ -274,8 +305,8 @@ export const drawItem = (t: Theme, parent: HTMLElement, it: Item, inFlow?: "row"
             break;
         }
         case "rect": case "ellipse": {
-            s.background = colorOf(t, it.fill);
-            if (it.sw) s.border = `${px(it.sw)} solid ${colorOf(t, it.stroke ?? "line")}`;
+            if (isArc(it)) drawArc(t, el, it); else s.background = colorOf(t, it.fill);
+            if (it.sw && !isArc(it)) s.border = `${px(it.sw)} solid ${colorOf(t, it.stroke ?? "line")}`;
             s.borderRadius = it.type === "ellipse" ? "50%" : radiusOf(it.r);
             if (it.w === "hug" || it.w === undefined) s.width = "40px";
             if (it.h === "hug" || it.h === undefined) s.height = "40px";

@@ -23,6 +23,9 @@ export interface Item {
     // shapes (rect, ellipse, line)
     // r: one radius for every corner, or four, clockwise from the top left ([tl, tr, br, bl], as CSS border-radius)
     fill?: string; stroke?: string; sw?: number; r?: number | number[]; op?: number;
+    // ellipse, a part of it (an arc, a pie slice): sweep degrees clockwise from start (0: the top; left out: 0). The outline
+    // runs along that part only, the fill is a slice from the middle; cap: the outline's ends (left out: butt). No sweep: all of it
+    start?: number; sweep?: number; cap?: "round" | "butt";
     // line: a thin box in fill's colour (h, or w when it is the longer way down, is its thickness). from and to: a line
     // between two ends instead, sw thick; it has no g dx dy w h. An end is a point [x, y] in what holds it (its block or
     // group), or the id of an item or a block on the screen, which it stays attached to: "phone", or "phone:r" for one
@@ -87,6 +90,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
         // op is 0 – 100; one under 1 was written as a fraction (as CSS does): 0.4 is 40 %, never 0.4 % (#177)
         const fixOp = (items: Item[]) => { for (const it of items) { if (!it || typeof it !== "object") continue;
             if (typeof it.op === "number" && it.op > 0 && it.op < 1) it.op = Math.round(it.op * 100);
+            for (const k of ["start", "sweep"] as const) if (it[k] !== undefined && !Number.isFinite(it[k])) delete it[k];
             if (it.type === "line") { if (isEnd(it.from) && isEnd(it.to)) settleLine(it); else { delete it.from; delete it.to; } }
             if (Array.isArray(it.items)) fixOp(it.items); } };
         const ok = (list: Block[]) => list.filter((b) => b && typeof b.x === "number").map((b) => { const items = Array.isArray(b.items) ? b.items : []; fixOp(items); return { ...b, items }; });
@@ -200,6 +204,7 @@ export const cloneItems = (list: Item[]): Item[] => {
 export const cloneItem = (it: Item): Item => cloneItems([it])[0];
 
 // a line between two ends (from, to), not a thin box
+export const isArc = (it: Item): it is Item & { sweep: number } => it.type === "ellipse" && it.sweep !== undefined;
 export const isWire = (it: Item): it is Item & { from: End; to: End } => it.type === "line" && it.from !== undefined && it.to !== undefined;
 // an attached end's item or block, and the side it keeps to (none: the side that faces the other end)
 export const attached = (e: End): { id: string; side?: Gravity } | null => {

@@ -249,6 +249,11 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   - An id that is not on the screen draws a short stub: check for one after you rename or remove an item.
 - **On every `line`**, thin boxes too: `arrow` (`end`, `start`, `both`), `head` (`open`, `fill`, `dot`, `bar`), `headSize` (pt; by
   the thickness if left out), `dash` (`dash`, `dot`). A thin box ends at its right or its bottom.
+- **A part of a ring is one `ellipse`** with `sweep` (degrees, clockwise) from `start` (`0`: the top): with `stroke` and `sw` an
+  arc, with `fill` a pie slice; `cap` is `round` or `butt` (flat, the default). A ring at 75 %: the track
+  `{"id": "track", "type": "ellipse", "g": "c", "w": 120, "h": 120, "stroke": "line", "sw": 10}`, then over it, same `g w h sw`,
+  `{"id": "done", "type": "ellipse", "g": "c", "w": 120, "h": 120, "stroke": "accent", "sw": 10, "sweep": 270, "cap": "round"}`.
+  A donut's parts each start where the last one ended, with `butt` ends. No `sweep`: the whole ellipse.
 - **A text lines up by its anchor**: `g` `t c b` centre it, `tr r br` set it right. Give it a `w` (or `"fill"`) to centre it
   across a width. On a centred anchor `dx` moves it from the middle (negative: left); on `l` / `r` anchors it is the
   distance in from that side, as `dy` is for `t` / `b`.
@@ -266,6 +271,7 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 | A card, a bar, a list | A **block**: a box at `x y w h` (points) with a `kind` and its own look: `fill stroke sw r`, `sides` |
 | Words, numbers, a chip or button | A `text` item; its own box (`fill stroke r pad`) makes a chip, tile or button |
 | Shapes and dividers | `rect`, `ellipse`, `line` |
+| A spinner, a progress ring, a gauge, a donut or pie chart | `ellipse` with `start` and `sweep`, one item for each part, over a full `ellipse` as the track; never many short lines |
 | An arrow, a connector, a flow between two things, a chart's segment | `line` with `from`, `to`, `arrow`, `dash`: one item for each line, joined by `id`, never dots, characters (`→`) or thin boxes in a row |
 | Icons | `icon` with a [Lucide](https://lucide.dev/icons) name (`"name": "wallet"`); or an emoji in a `text` |
 | Pictures | `img` with `src`: an `https://` address or a vault path; `fit`, `r` |

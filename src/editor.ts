@@ -1,7 +1,7 @@
 import { addIcon, App, FuzzySuggestModal, getIconIds, ItemView, Menu, MarkdownPostProcessorContext, MarkdownRenderChild, normalizePath, Notice, Platform, Plugin, Scope, setIcon, setTooltip, TFile, TFolder, ViewStateResult, WorkspaceLeaf , ToggleComponent } from "obsidian";
 import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type Device, type DeviceKind } from "./devices";
-import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
-import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, endsOf, joinLines, Kind, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
+import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isArc, isWire, settleLine, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
+import { applyLook, BASE_KINDS, BASE_THEME, colorOf, drawItem, endsOf, joinLines, Kind, onArc, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { isStarted, figOf, fileName, FolderStore, designIn, srcOf } from "./store";
 import { Area, canPick, fitScale, isLocal, Out, pickPlace, toJson, toPng, toVault } from "./export";
@@ -4313,6 +4313,7 @@ class Editor {
                 // the gravity point the item keeps, on the block
                 if (it && b.items.includes(it)) { const [ax, ay] = axes(it.g); const d = el.createDiv({ cls: "vl-anchor" }); d.style.left = `${(ax + 1) * 50}%`; d.style.top = `${(ay + 1) * 50}%`; }
                 if (it && b.items.includes(it) && RESIZE.includes(it.type)) this.itemGrips(el, b, it);
+                if (it && isArc(it)) this.arcGrips(el, b, it);
                 if (it && it.type !== "line" && this.ov.ratio && this.ov.show) { const bx = this.itemBox(el, b, it); if (bx) { const r = el.createDiv({ cls: "vl-ratio is-item", text: ratioText(bx.W, bx.H) }); r.setCssStyles({ left: `${bx.L + bx.W / 2}px`, top: `${bx.T + bx.H}px` }); } }   // right under the item, centred on it
             } else {
                 el.createDiv({ cls: "vl-grip", attr: { "data-grip": "1" } });
@@ -4328,6 +4329,14 @@ class Editor {
         for (const c of ["bl", "br"] as const) {
             const g = bEl.createDiv({ cls: `vl-igrip is-${c}`, attr: { "data-igrip": c, "aria-label": "Resize (Shift: keep the shape, Alt: 1 px)" } });
             g.style.left = `${c === "bl" ? box.L : box.L + box.W}px`; g.style.top = `${box.T + box.H}px`;
+        }
+    }
+    // a chosen arc: a ring at each end to drag round, wherever it is (its box stays)
+    arcGrips(bEl: HTMLElement, b: Block, it: Item & { sweep: number }) {
+        const box = this.itemBox(bEl, b, it); if (!box) return;
+        for (const [k, a, name] of [["arc0", it.start ?? 0, "start"], ["arc1", (it.start ?? 0) + it.sweep, "end"]] as const) {
+            const q = onArc(box.W, box.H, a, (it.sw ?? 0) / 2), g = bEl.createDiv({ cls: "vl-igrip is-turn", attr: { "data-igrip": k, "aria-label": `Drag the arc's ${name} round (Shift: by 15°, Alt: 1°)` } });
+            g.style.left = `${box.L + q.x}px`; g.style.top = `${box.T + q.y}px`;
         }
     }
     // a chosen line (not one in a row): a ring at each end to drag
@@ -4497,6 +4506,33 @@ class Editor {
         scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
     }
 
+    // drag an end of an arc round its middle, by 5° (Shift 15°, Alt 1°): the other end stays. It stops at nothing and at a whole turn
+    dragArc(e: PointerEvent, p: Page, b: Block, scr: HTMLElement, first: boolean) {
+        const it = this.item()?.item, bEl = scr.querySelector<HTMLElement>(`:scope > [data-block="${b.id}"]`), box = it && bEl ? this.itemBox(bEl, b, it) : null;
+        if (!it || !isArc(it) || !bEl || !box || !box.W || !box.H) return;
+        const angle = (m: PointerEvent) => {   // the pointer's place on the ellipse, as onArc counts it
+            const r = bEl0.getBoundingClientRect(), k = r.width / b.w;
+            return Math.atan2(((m.clientX - r.left) / k - box.L - box.W / 2) / box.W, (box.T + box.H / 2 - (m.clientY - r.top) / k) / box.H) * 180 / Math.PI;
+        };
+        let bEl0 = bEl, was = angle(e), turned = 0, moved = false;
+        const s0 = it.start ?? 0, w0 = it.sweep, x0 = e.clientX, y0 = e.clientY;
+        scr.setPointerCapture(e.pointerId);
+        const move = (m: PointerEvent) => {
+            if (!moved && Math.abs(m.clientX - x0) + Math.abs(m.clientY - y0) < 2) return;
+            if (!moved) { moved = true; this.begin(); }
+            const now = angle(m), d = now - was; was = now;
+            turned += d > 180 ? d - 360 : d < -180 ? d + 360 : d;   // over the bottom: on, not back round
+            const by = m.altKey ? 1 : m.shiftKey ? 15 : 5, end = s0 + w0, to = Math.round(((first ? s0 : end) + turned) / by) * by;
+            const sweep = Math.max(w0 < 0 ? -360 : 0, Math.min(w0 < 0 ? 0 : 360, first ? end - to : to - s0));
+            it.sweep = sweep;
+            if (first) it.start = (((end - sweep) % 360) + 360) % 360 || undefined;
+            this.redrawBlock(scr, p, b);
+            bEl0 = scr.querySelector<HTMLElement>(`:scope > [data-block="${b.id}"]`) ?? bEl0;
+            this.livePanel();
+        };
+        const up = () => { scr.removeEventListener("pointermove", move); scr.removeEventListener("pointerup", up); scr.removeEventListener("pointercancel", up); if (moved) { this.end(); this.drawPanel(); } };
+        scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
+    }
     // drag an end of a line: the other end stays. Over an item or another block it attaches to it (Alt: it does not); else it
     // snaps to the lines items snap to and to the other end's level, else to the grid
     dragEnd(e: PointerEvent, p: Page, b: Block, scr: HTMLElement, which: "start" | "end") {
@@ -4602,7 +4638,7 @@ class Editor {
         }
         if (this.many.includes(b)) { this.dragMany(e, p, scr, b); return; }
         const ig = t.closest<HTMLElement>("[data-igrip]");
-        if (ig && this.sel?.item && this.sel.block === b.id) { const c = ig.dataset.igrip; if (c === "start" || c === "end") this.dragEnd(e, p, b, scr, c); else this.resizeItem(e, p, b, scr, c as "bl" | "br"); return; }
+        if (ig && this.sel?.item && this.sel.block === b.id) { const c = ig.dataset.igrip; if (c === "start" || c === "end") this.dragEnd(e, p, b, scr, c); else if (c === "arc0" || c === "arc1") this.dragArc(e, p, b, scr, c === "arc0"); else this.resizeItem(e, p, b, scr, c as "bl" | "br"); return; }
         // a click on an item chooses it straight away (a drag moves it); on the block's own space, the block
         const blockChosen = before?.page === p.id && before.block === b.id;
         const target: Sel = pickId && !wholeBlock ? { page: p.id, block: b.id, item: pickId } : { page: p.id, block: b.id };
@@ -6525,7 +6561,7 @@ class Editor {
     }
     itemPanel(body: HTMLElement, b: Block, it: Item, top: boolean) {
         // the same order as a block: where it sits, then what it holds or looks like, then its note (the lock is in the header)
-        this.titleHead(body, label(it), (h) => { h.createSpan({ cls: "vl-kchip is-static", text: TYPE_NAME[it.type] }); });
+        this.titleHead(body, label(it), (h) => { h.createSpan({ cls: "vl-kchip is-static", text: isArc(it) ? "Arc" : TYPE_NAME[it.type] }); });
         this.placePanel(body, b, it, top);
         this.stylePanel(body, b, it);
         this.text(this.section(body, "Note", true, { shut: true, hint: it.note ? it.note.split("\n")[0].slice(0, 26) : "empty" }), () => it.note ?? "", (v) => { if (v.trim()) it.note = v; else delete it.note; }, { area: true, placeholder: "Why it is here, what to change (for the agent)" });
@@ -6854,7 +6890,17 @@ class Editor {
         else this.section(body, "Join").createDiv({ cls: "vl-frameinfo", text: "Drop an end on an item or another block to attach it: it follows when that moves." });
     }
     shapeStyle(body: HTMLElement, it: Item, box: boolean) {
-        if (!box) this.seg(this.section(body, "Shape"), [["rect", "Rectangle", "square"], ["ellipse", "Circle", "circle"]], it.type, (v) => { it.type = v as ItemType; });
+        if (!box) this.seg(this.section(body, "Shape"), [["rect", "Rectangle", "square"], ["ellipse", "Circle", "circle"], ["arc", "Arc", "loader-circle"]], isArc(it) ? "arc" : it.type, (v) => {
+            if (v !== "arc") { it.type = v as ItemType; delete it.start; delete it.sweep; delete it.cap; return; }
+            it.type = "ellipse"; it.sweep ??= 270; delete it.r;
+            if (!it.sw) { it.sw = 6; it.stroke = it.fill ?? "text"; delete it.fill; }   // a line round, not a slice (a fill makes it one)
+        });
+        if (isArc(it)) {
+            const a = this.section(body, "Arc"), n = a.createDiv({ cls: "vl-nums" });
+            this.num(n, "Start", () => it.start ?? 0, (v) => { it.start = v % 360 || undefined; }, { min: 0, max: 360, unit: "°" });
+            this.num(n, "Sweep", () => it.sweep ?? 0, (v) => { it.sweep = v; }, { min: it.sweep < 0 ? -360 : 0, max: 360, unit: "°" });
+            this.seg(this.frow(a, "Ends"), [["butt", "Flat"], ["round", "Round"]], it.cap ?? "butt", (v) => { if (v === "round") it.cap = v; else delete it.cap; });
+        }
         this.colors(this.section(body, box ? "Background" : "Fill"), it.fill, (v) => { if (v === "none") delete it.fill; else it.fill = v; }, true);
         const o = this.section(body, "Outline", true, { shut: !it.sw, hint: it.sw ? `${it.sw} pt` : "none" });
         const r = o.createDiv({ cls: "vl-nums is-three" });
@@ -7013,7 +7059,7 @@ const itemCount = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 const KIND_NAME: Record<string, string> = { row: "Row", col: "Column", group: "Group" };
 const TYPE_NAME: Record<ItemType, string> = { text: "Text", rect: "Rectangle", ellipse: "Circle", line: "Line", row: "Row", col: "Column", group: "Group", img: "Picture", icon: "Icon" };
 const label = (it: Item) => (it.type === "text" ? (it.v ?? "").split("\n")[0].slice(0, 24) || "(empty text)" : it.type === "row" || it.type === "col" || it.type === "group" ? `${KIND_NAME[it.type]} · ${itemCount(it.items?.length ?? 0)}`
-    : it.type === "img" ? (it.src ?? "").split(/[/?#]/).filter(Boolean).pop()?.slice(0, 24) || "picture" : it.type === "icon" ? it.name || "icon" : it.type === "ellipse" ? "circle" : it.type);
+    : it.type === "img" ? (it.src ?? "").split(/[/?#]/).filter(Boolean).pop()?.slice(0, 24) || "picture" : it.type === "icon" ? it.name || "icon" : it.type === "ellipse" ? (isArc(it) ? "arc" : "circle") : it.type);
 // the words the app's colours use in both places (the editor's Colours window, Settings → Screen colours)
 export const LOOK_WORDS = {
     obsidian: "Your Obsidian theme's colours (and Settings → Vellum)",
