@@ -1,5 +1,5 @@
-import { axes, Block, gravityOf, isWire, Item } from "./model";
-import { drawItem, Theme } from "./render";
+import { axes, Block, End, gravityOf, isWire, Item, lineDown, lineThick, spin, turnOf } from "./model";
+import { drawItem, Theme, unturn } from "./render";
 
 // Ungroup: a row's, a column's or a group's items become items of what holds it (the block, or a group), each where it
 // is drawn. A row's or column's own look (fill, outline, radius) stays behind them as a shape with its id, so nothing
@@ -21,6 +21,7 @@ const drawOff = (t: Theme, doc: Document, b: Block) => {
     const el = host.createDiv({ cls: "vl-block" });
     el.setCssStyles({ width: `${b.w}px`, height: `${b.h}px` });
     for (const it of b.items) drawItem(t, el, it);
+    el.querySelectorAll<HTMLElement>(".is-turned").forEach(unturn);   // measured unturned: a group's turn is given to its items in spread
     return { host, el };
 };
 
@@ -37,7 +38,8 @@ const spread = (list: Item[], box: HTMLElement, W: number, H: number, pick: (it:
             continue;
         }
         const at = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { L: r.left - br.left, T: r.top - br.top, W: r.width, H: r.height }; };
-        const out: Item[] = [], flow = isFlow(c);
+        const out: Item[] = [], flow = isFlow(c), turn = turnOf(c), h = at(cEl), mx = h.L + h.W / 2, my = h.T + h.H / 2;
+        const round = (x: number, y: number) => { const q = spin(x - mx, y - my, turn); return { x: mx + q.x, y: my + q.y }; };
         // the row's own look, a shape behind its items, placed as the row was (its gravity, a fill width kept)
         if (flow && ((c.fill && c.fill !== "none") || c.sw)) {
             const r = at(cEl), [ax, ay] = axes(c.g);
@@ -48,6 +50,7 @@ const spread = (list: Item[], box: HTMLElement, W: number, H: number, pick: (it:
             if (c.sw) { s.sw = c.sw; if (c.stroke) s.stroke = c.stroke; }
             if (c.r) s.r = c.r;
             if (c.op !== undefined) s.op = c.op;
+            if (turn) s.rot = turn;
             if (c.note) s.note = c.note;
             out.push(s);
         }
@@ -59,7 +62,18 @@ const spread = (list: Item[], box: HTMLElement, W: number, H: number, pick: (it:
             let [ax, ay] = c.type === "group" ? axes(k.g) : [-1, -1];
             if (k.type === "text" && c.type === "col") ax = c.cross === "center" ? 0 : c.cross === "end" ? 1 : -1;
             // a line between two ends: its points move by where its holder was
-            if (isWire(k)) { const h = at(cEl); k.dx = (k.dx ?? 0) + h.L; k.dy = (k.dy ?? 0) + h.T; if (c.op !== undefined) k.op = Math.round(((k.op ?? 100) * c.op) / 100); out.push(k); continue; }
+            if (turn && k.type === "line") {   // a line has no turn of its own: its points are turned
+                if (isWire(k)) { const to = (e: End): End => { if (typeof e === "string") return e; const q = round(e[0] + (k.dx ?? 0) + h.L, e[1] + (k.dy ?? 0) + h.T); return [r2(q.x), r2(q.y)]; }; k.from = to(k.from); k.to = to(k.to); }
+                else {
+                    const w = lineThick(k), a = lineDown(k) ? round(r.L + r.W / 2, r.T) : round(r.L, r.T + r.H / 2), z = lineDown(k) ? round(r.L + r.W / 2, r.T + r.H) : round(r.L + r.W, r.T + r.H / 2);
+                    k.from = [r2(a.x), r2(a.y)]; k.to = [r2(z.x), r2(z.y)]; k.sw = w; delete k.g; delete k.w; delete k.h;
+                }
+                delete k.dx; delete k.dy;
+                if (c.op !== undefined) k.op = Math.round(((k.op ?? 100) * c.op) / 100);
+                out.push(k); continue;
+            }
+            if (turn) { const q = round(r.L + r.W / 2, r.T + r.H / 2); r.L = q.x - r.W / 2; r.T = q.y - r.H / 2; k.rot = r2((turnOf(k) + turn) % 360) || undefined; }
+            if (isWire(k)) { k.dx = (k.dx ?? 0) + h.L; k.dy = (k.dy ?? 0) + h.T; if (c.op !== undefined) k.op = Math.round(((k.op ?? 100) * c.op) / 100); out.push(k); continue; }
             k.g = gravityOf(ax, ay); k.dx = off(ax, r.L, r.W, W); k.dy = off(ay, r.T, r.H, H);
             if (k.w === "fill") k.w = r2(r.W);
             if (k.h === "fill") k.h = r2(r.H);

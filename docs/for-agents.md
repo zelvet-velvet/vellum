@@ -257,6 +257,11 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   middle piece), move with it, and the line leaves room. `size` (13), `color`, `wt` and `font` as on a `text`. Keep them to a word or two.
 - **On every `line`**, thin boxes too: `arrow` (`end`, `start`, `both`), `head` (`open`, `fill`, `dot`, `bar`), `headSize` (pt; by
   the thickness if left out), `dash` (`dash`, `dot`). A thin box ends at its right or its bottom.
+- **Turned**: `"rot"` on any item but a line, in degrees clockwise (`90`, `-90`, `12`), turns it about its middle, a group, row or
+  column with all that is in it: words up an edge, a turned icon, a keypad a quarter round with its labels. Give the place and size
+  (`dx dy w h`) of the **unturned** box: a text 120 × 20 at `rot: 90` is seen 20 wide and 120 high about the same middle. A row or
+  column leaves room for the unturned box too. A line has its two ends for that; one in a turned group turns with it, attached
+  only to things in that group.
 - **A part of a ring is one `ellipse`** with `sweep` (degrees, clockwise) from `start` (`0`: the top): with `stroke` and `sw` an
   arc, with `fill` a pie slice; `cap` is `round` or `butt` (flat, the default). A ring at 75 %: the track
   `{"id": "track", "type": "ellipse", "g": "c", "w": 120, "h": 120, "stroke": "line", "sw": 10}`, then over it, same `g w h sw`,
@@ -279,6 +284,7 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 | A card, a bar, a list | A **block**: a box at `x y w h` (points) with a `kind` and its own look: `fill stroke sw r`, `sides` |
 | Words, numbers, a chip or button | A `text` item; its own box (`fill stroke r pad`) makes a chip, tile or button |
 | Shapes and dividers | `rect`, `ellipse`, `line` |
+| Sideways text, a turned icon, a tilted card, a group turned with its labels | `rot` on the item or the group; never its parts moved to look turned |
 | A spinner, a progress ring, a gauge, a donut or pie chart | `ellipse` with `start` and `sweep`, one item for each part, over a full `ellipse` as the track; never many short lines |
 | An arrow, a connector, a flow between two things, a chart's segment | `line` with `from`, `to`, `arrow`, `dash`: one item for each line, joined by `id`, never dots, characters (`→`) or thin boxes in a row |
 | A flow chart's elbow, a curved arrow, a label on an arrow | The same `line` with `path` (`elbow`, `curve`) and `v` |

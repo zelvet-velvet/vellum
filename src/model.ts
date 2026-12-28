@@ -31,6 +31,9 @@ export interface Item {
     // group), or the id of an item or a block on the screen, which it stays attached to: "phone", or "phone:r" for one
     // side; gap: the room left there. arrow, head, headSize and dash work on both forms; a thin box ends at its right or bottom
     from?: End; to?: End; arrow?: "end" | "start" | "both"; head?: "open" | "fill" | "dot" | "bar"; headSize?: number; dash?: "dash" | "dot";
+    // rot: turned about its middle, in degrees clockwise, with all that is in it; its place and size stay those of the unturned
+    // box. Not on a line (its ends say it)
+    rot?: number;
     // path (between two ends): an elbow of level and upright pieces, its corners rounded by r, or a curve; none: straight.
     // bend: pt; an elbow's middle piece moved right or down from where it falls by itself, a curve's middle off the straight
     // line, to the right as you go (left out: a fifth of its length). v: words at its middle, the line open round them (either
@@ -96,6 +99,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
         const fixOp = (items: Item[]) => { for (const it of items) { if (!it || typeof it !== "object") continue;
             if (typeof it.op === "number" && it.op > 0 && it.op < 1) it.op = Math.round(it.op * 100);
             for (const k of ["start", "sweep"] as const) if (it[k] !== undefined && !Number.isFinite(it[k])) delete it[k];
+            if (it.rot !== undefined && (it.type === "line" || !Number.isFinite(it.rot))) delete it.rot;
             if (it.type === "line") { if (it.path !== undefined && !PATHS.includes(it.path)) delete it.path; if (it.bend !== undefined && !Number.isFinite(it.bend)) delete it.bend; if (isEnd(it.from) && isEnd(it.to)) settleLine(it); else { delete it.from; delete it.to; } }
             if (Array.isArray(it.items)) fixOp(it.items); } };
         const ok = (list: Block[]) => list.filter((b) => b && typeof b.x === "number").map((b) => { const items = Array.isArray(b.items) ? b.items : []; fixOp(items); return { ...b, items }; });
@@ -208,6 +212,9 @@ export const cloneItems = (list: Item[]): Item[] => {
 };
 export const cloneItem = (it: Item): Item => cloneItems([it])[0];
 
+// how far an item is turned (degrees clockwise), and x, y turned that far about 0, 0
+export const turnOf = (it: Item) => (it.type === "line" ? 0 : (it.rot ?? 0) % 360);
+export const spin = (x: number, y: number, deg: number) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { x: x * c - y * s, y: x * s + y * c }; };
 // a line between two ends (from, to), not a thin box
 export const isArc = (it: Item): it is Item & { sweep: number } => it.type === "ellipse" && it.sweep !== undefined;
 export const isWire = (it: Item): it is Item & { from: End; to: End } => it.type === "line" && it.from !== undefined && it.to !== undefined;
