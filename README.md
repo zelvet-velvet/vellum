@@ -56,10 +56,11 @@ An artifact or a canvas draws a mockup too, but it stays in the chat, and changi
 
 1. Click **Vellum** in the ribbon.
 2. Draw a screen yourself: **New Screen**, add a block, put items in it, then <kbd>Ctrl</kbd> <kbd>S</kbd> to save.
-3. Or let your agent draw your app. Paste this to it:
+3. Or let your agent draw your app. First run **Vellum: Add the agent guide** from the command palette: it puts
+   `VELLUM.md`, the guide for agents that matches your Vellum, in your designs folder. Then paste this to the agent:
 
 ```text
-Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
+Read Vellum/VELLUM.md in my vault.
 Write each page of my app as a Vellum screen in Vellum/<app name>, then tell me the folder.
 When I ask for options, make them as Vellum mocks, not as a web page.
 ```
@@ -84,11 +85,11 @@ Just want to look around? Copy [`examples/Vellum Demo.md`](examples/Vellum%20Dem
 <details>
 <summary><b>Ask, review and build</b><br><sub>Point at a part, leave notes, check changes, compare ideas, build the app</sub></summary>
 
-- <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference** (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd>): copies a link to what is chosen, as `[file › block (id)]`.
+- <img src="assets/icons/h/link.svg" width="12" height="13" alt=""> **Copy Reference** (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd>): copies a link to what is chosen, as `[file › block (id)]`.
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **Marks** (<kbd>N</kbd>): notes, areas and guide lines on the screen. Your agent reads them, and can answer with its own.
 - <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review** (<kbd>Tab</kbd>): your agent's changes, the mocks and your own edits, a tab each. On a computer it is a window of its own, so it can sit on another monitor. **Undo Last** takes the last step back.
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mocks**: options for a whole screen or one part of it. Tell your agent which to keep; it removes the others once you accept.
-- <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **Build**: when your agent has built the app, switch on **Track My Edits** in Review. A screen you then change shows **Not built**: press **Copy For Agent**, paste it and say "build it".
+- <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **Build**: when your agent has built the app, switch on **Track My Edits** in Review. A screen you then change shows **Not built**: press **Copy The Changes**, paste it and say "build it".
 </details>
 
 <details>
