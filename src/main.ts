@@ -1,5 +1,5 @@
 import { AbstractInputSuggest, addIcon, App, FuzzyMatch, FuzzySuggestModal, getIconIds, Menu, Modal, normalizePath, Notice, Plugin, PluginSettingTab, setIcon, TFile, TFolder, ToggleComponent } from "obsidian";
-import { EDIT_DEFAULT, EditCfg, FIXED_KEYS, KEY_ACTIONS, comboOf, keyOf, keyText, setKeys, LOOK_WORDS, openVellum, refreshAuto, registerVellum, setEdit, setSnap, SnapCfg, SNAP_DEFAULT, setMeasure, MeasureCfg, MEASURE_DEFAULT, STRIPES, hexOf, hsvToRgb, refreshLook, rgbToHsv } from "./editor";
+import { EDIT_DEFAULT, EditCfg, FIXED_KEYS, KEY_ACTIONS, comboOf, keyOf, keyText, setKeys, LOOK_WORDS, openVellum, readAgain, refreshAuto, registerVellum, setEdit, setSnap, SnapCfg, SNAP_DEFAULT, setMeasure, MeasureCfg, MEASURE_DEFAULT, STRIPES, hexOf, hsvToRgb, refreshLook, rgbToHsv } from "./editor";
 import { getLocal, setLocal, useApp } from "./local";
 import { coloursOfDoc, Doc, docColours, hasAuto } from "./model";
 import { NewsModal, newsSince } from "./news";
@@ -69,6 +69,7 @@ export default class VellumPlugin extends Plugin {
         this.addCommand({ id: "open", name: "Open the editor", callback: () => this.openScreens() });
         this.addCommand({ id: "new-design", name: "New design", callback: () => this.newDesign() });
         this.addCommand({ id: "open-design", name: "Open a design", callback: () => this.pickDesign() });
+        this.addCommand({ id: "read-again", name: "Read the open designs again from their folders", callback: () => { void readAgain().then((n) => new Notice(n ? `Vellum: read ${n === 1 ? "the design" : `${n} designs`} again` : "Vellum: no design is open")); } });
         this.addCommand({ id: "open-folder", name: "Open a design from any folder", callback: () => new FolderPick(this.app, (f) => { this.settings.folder = f.path; void this.save().then(() => openVellum(f.path)); }).open() });
         this.addCommand({ id: "ungroup-folder", name: "Ungroup every row and column in a folder of screens", callback: () => new FolderPick(this.app, (f) => { void this.ungroupFolder(f.path); }).open() });
         // the guide for agents, written into the vault (no network): VELLUM.md beside the designs (by itself when a new
