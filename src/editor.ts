@@ -4015,7 +4015,8 @@ class Editor {
     drawMap(m: HTMLElement, TW = 76, pick: (p: Page) => void = (p) => this.openWs(p.id), lazy = false, pages = this.doc.pages, plain = !!this.fig): { slots: number; rows: number; lay: (TW: number) => void; size: (TW: number, id?: string) => { x: number; w: number; h: number; row: number }; thumbs: Thumb[] } {
         m.empty();
         if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0, row: 0 }), thumbs: [] }; }
-        const stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock };   // in a note: the screens alone, without their state
+        const found = plain ? [] : this.found();   // what breaks the design's rules: a red tag on those screens (#263)
+        const stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false, bad: 0 } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock, bad: found.filter((f) => f.page === p.id).length };   // in a note: the screens alone, without their state
         const cur = !plain && this.root?.isConnected ? this.current() : undefined;
         const named = !this.fig?.noNames, GAP = 80, LABEL = named ? 46 : 0;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
@@ -4060,7 +4061,7 @@ class Editor {
             const s = stateOf(p);
             const path = m.doc.createElementNS(NS, "path");
             svg.appendChild(path);
-            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink" + (s.ch || s.ed || s.mock ? " is-tagged" : ""), text: p.link, attr: { "data-page": p.id } }) : undefined });
+            links.push({ par, p, path, label: p.link ? box.createDiv({ cls: "vl-maplink" + (s.ch || s.ed || s.mock || s.bad ? " is-tagged" : ""), text: p.link, attr: { "data-page": p.id } }) : undefined });
         }
         const thumbs: Thumb[] = [];
         for (const p of pages) {
@@ -4073,8 +4074,12 @@ class Editor {
             if (named) t.createDiv({ cls: "vl-tname", text: p.name });
             // words on its top right corner, side by side (a state never relies on colour alone): the agent's change, the
             // user's edit, a mock
-            if (s.ch || s.ed || s.mock) {
+            if (s.ch || s.ed || s.mock || s.bad) {
                 const tg = t.createDiv({ cls: "vl-ttags" });
+                if (s.bad) {   // a click opens the Rules window on this screen's first one (the screen itself: a click elsewhere)
+                    const b = tg.createDiv({ cls: "vl-ttag is-rule", text: `${s.bad} Broken`, attr: { role: "button", "aria-label": `${s.bad} ${s.bad === 1 ? "part breaks" : "parts break"} the design's rules: show them` } });
+                    b.addEventListener("click", (e) => { e.stopPropagation(); this.openRules(true, true); this.ruleGo(found.findIndex((f) => f.page === p.id)); });
+                }
                 if (s.ch) tg.createDiv({ cls: "vl-ttag is-changed", text: this.added(p.id) ? "New from the agent" : "From the agent" });
                 if (s.ed) tg.createDiv({ cls: "vl-ttag is-edited", text: "Not built" });
                 if (s.mock) tg.createDiv({ cls: "vl-ttag", text: "Mock" });
