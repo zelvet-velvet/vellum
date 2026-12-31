@@ -2720,7 +2720,9 @@ class Editor {
             const [icon, title, text] = tab === "agent" ? [st.last ? "check" : "sparkles", st.last ? "All reviewed" : "Nothing to review", "The next screens the agent changes show up here."]
                 : tab === "mock" ? ["git-fork", "No mocks", "Ask the agent for two or three options of a screen: they show here, side by side."]
                 : this.doc.build ? ["check", "Nothing to build", "A screen you change waits here until the agent builds it."] : ["user", "Your edits are not tracked", "Switch it on once the agent builds the app from these screens."];
-            const n = pics.createDiv({ cls: "vl-histnone" }); setIcon(n.createDiv({ cls: "vl-hni" + (icon === "check" ? " is-done" : "") }), icon); n.createDiv({ cls: "vl-hnt", text: title }); n.createDiv({ text });
+            // the icon stays in one place in every tab: what is under it only grows down (styles: .vl-hpics.is-none)
+            pics.addClass("is-none");
+            const n = pics.createDiv({ cls: "vl-histnone" }); setIcon(n.createDiv({ cls: "vl-hni" + (icon === "check" ? " is-done" : "") }), icon); n.createDiv({ cls: "vl-hnt", text: title }); n.createDiv({ cls: "vl-hnx", text });
             if (tab === "you") {
                 track(n); const old = st.edits.size;
                 if (!this.doc.build && old) n.createDiv({ text: `${old} earlier ${old === 1 ? "edit is" : "edits are"} no longer tracked.` }).createEl("button", { cls: "vl-hlink", text: "Clear" }).addEventListener("click", () => { void st.built([...st.edits.keys()]).then(() => { this.drawHistory(); this.hint("Cleared"); }); });

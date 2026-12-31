@@ -855,11 +855,15 @@ body.mod-macos .vl-histroot .vl-histh { padding-left: 80px; }   /* the Mac's own
 /* words beside an icon: centred by their capitals, not by the line they stand in (which leaves them low) */
 @supports (text-box: trim-both cap alphabetic) { .vl-histf > button > span, .vl-htabt, .vl-htabn, .vl-heyet { text-box: trim-both cap alphabetic; } }
 .vl .vl-hlink { display: inline; height: auto; margin-left: 6px; padding: 0; background: none; border: 0; box-shadow: none; font-size: inherit; color: var(--text-accent); cursor: pointer; }
-.vl-histnone { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 380px; padding: 12px; text-align: center; line-height: 1.45; color: var(--text-muted); }
+/* Empty states: the icon is the anchor, its centre 38 % down the body in every tab; the words and controls under it only
+   grow down. The space above gives way first when the body is too short, so the group moves up whole */
+.vl-hpics.is-none::before { content: ""; flex: 0 1 calc(38% - 50px); }
+.vl-histnone { flex: none; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 360px; max-width: 100%; padding: 0 12px 12px; box-sizing: border-box; text-align: center; line-height: 1.45; color: var(--text-muted); }
+.vl-hnx { text-wrap: balance; }
 .vl-hnt { font-size: 18px; font-weight: 600; color: var(--text-normal); }
 .vl-hni { width: 64px; height: 64px; margin-bottom: 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--background-modifier-hover); color: var(--text-muted); } .vl-hni svg { width: 28px; height: 28px; }
 .vl-hni.is-done { background: color-mix(in srgb, var(--vl-edited-ink) 17%, transparent); color: var(--vl-edited-ink); }
-.vl-histnone .vl-hfoot { margin-top: 10px; border-top: 0; font-size: 15px; color: var(--text-normal); }
+.vl-histnone .vl-hfoot { margin-top: 14px; border-top: 0; font-size: 15px; color: var(--text-normal); }
 /* narrow, or a phone: the list over the pictures */
 .is-narrow > .vl-hmain, .is-sheet > .vl-hmain { flex-direction: column-reverse; }
 .is-narrow .vl-hside, .is-sheet .vl-hside { flex: 0 1 auto; max-height: 45%; border-left: 0; border-bottom: 1px solid var(--vl-hline); } .is-narrow .vl-histb, .is-sheet .vl-histb { flex: 0 1 auto; }
