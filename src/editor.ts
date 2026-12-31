@@ -793,9 +793,26 @@ class Editor {
     }
 
     // the folder changed outside (the agent, a sync): taken as it is; unsaved work here is offered back, never lost
-    async outside() {
+    // One read at a time: a change made while reading is read again after it. A read that fails (a file replaced while
+    // it was read) or finds broken JSON (a file half written) keeps the screens as they are and reads again soon
+    private reading: Promise<void> | null = null; private readAgain = false; private retry = 0; private tries = 0;
+    async outside(): Promise<void> {
         if (!this.store) return;
-        const was = this.beforeKey(), { doc } = await this.store.load(), text = serialiseDoc(doc);
+        if (this.reading) { this.readAgain = true; return this.reading; }
+        this.reading = (async () => {
+            do { this.readAgain = false; await this.readOutside(); } while (this.readAgain);
+        })().finally(() => { this.reading = null; });
+        return this.reading;
+    }
+    private async readOutside() {
+        if (!this.store) return;
+        const was = this.beforeKey(), { doc, error, failed } = await this.store.load(), text = serialiseDoc(doc);
+        window.clearTimeout(this.retry);
+        // a few more tries only: a file that stays broken is the user's to fix (its name is in the notice)
+        this.tries = failed || error ? this.tries + 1 : 0;
+        if ((failed || error) && this.tries <= 3) this.retry = window.setTimeout(() => { void this.outside(); }, 1500);
+        else if (error && this.tries === 4 && !this.fig) new Notice(`Vellum (${this.store.dir}): ${error}`);
+        if (failed) return;
         if (this.fig) figDocs.set(this.store.dir, doc);
         if (text === this.saved) { if (!this.fig && this.beforeKey() !== was) { this.dropMap(); this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
         const mine = this.dirty || this.colDirty ? this.doc : null, base = mine ? parseDoc(this.saved).doc : null;
@@ -805,6 +822,14 @@ class Editor {
         this.drawCard(); if (this.root?.isConnected) this.draw();
     }
 
+    // the folder on disk compared with what was last read: read again if it differs (a change Obsidian missed)
+    async recheck() { if (this.store && !this.reading && (await this.store.changed())) await this.outside(); }
+    // the vault pictures on the screens (their paths as the vault has them), redrawn when one of them changes
+    uses(path: string) {
+        const has = (l: Item[]): boolean => l.some((it) => (it.type === "img" && !!it.src && normalizePath(it.src.trim().replace(/^\/+/, "")) === path) || (!!it.items && has(it.items)));
+        return this.doc.pages.some((p) => [...p.blocks, ...(p.land ?? [])].some((b) => has(b.items)));
+    }
+    redraw() { this.dropMap(); this.drawCard(); if (this.root?.isConnected) this.draw(); }
     // ---- changes waiting for review: a screen the agent changed has its copy in _before/ (the store reads them)
     beforeKey() { return [...(this.store?.befores.keys() ?? [])].sort().join(",") + "|" + [...(this.store?.edits ?? [])].map(([id, e]) => id + e.kind).sort().join(","); }
     changed(p: Page) { return !!this.store?.befores.has(p.id); }
@@ -2317,6 +2342,7 @@ class Editor {
                 for (const a of others) m.addItem((i) => i.setTitle(`Open ${name(a)} in a new window`).setIcon("external-link").onClick(() => { void this.appWindow(a); }));
             }
             m.addSeparator();
+            m.addItem((i) => i.setTitle("Read The Files Again").setIcon("refresh-cw").onClick(() => { void this.outside().then(() => this.hint("Read again from the folder")); }));
             m.addItem((i) => i.setTitle("New Design").setIcon("plus").onClick(() => ref?.host().newDesign?.()));
             const out = (ev: PointerEvent) => { const t = ev.target as HTMLElement | null; if (!t?.closest(".menu, .vl-appbtn")) m.hide(); };
             doc.addEventListener("pointerdown", out, true);
@@ -7186,18 +7212,41 @@ export function registerVellum(plugin: Plugin, host: VellumHost | (() => VellumH
         new Editor(plugin, h, source, el, ctx, store, read, fig); if (!fig) roomOf.get(el)?.();
     });
     // a doc kept in a folder: changes made outside (the agent, a sync) are read again, a moment after the last one
-    const due = new Map<Editor, number>();
+    // A change that comes while our own save is being written is put off until that ends, then read (it is skipped
+    // only if the folder is then as we wrote it). A picture used on a screen, anywhere in the vault: redrawn
+    const due = new Map<Editor, number>(), pics = new Map<Editor, number>();
     const touched = (path: string) => {
         for (const ed of live) {
             const st = ed.store;
-            if (!st || !st.watches(path) || Date.now() < st.ownUntil) continue;
-            window.clearTimeout(due.get(ed));
-            due.set(ed, window.setTimeout(() => { due.delete(ed); void ed.outside(); }, 400));
+            if (st?.watches(path)) {
+                window.clearTimeout(due.get(ed));
+                due.set(ed, window.setTimeout(() => { due.delete(ed); void ed.outside(); }, Math.max(0, st.ownUntil - Date.now()) + 400));
+            } else if (ed.uses(path)) {
+                window.clearTimeout(pics.get(ed));
+                pics.set(ed, window.setTimeout(() => { pics.delete(ed); ed.redraw(); }, 400));
+            }
         }
     };
     const v = plugin.app.vault;
     for (const ev of ["create", "modify", "delete"] as const) plugin.registerEvent(v.on(ev as "modify", (f) => touched(f.path)));
     plugin.registerEvent(v.on("rename", (f, old) => { touched(f.path); touched(old); }));
+    // Obsidian may miss a change (files written from elsewhere, many at once): each time a window of Obsidian gets the
+    // focus or is shown again, every open design is compared with its folder on disk, and read again if they differ
+    let last = 0;
+    const check = () => { if (Date.now() - last < 1000) return; last = Date.now(); for (const ed of live) void ed.recheck(); };
+    const watch = (win: Window) => {
+        const shown = () => { if (win.document.visibilityState === "visible") check(); };
+        win.addEventListener("focus", check); win.document.addEventListener("visibilitychange", shown);
+        return () => { win.removeEventListener("focus", check); win.document.removeEventListener("visibilitychange", shown); };
+    };
+    plugin.register(watch(window));
+    plugin.registerEvent(plugin.app.workspace.on("window-open", (w) => { const stop = watch(w.win); w.win.addEventListener("unload", stop, { once: true }); }));
+}
+// the last resort: every open design read again from its folder (where it is, what is chosen and unsaved work stay)
+export async function readAgain(): Promise<number> {
+    const l = [...live].filter((ed) => ed.store);
+    for (const ed of l) await ed.outside();
+    return new Set(l.map((ed) => ed.store!.dir)).size;
 }
 
 // an undo step's name in the history list: what changed between the design before it (a) and after it (b)

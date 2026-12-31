@@ -64,46 +64,72 @@ export class FolderStore {
     ownUntil = 0;                        // our own writes, not outside changes
     constructor(readonly app: App, readonly dir: string) {}
     watches(path: string) { return path === this.dir || path.startsWith(this.dir + "/"); }
-    async load(): Promise<{ doc: Doc; error?: string }> {
-        const folder = this.app.vault.getAbstractFileByPath(this.dir);
-        this.files.clear();
+    seen = "";                           // the folder on disk as last read (names, times, sizes): see changed()
+    // the .json files in a folder, read from the disk itself (not Obsidian's list of files, which may have missed a change)
+    private async jsons(dir: string): Promise<string[]> {
+        const a = this.app.vault.adapter;
+        try { return (await a.exists(dir)) ? (await a.list(dir)).files.filter((p) => p.toLowerCase().endsWith(".json")).map((p) => normalizePath(p)) : []; } catch { return []; }
+    }
+    // what the folder holds on disk now, as one string: a change of a file's name, time or size changes it
+    async sig(): Promise<string> {
+        const a = this.app.vault.adapter, out: string[] = [];
+        for (const d of [this.dir, `${this.dir}/${BEFORE}`, `${this.dir}/${EDITED}`]) for (const p of await this.jsons(d)) {
+            const s = await a.stat(p).catch(() => null);
+            out.push(`${p}:${s?.mtime ?? 0}:${s?.size ?? 0}`);
+        }
+        return out.sort().join("\n");
+    }
+    // the folder changed on disk since it was last read (an outside change Obsidian did not tell us about)
+    async changed() { return (await this.sig()) !== this.seen; }
+    // failed: a file could not be read (deleted or replaced while it was read), three times: the doc is not whole, keep
+    // the last one
+    async load(): Promise<{ doc: Doc; error?: string; failed?: boolean }> {
+        for (let n = 0; ; n++) {
+            const r = await this.loadOnce();
+            if (!r.failed || n >= 2) return r;
+            await new Promise((ok) => window.setTimeout(ok, 300));
+        }
+    }
+    private async loadOnce(): Promise<{ doc: Doc; error?: string; failed?: boolean }> {
+        const a = this.app.vault.adapter, name = (p: string) => p.split("/").pop() ?? p;
         const id = this.dir.split("/").pop() || uid();
-        if (!(folder instanceof TFolder)) return { doc: { id, device: deviceOf(getLocal(startKey(this.dir)) ?? "iphone-16-pro").id, pages: [] } };
+        const sig = await this.sig();   // before reading: a change made while reading shows as a difference next time
+        if (!(await a.exists(this.dir).catch(() => false))) { this.files.clear(); this.befores.clear(); this.edits.clear(); this.seen = sig; return { doc: { id, device: deviceOf(getLocal(startKey(this.dir)) ?? "iphone-16-pro").id, pages: [] } }; }
+        let failed = false;
+        const read = async (p: string) => { try { return await a.read(p); } catch { failed = true; return null; } };
         let meta: { id?: string; device?: string; order?: string[]; safe?: unknown; safeLand?: unknown; radius?: unknown; bar?: unknown; colors?: unknown; themes?: unknown; theme?: unknown; build?: unknown } = {};
-        const pages: Page[] = [], bad: string[] = [];
-        for (const f of folder.children) {
-            if (!(f instanceof TFile) || f.extension !== "json") continue;
-            const text = await this.app.vault.read(f);
-            if (f.name === DOC) { try { meta = JSON.parse(text) as typeof meta; } catch { bad.push(f.name); } continue; }
+        const pages: Page[] = [], bad: string[] = [], files = new Map<string, string>();
+        for (const path of await this.jsons(this.dir)) {
+            const text = await read(path); if (text === null) continue;
+            if (name(path) === DOC) { try { meta = JSON.parse(text) as typeof meta; } catch { bad.push(name(path)); } continue; }
             const { doc, error } = parseDoc(`{"pages": [${text}]}`);
-            if (error || !doc.pages[0]) { bad.push(f.name); continue; }
-            pages.push(doc.pages[0]); this.files.set(doc.pages[0].id, f.path);
+            if (error || !doc.pages[0]) { bad.push(name(path)); continue; }
+            pages.push(doc.pages[0]); files.set(doc.pages[0].id, path);
         }
         // the copies waiting for review, by the screen they belong to (the id inside: a renamed screen still matches)
-        this.befores.clear();
-        const bf = this.app.vault.getAbstractFileByPath(`${this.dir}/${BEFORE}`);
-        if (bf instanceof TFolder) for (const f of bf.children) {
-            if (!(f instanceof TFile) || f.extension !== "json") continue;
-            const text = await this.app.vault.read(f);
+        const befores = new Map<string, Before>();
+        for (const path of await this.jsons(`${this.dir}/${BEFORE}`)) {
+            const text = await read(path); if (text === null) continue;
             let raw: { id?: unknown; new?: unknown } = {};
             try { raw = JSON.parse(text) as typeof raw; } catch { continue; }
-            if (raw.new === true) { if (typeof raw.id === "string" && pages.some((q) => q.id === raw.id)) this.befores.set(raw.id, { path: f.path, text, new: true }); continue; }
+            if (raw.new === true) { if (typeof raw.id === "string" && pages.some((q) => q.id === raw.id)) befores.set(raw.id, { path, text, new: true }); continue; }
             const { doc, error } = parseDoc(`{"pages": [${text}]}`), p = doc.pages[0];
-            if (!error && p && pages.some((q) => q.id === p.id)) this.befores.set(p.id, { path: f.path, page: p, text, new: false });
+            if (!error && p && pages.some((q) => q.id === p.id)) befores.set(p.id, { path, page: p, text, new: false });
         }
         // the user's edits waiting to be built (a copy of a deleted screen: one removed since it was built)
-        this.edits.clear();
-        const ef = this.app.vault.getAbstractFileByPath(`${this.dir}/${EDITED}`);
-        if (ef instanceof TFolder) for (const f of ef.children) {
-            if (!(f instanceof TFile) || f.extension !== "json") continue;
-            const text = await this.app.vault.read(f);
+        const edits = new Map<string, Edit>();
+        for (const path of await this.jsons(`${this.dir}/${EDITED}`)) {
+            const text = await read(path); if (text === null) continue;
             let raw: { id?: unknown; name?: unknown; new?: unknown } = {};
             try { raw = JSON.parse(text) as typeof raw; } catch { continue; }
             if (typeof raw.id !== "string") continue;
             const own = pages.find((q) => q.id === raw.id);
-            if (raw.new === true) { if (own) this.edits.set(raw.id, { path: f.path, name: own.name, text, kind: "new" }); continue; }
-            this.edits.set(raw.id, { path: f.path, name: own?.name ?? (typeof raw.name === "string" ? raw.name : f.basename), text, kind: own ? "edited" : "removed" });
+            if (raw.new === true) { if (own) edits.set(raw.id, { path, name: own.name, text, kind: "new" }); continue; }
+            edits.set(raw.id, { path, name: own?.name ?? (typeof raw.name === "string" ? raw.name : name(path).replace(/\.json$/i, "")), text, kind: own ? "edited" : "removed" });
         }
+        // a failed read changes nothing kept here: the caller keeps its screens and reads again
+        if (failed) return { doc: { id, device: "iphone-16-pro", pages }, failed };
+        this.files = files; this.befores = befores; this.edits = edits; this.seen = sig;
         const order = meta.order ?? [];
         const at = (p: Page) => { const i = order.indexOf(p.id); return i < 0 ? order.length : i; };
         pages.sort((a, b) => at(a) - at(b) || a.name.localeCompare(b.name));
