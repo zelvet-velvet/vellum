@@ -773,7 +773,19 @@ class Editor {
         this.doc = d;
         if (show) { this.fixSel(); this.draftPut(); this.draw(); }
     }
-    save() {
+    // Save: what changed in the folder since it was last read (the agent's write Obsidian hasn't told about yet) is taken in
+    // first, merged with your edits, so a save never puts an old screen back over it. Both changed the same screen: no
+    // save; the banner offers the choice
+    save() { void this.saveSafe(); }
+    private async saveSafe() {
+        if (this.store) {
+            if (this.reading) await this.reading;
+            if (await this.store.changed().catch(() => false)) await this.outside();
+            if (this.stale) { this.hint("The files changed under your edits: choose in the banner first", undefined, false); return; }
+        }
+        this.saveNow();
+    }
+    saveNow() {
         if (this.store) {
             // the colours as last saved in the Colours window: unsaved ones there wait for its own Save
             const out = putCols({ ...this.doc }, this.colSaved), text = serialiseDoc(out), st = this.store, ek = this.beforeKey();
@@ -887,9 +899,20 @@ class Editor {
     }
     // undone: the copy goes back as the screen's file and the folder is read again. Not over unsaved work here: that
     // would be offered back with the agent's version in it
+    // Revert over changes you saved since the agent's: the first press says so, a second one (within 6 s) goes ahead
+    private revertAsk = ""; private revertAt = 0;
+    revertOk(ids: string[]) {
+        const st = this.store, mine = ids.filter((id) => st?.editedAfter(id));
+        if (!mine.length) return true;
+        const k = ids.join(","); if (this.revertAsk === k && Date.now() - this.revertAt < 6000) { this.revertAsk = ""; return true; }
+        this.revertAsk = k; this.revertAt = Date.now();
+        this.hint(`You saved changes to ${mine.length > 1 ? `${mine.length} of these screens` : this.histName(mine[0])} since the agent's: Revert throws them away too. Revert again to go ahead`, undefined, false);
+        return false;
+    }
     async undoChange(p: Page) {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
+        if (!this.revertOk([p.id])) return;
         const st = this.store;
         const add = this.added(p.id);
         await st.recorded(this.histDone([p.id], add ? "deleted" : "reverted"), [p.id], [st.befores.get(p.id)?.path, st.files.get(p.id), add ? st.docPath : undefined], () => st.restore(p.id));
@@ -2972,6 +2995,7 @@ class Editor {
     async undoChanges(ids: string[]) {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
+        if (!this.revertOk(ids)) return;
         const st = this.store;
         await st.recorded(this.histDone(ids, "reverted"), ids, [...ids.flatMap((id) => [st.befores.get(id)?.path, st.files.get(id)]), ids.some((id) => this.added(id)) ? st.docPath : undefined], async () => { for (const id of ids) await st.restore(id); });
         this.dropMap();
