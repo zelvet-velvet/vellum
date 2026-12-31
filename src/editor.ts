@@ -468,6 +468,9 @@ const roomFor = (el: HTMLElement, key: string, first: number) => {
     };
     roomOf.set(el, () => { el.setCssStyles({ minHeight: "" }); if (el.offsetHeight) note(); else window.setTimeout(note, 500); });   // once it is drawn: its own height again, remembered
 };
+// what a block breaks, on its tag: two at most, then how many more (a block can break one rule many times)
+const tagText = (l: string[]) => l.length > 2 ? `${l[0]} · and ${l.length - 1} more` : l.join(" · ");
+
 class Editor {
     doc: Doc; saved: string; past: string[] = []; future: string[] = []; sel: Sel = null; pending: string | null = null;
     wall!: HTMLElement; panel: HTMLElement | null = null; theme!: Theme; kinds: Kind[];
@@ -3080,7 +3083,7 @@ class Editor {
                 e.addClass("is-rule"); if (f === at) e.addClass("is-at");
                 if (!done.has(f.block!) && e.parentElement) {   // over the block's top left, beside it: a block clips what is inside it
                     done.add(f.block!);
-                    const tg = e.parentElement.createDiv({ cls: "vl-ruletag", text: all.filter((g) => g.page === f.page && g.block === f.block && !!g.land === !!f.land).map((g) => g.what).join(" · ") });
+                    const tg = e.parentElement.createDiv({ cls: "vl-ruletag", text: tagText(all.filter((g) => g.page === f.page && g.block === f.block && !!g.land === !!f.land).map((g) => g.what)) });
                     tg.setCssStyles({ left: `${e.offsetLeft}px`, top: `${e.offsetTop}px` });
                 }
             });
@@ -3145,7 +3148,8 @@ class Editor {
             const add = body.createEl("button", { cls: "vl-ruleadd" }); setIcon(add.createSpan(), "plus"); add.appendText("Add A Rule");
             setTooltip(add, "A rule in words that can't be checked: how things are said, what goes where", { placement: "top" });
             add.addEventListener("click", () => this.setRules((l) => { l.push({ text: "" }); }));
-            foot.createDiv({ cls: "vl-frameinfo", text: all.length ? `${new Set(all.map((f) => f.page)).size} ${new Set(all.map((f) => f.page)).size === 1 ? "screen breaks" : "screens break"} a rule` : rules.some((r) => r.check && !r.off) ? "Every screen keeps the rules" : "No rules checked yet" });
+            const out = this.doc.pages.filter((p) => !p.mock).reduce((n, p) => n + [...p.blocks, ...(p.land ?? [])].filter((b) => b.rules === false).length, 0);
+            foot.createDiv({ cls: "vl-frameinfo", text: (all.length ? `${new Set(all.map((f) => f.page)).size} ${new Set(all.map((f) => f.page)).size === 1 ? "screen breaks" : "screens break"} a rule` : rules.some((r) => r.check && !r.off) ? "Every screen keeps the rules" : "No rules checked yet") + (out ? ` · ${out} ${out === 1 ? "block" : "blocks"} left out` : "") });
         } else {
             if (!all.length) body.createDiv({ cls: "vl-rulenone", text: rules.some((r) => r.check && !r.off) ? "Nothing breaks a rule." : "No rules are checked: turn some on in Rules." });
             const order = this.order().filter((p) => all.some((f) => f.page === p.id));
@@ -6514,6 +6518,11 @@ class Editor {
         this.placeTool(pl, p, b);
         const bars = this.seg(this.frow(pl, "Bars"), [["in", "Stay Clear"], ["bleed", "Go Under"]], b.bleed ? "bleed" : "in", (v) => { if (v === "bleed") b.bleed = true; else { delete b.bleed; const R = this.room(p, b); if (!inRoom(b, R)) clampTo(b, R, false); } });
         ["Inside the safe area: clear of the status bar and the home bar", "Up to the screen's edge, under the status bar and the home bar"].forEach((t, i) => bars.children[i].setAttribute("aria-label", t));
+        // the design's rules: checked, or left out on purpose (#262); dimmed while the design has no rule on
+        const rr = this.frow(pl, "Rules"), on = !!this.doc.rules?.some((r) => r.check && !r.off);
+        const rs = this.seg(rr, [["on", "Checked"], ["off", "Left Out"]], b.rules === false ? "off" : "on", (v) => { if (v === "off") b.rules = false; else delete b.rules; });
+        ["The design's rules check this block", "The design's rules leave this block alone: it breaks one on purpose"].forEach((t, i) => rs.children[i].setAttribute("aria-label", t));
+        if (!on) rr.addClass("is-off");
         const it = this.section(body, "Items", true, { hint: String(b.items.length) });
         this.itemList(it, b, b.items);
         this.addButtons(it, b, b.items, ["text", "rect", "img", "icon", "line", "row", "col"]);   // (a circle: a shape, then Circle)

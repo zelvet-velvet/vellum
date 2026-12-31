@@ -192,6 +192,8 @@ screen, and keep every one:
 | `words` | no button says one of `words` (none given: OK, Done, Submit, Click here) |
 
 - `"off": true` keeps a rule without checking it: don't follow it either. A `text` rule can't be checked: follow it as written.
+- `"rules": false` on a block leaves it out of every check: it breaks one on purpose (a theme picker's swatches showing
+  other themes' colours). Set it only for such a block, never to hide a rule broken by mistake; keep it where the user set it.
 - Vellum checks every real screen (not mocks) and shows the user what breaks a rule, in red. When the user pastes
   "These screens break the design's rules", fix each line in the screen's own file.
 - A rule you can't keep in a screen the user asked for: say so, don't break it silently.
