@@ -10,6 +10,7 @@ import { toShapes } from "./svg";
 import { Area, canPick, fitScale, isLocal, Out, pickPlace, toJson, toPng, toVault } from "./export";
 import { Change, changesOf, describeEdit } from "./diff";
 import { CHECK_INFO, checkRules, Finding, ruleText, WORDS_DEFAULT } from "./rules";
+import { GUIDE_FILE, writeGuide } from "./guide";
 import { canUngroup, ungroupBlock } from "./flatten";
 import { Box, Edges, gapStops, GapStop, nearStop, sameGaps, sameSize } from "./snapgap";
 import { anyOn, compOn, drawOverlay, OvlCfg, overlayLines, ovlOf, OVL_COLORS, ratioText } from "./overlay";
@@ -2263,7 +2264,7 @@ class Editor {
         this.wall.empty(); this.mapLay = null;
         if (this.measured) this.wall.win.requestAnimationFrame(() => this.remeasure());   // drawn again on the new screen
         this.wall.toggleClass("is-show", !!this.v.show && !this.v.map); this.wall.toggleClass("is-fitw", this.wide());
-        if (!this.doc.pages.length) { const e = this.wall.createDiv({ cls: "vl-empty" }); e.createSpan({ text: "No screens yet." }); e.createEl("button", { cls: "vl-act", text: "+ Add a screen" }).addEventListener("click", () => this.addPage()); }
+        if (!this.doc.pages.length) this.drawFirst(this.wall);
         this.drawRail();   // first: its width is part of the room the phone fits in
         if (this.v.map && this.doc.pages.length) {
             // Map: every screen in the stage as a tree; a click opens it for editing. Fit: the tree as wide as the stage
@@ -3043,6 +3044,31 @@ class Editor {
     get exp(): ExpCfg {
         if (!this.expCfg) { let raw: Partial<ExpCfg> = {}; try { raw = JSON.parse(getLocal("vellum:export") ?? "{}") as Partial<ExpCfg>; } catch { /* */ } this.expCfg = { ...EXP_DEFAULT, ...raw }; }
         return this.expCfg;
+    }
+    // no screens yet (#269): the empty state, the agent's way first (a prompt that names the guide and this folder), then
+    // drawing one yourself
+    drawFirst(wall: HTMLElement) {
+        const n = wall.createDiv({ cls: "vl-firstrun" }).createDiv({ cls: "vl-histnone" });
+        setIcon(n.createDiv({ cls: "vl-hni" }), "smartphone");
+        n.createDiv({ cls: "vl-hnt", text: "No Screens Yet" });
+        n.createDiv({ cls: "vl-hnx", text: this.store ? "Let your agent write them from VELLUM.md, or draw one yourself." : "Draw the first one." });
+        const acts = n.createDiv({ cls: "vl-firstacts" });
+        if (this.store) {
+            const ag = acts.createEl("button", { cls: "vl-act", attr: { "aria-label": "Copy a prompt that sends your agent to VELLUM.md and this design's folder" } });
+            setIcon(ag.createSpan(), "clipboard-copy"); ag.appendText("Copy A Prompt For Your Agent");
+            ag.addEventListener("click", () => { void this.copyPrompt(ag); });
+        }
+        const nw = acts.createEl("button", { cls: "vl-act mod-cta" }); setIcon(nw.createSpan(), "plus"); nw.appendText("New Screen");
+        nw.addEventListener("click", () => this.addPage());
+    }
+    // the guide (VELLUM.md beside the design's folder, written now if it isn't there) and where the screens go
+    async copyPrompt(at: HTMLElement) {
+        const st = this.store; if (!st) return;
+        const up = st.dir.includes("/") ? st.dir.slice(0, st.dir.lastIndexOf("/")) : "";
+        let guide = up ? `${up}/${GUIDE_FILE}` : "";
+        if (up) await writeGuide(this.plugin.app, up, this.plugin.manifest.version).catch(() => null).then((p) => { if (p === null && !this.plugin.app.vault.getAbstractFileByPath(guide)) guide = ""; });
+        const text = `Read ${guide || "Vellum's agent guide (VELLUM.md; the command Vellum: Add the agent guide writes it)"} in my vault.\nWrite each page of my app as a Vellum screen in ${st.dir}, then tell me the folder.\nWhen I ask for options, make them as Vellum mocks, not as a web page.\n`;
+        at.win.navigator.clipboard.writeText(text).then(() => this.hint("Copied: paste it to your agent", at), () => this.writer("A prompt for your agent", text, () => { /* */ }));
     }
     // ---- the design's rules (#182): kept in _doc.json, checked on every real screen, given to agents by the guide
     rulesOpen = false; rulesWin: HTMLElement | null = null; rulesOff: (() => void) | null = null; rulesTab: "rules" | "broken" = "rules"; rulesAt = -1;
