@@ -52,8 +52,9 @@ export const pageText = (p: Page) => {
     const list = (l: Page["blocks"]) => l.length ? "[\n" + l.map((b) => "  " + JSON.stringify(b)).join(",\n") + "\n]" : "[]";
     return `${JSON.stringify(meta).slice(0, -1)}, "blocks": ${list(blocks)}` + (land ? `, "land": ${list(land)}` : "") + "}\n";
 };
-// a screen's file as Vellum writes it (an agent's own layout of the same screen is the same screen)
-const tidy = (text: string) => { const p = parseDoc(`{"pages": [${text}]}`).doc.pages[0]; return p ? pageText(p) : text; };
+// a screen's file without its marks: they are notes about it, so a change to them alone is no change to the screen
+// (as Vellum writes it: an agent's own layout of the same screen is the same screen)
+const design = (text: string) => { const p = parseDoc(`{"pages": [${text}]}`).doc.pages[0]; if (!p) return text; delete p.marks; return pageText(p); };
 export const fileName = (name: string) => name.replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "Screen";
 
 export class FolderStore {
@@ -223,7 +224,10 @@ export class FolderStore {
             return;
         }
         const path = this.files.get(id) ?? normalizePath(`${this.dir}/${fileName(b.page.name)}.json`);
-        const f = v.getAbstractFileByPath(path), text = pageText(b.page);
+        const f = v.getAbstractFileByPath(path), page: Page = { ...b.page };
+        // the notes on it stay as they are now: they are no part of the change
+        if (f instanceof TFile) { const now = parseDoc(`{"pages": [${await v.read(f)}]}`).doc.pages[0]; if (now) { if (now.marks) page.marks = now.marks; else delete page.marks; } }
+        const text = pageText(page);
         if (f instanceof TFile) await v.modify(f, text); else await v.create(path, text);
         await this.keep(id);
     }
@@ -276,6 +280,19 @@ export class FolderStore {
         if ((await v.read(m)) !== text) await v.modify(m, text);
         this.ownUntil = Date.now() + 1500;
     }
+    // a screen's marks alone, into its file (the rest of it as it is on disk). false: the screen has no file yet (its first
+    // save writes them)
+    async saveMarks(id: string, marks: Page["marks"]): Promise<boolean> {
+        const v = this.app.vault, path = this.files.get(id), f = path ? v.getAbstractFileByPath(path) : null;
+        if (!(f instanceof TFile)) return false;
+        const was = await v.read(f), p = parseDoc(`{"pages": [${was}]}`).doc.pages[0];
+        if (!p || p.id !== id) throw new Error(`${f.name} can't be read`);
+        this.ownUntil = Date.now() + 2000;
+        if (marks?.length) p.marks = marks; else delete p.marks;
+        const text = pageText(p); if (text !== was) await v.modify(f, text);
+        this.ownUntil = Date.now() + 1500;
+        return true;
+    }
     // "Built into code" switched: only that field in _doc.json (the rest as it is). Off: the copies waiting in _edited/ go
     // (to the trash): they are only a record of what to build. On: the record starts from the screens as they are now
     async setBuild(doc: Doc, on: boolean): Promise<void> {
@@ -318,14 +335,14 @@ export class FolderStore {
                 const g = v.getAbstractFileByPath(cur); if (g instanceof TFile) await this.app.fileManager.renameFile(g, path);
             }
             const f = v.getAbstractFileByPath(path);
-            if (track && old !== text && (old === undefined || tidy(old) !== text)) {
+            if (track && (old === undefined || design(old) !== design(text))) {
                 if (!e) await this.editCopy(p.id, path, p.name, old ?? JSON.stringify({ id: p.id, name: p.name, new: true }) + "\n", old === undefined ? "new" : "edited");
-                else if (e.kind !== "new" && tidy(e.text) === text) await gone(p.id);   // back as it was built
+                else if (e.kind !== "new" && design(e.text) === design(text)) await gone(p.id);   // back as it was built
                 else { e.name = p.name; if (e.kind === "removed") e.kind = "edited"; }   // (a deleted screen back, changed)
             }
             if (f instanceof TFile) { if ((await v.read(f)) !== text) await v.modify(f, text); }
             else await v.create(path, text);
-            if (this.befores.has(p.id) && old !== undefined && old !== text) this.markAfter(p.id, true);   // your change over the agent's
+            if (this.befores.has(p.id) && old !== undefined && design(old) !== design(text)) this.markAfter(p.id, true);   // your change over the agent's
         }
         const takenLow = new Set([...taken].map((x) => x.toLowerCase()));
         for (const path of ours) {

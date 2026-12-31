@@ -56,10 +56,14 @@ export interface Block { id: string; name: string; kind: string; x: number; y: n
 // with its text; area: a box x, y, w, h with a label, and a composition guide drawn in it if wanted; line: a guide line
 // across (axis y, at y) or down (axis x, at x) with a label. Drags snap to lines and areas. by: who wrote it ("agent")
 export type Guide = "thirds" | "phi" | "spiral" | "diag" | "center";
-// size: its text's size (11 if not set); a note's w: its bubble's width (else as wide as its text, up to 200)
-// a note's tx ty: its text box apart from the pin: the point (in screen points from the pin) it hangs from, centred on
-// it, on its side (left, right, above, below; none: the larger of tx and ty says). Neither: on the pin's right
-export interface Mark { id: string; kind: "note" | "area" | "line"; x: number; y: number; w?: number; h?: number; size?: number; tx?: number; ty?: number; side?: "left" | "right" | "above" | "below"; axis?: "x" | "y"; text?: string; color?: string; guide?: Guide; corner?: "tl" | "tr" | "bl" | "br"; land?: boolean; by?: string }
+// size: its text's size (11 if not set); a note's w: its bubble's width (else as wide as its text, up to 280)
+// about: the block or item (its id) a note is about: the pin goes where that goes, and x y count from its top left (none:
+// on its edge, toward the text box). Only such a note may leave x y out
+// a note's text box sits outside the screen, on its side (left, right, above, below; none: the side nearer the pin), clear
+// of the others: Vellum places it. tx ty: an exact place, the point (in screen points from the pin) it hangs from, centred
+// on it, on its side (none: the larger of tx and ty says). From an agent (by) it is a wish, given up when it covers the
+// screen or another note, unless hand: the user dragged it there
+export interface Mark { id: string; kind: "note" | "area" | "line"; x?: number; y?: number; about?: string; w?: number; h?: number; size?: number; tx?: number; ty?: number; hand?: boolean; side?: "left" | "right" | "above" | "below"; axis?: "x" | "y"; text?: string; color?: string; guide?: Guide; corner?: "tl" | "tr" | "bl" | "br"; land?: boolean; by?: string }
 // parent: the page it is opened from (none = a main page, a tab); link: how you get there ("tap a row"); the map draws the tree
 // inherit: the parent is its frame (a layout template): the parent's blocks are drawn under its own, a block of its own with
 // the same id as one of the frame's takes that one's place (an override); the page keeps only its own blocks
@@ -134,8 +138,10 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
             if (q.inherit !== true) delete q.inherit;
             if (typeof p.group === "string" && p.group.trim()) q.group = p.group.trim(); else delete q.group;
             // marks: only those that can be drawn (a kind and a place)
-            if (Array.isArray(p.marks)) { q.marks = p.marks.filter((m) => m && typeof m.id === "string" && ["note", "area", "line"].includes(m.kind) && typeof m.x === "number" && typeof m.y === "number"); if (!q.marks.length) delete q.marks;
+            if (Array.isArray(p.marks)) { q.marks = p.marks.filter((m) => m && typeof m.id === "string" && ["note", "area", "line"].includes(m.kind) && ((typeof m.x === "number" && typeof m.y === "number") || (m.kind === "note" && typeof m.about === "string" && !!m.about))); if (!q.marks.length) delete q.marks;
                 for (const m of q.marks ?? []) {
+                    if (m.about !== undefined && (typeof m.about !== "string" || !m.about || m.kind !== "note")) delete m.about;
+                    if (typeof m.x !== "number" || typeof m.y !== "number") { delete m.x; delete m.y; }
                     for (const k of ["tx", "ty"] as const) if (m[k] !== undefined && (typeof m[k] !== "number" || m.kind !== "note")) delete m[k];
                     if (m.side !== undefined && (m.kind !== "note" || !["left", "right", "above", "below"].includes(m.side))) delete m.side;
                 }

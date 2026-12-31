@@ -319,7 +319,7 @@ A screen file, whole (the file is named after the screen: `Home.json`):
   of that height, so there `pad` matters only at the left and right.
 - **Several `"w": "fill"` in one `row` share its width equally** (a switch's parts, the columns of a table), and `"h": "fill"` in
   a `col` its height.
-- **Marks** are in screen points, anywhere on the screen.
+- **Marks** are in screen points, anywhere on the screen; a note `about` a part counts from that part's top left.
 
 | Want | Use |
 | :--- | :--- |
@@ -439,18 +439,15 @@ ask you to change that one thing. They can only do that to a part that is **its 
 - A mark's `color` tells the user what it is at a glance: `yellow` (the default) a remark, `red` a problem or something
   broken, `orange` a question for the user, `green` done or agreed, `blue` how it works or what to build, `purple` an
   idea or an option, `gray` an aside. Keep one meaning per colour on a screen.
-- **Place every note you leave**, so it never covers what it talks about:
-  1. The pin (`x y`) goes on the block or item the note is about.
-  2. The text box goes in free space beside the screen, with `tx ty side`: `tx ty` is the point, in points from the pin,
-     the box hangs from, centred on it, on its `side` (`left`, `right`, `above`, `below`). A line joins it to its pin.
-     Past the right edge: `"tx": <screen width> - x + 16, "ty": 0, "side": "right"`; past the left edge:
-     `"tx": -(x + 16), "ty": 0, "side": "left"`. Take the side nearer the pin.
-  3. `w` makes the text wrap into a few readable lines: 240–320 for a sentence or two. Without it the box stops at about
-     215, a tall column for a long text; only a note of a few words needs none.
-- Boxes placed with `tx ty` are not moved apart for you: with several notes on one side, change `ty` so they don't overlap
-  (a box is about 16 points a line, and some room), or use both sides.
-- An example, on a 393 wide screen: `{"id": "m1", "kind": "note", "x": 300, "y": 220, "tx": 109, "ty": 0, "side": "right",
-  "w": 260, "color": "orange", "by": "agent", "text": "Should this total include cash? The list below leaves it out."}`
+- **Say what a note is about, and Vellum places it**: `about` is the `id` of the block or item. The pin sits on that part and
+  goes where it goes; the text box goes outside the screen, on the nearer side, clear of the other notes, with a line
+  between them. `about` is all it needs: no `x y`, `tx ty`, `side` or `w`.
+  `{"id": "m1", "kind": "note", "about": "total", "color": "orange", "by": "agent", "text": "Should this include cash?"}`
+  - A smaller spot in that part: `x y`, in points from its top left. A spot on no block: `x y` alone, in screen points.
+  - `side` (`left`, `right`, `above`, `below`) only when the user asks for one; `w` only for a long text (280 is the default).
+  - Keep the `id` of what a note is about when you rebuild that part, or the note loses it.
+- Marks are written to the file at once when the user changes them, with no Save: read the screen's file again before you
+  write it.
 - A page's `note` says what the screen is for. Keep it current.
 
 ## 7. Rules
@@ -517,5 +514,4 @@ Check each screen you wrote:
   words, buttons or cards are (section 5).
 - Each mock has a `group` that says what it is an option for, the same words on all of that group, the real screen as its
   `parent`, and a name that ends in what sets it apart.
-- Your marks have a `color` that says what they are, and `"by": "agent"`; each note's text box is off the design
-  (`tx ty side`), with a `w`.
+- Your marks have a `color` that says what they are, and `"by": "agent"`; each note says what it is `about`.
