@@ -766,30 +766,44 @@ class Editor {
             if (colors && Object.keys(colors).length) d.colors = { ...colors }; else delete d.colors;
             if (Object.keys(themes).length) d.themes = themes; else delete d.themes;
             if (cur.build) d.build = true; else delete d.build;   // the switch is no design: undo leaves it
+            if (cur.rules) d.rules = cur.rules; else delete d.rules;   // nor are the rules (written at once)
             const theme = cur.theme ?? (back ? d.theme : undefined);
             if (theme) d.theme = theme; else delete d.theme;
         }
         this.doc = d;
         if (show) { this.fixSel(); this.draftPut(); this.draw(); }
     }
-    save() {
+    // Save: what changed in the folder since it was last read (the agent's write Obsidian hasn't told about yet) is taken in
+    // first, merged with your edits, so a save never puts an old screen back over it. Both changed the same screen: no
+    // save; the banner offers the choice
+    save() { void this.saveSafe(); }
+    // true: saved (or nothing to save)
+    private async saveSafe(quiet = false): Promise<boolean> {
+        if (this.store) {
+            if (this.reading) await this.reading;
+            if (await this.store.changed().catch(() => false)) await this.outside();
+            if (this.stale) { this.hint("The files changed under your edits: choose Keep The Files or Use My Edits first", undefined, false); return false; }
+        }
+        return this.saveNow(quiet);
+    }
+    async saveNow(quiet = false): Promise<boolean> {
         if (this.store) {
             // the colours as last saved in the Colours window: unsaved ones there wait for its own Save
             const out = putCols({ ...this.doc }, this.colSaved), text = serialiseDoc(out), st = this.store, ek = this.beforeKey();
-            st.save(out).then(() => {
+            return st.save(out).then(() => {
                 this.saved = text;
                 if (this.beforeKey() !== ek) { this.dropMap(); this.draw(); }   // an edit to build marked, or one put back
                 this.draftPut();   // gone, unless the Colours window has unsaved colours
-                this.drawBar(); this.drawCard(); this.hint(`Saved to ${st.dir}`);
-            }, (e: Error) => new Notice(`Vellum: not saved (${e.message}). Your work is kept.`));
-            return;
+                this.drawBar(); this.drawCard(); if (!quiet) this.hint(`Saved to ${st.dir}`);
+                return true;
+            }, (e: Error) => { new Notice(`Vellum: not saved (${e.message}). Your work is kept.`); return false; });
         }
-        if (!this.ctx || !this.el) return;
+        if (!this.ctx || !this.el) return false;
         const file = this.plugin.app.vault.getAbstractFileByPath(this.ctx.sourcePath);
         const info = this.ctx.getSectionInfo(this.el);
-        if (!(file instanceof TFile) || !info) { new Notice("Vellum: could not find this block in the note"); return; }
+        if (!(file instanceof TFile) || !info) { new Notice("Vellum: could not find this block in the note"); return false; }
         const text = serialiseDoc(this.doc);
-        void this.plugin.app.vault.process(file, (data) => {
+        await this.plugin.app.vault.process(file, (data) => {
             const lines = data.split("\n");
             // the block must still be where it was drawn from (the note may have changed since): else nothing is written
             if (lines[info.lineStart]?.trim() !== "```vellum" || !lines[info.lineEnd]?.trim().startsWith("```")) { new Notice("Vellum: the note changed, not saved. Your work is kept; reopen the note."); return data; }
@@ -799,6 +813,13 @@ class Editor {
             window.setTimeout(() => { this.drawBar(); this.drawCard(); this.hint("Saved into the note"); });
             return lines.join("\n");
         });
+        return !this.dirty;
+    }
+    // before a copy for the agent: the agent reads the files, so unsaved edits are saved first (what it reads is what
+    // the copy says). Not saved (a clash with the files, an error): nothing is copied
+    async forAgent(go: () => void) {
+        if (this.dirty && !(await this.saveSafe(true))) { this.hint("Not copied: save first, so the agent reads what you see", undefined, false); return; }
+        go();
     }
 
     // the folder changed outside (the agent, a sync): taken as it is; unsaved work here is offered back, never lost
@@ -851,6 +872,7 @@ class Editor {
     // what changed: each screen edited since it was built (its copy against the screen now), facts only: what to do with
     // them is the user's to say, and the agent guide's
     copyEdits(at?: HTMLElement, only?: string[]) {
+        if (this.dirty) { void this.forAgent(() => this.copyEdits(at, only)); return; }
         const st = this.store, l = this.edits().filter((e) => !only || only.includes(e.id)); if (!st || !l.length) return;
         const file = (path?: string) => path ?? "";
         const parts = l.map((e) => {
@@ -898,9 +920,20 @@ class Editor {
     }
     // undone: the copy goes back as the screen's file and the folder is read again. Not over unsaved work here: that
     // would be offered back with the agent's version in it
+    // Revert over changes you saved since the agent's: the first press says so, a second one (within 6 s) goes ahead
+    private revertAsk = ""; private revertAt = 0;
+    revertOk(ids: string[]) {
+        const st = this.store, mine = ids.filter((id) => st?.editedAfter(id));
+        if (!mine.length) return true;
+        const k = ids.join(","); if (this.revertAsk === k && Date.now() - this.revertAt < 6000) { this.revertAsk = ""; return true; }
+        this.revertAsk = k; this.revertAt = Date.now();
+        this.hint(`You saved changes to ${mine.length > 1 ? `${mine.length} of these screens` : this.histName(mine[0])} since the agent's: Revert throws them away too. Revert again to go ahead`, undefined, false);
+        return false;
+    }
     async undoChange(p: Page) {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
+        if (!this.revertOk([p.id])) return;
         const st = this.store;
         const add = this.added(p.id);
         await st.recorded(this.histDone([p.id], add ? "deleted" : "reverted"), [p.id], [st.befores.get(p.id)?.path, st.files.get(p.id), add ? st.docPath : undefined], () => st.restore(p.id));
@@ -1725,7 +1758,7 @@ class Editor {
             this.panelBtn(mid).addClass("vl-bareside", "is-r");
         }
         this.side = Platform.isMobile ? R : body;
-        this.drawPanel(); this.drawPages(held); if (this.histOpen) this.drawHistory(); if (this.expOpen) this.drawExport();
+        this.drawPanel(); this.drawPages(held); if (this.histOpen) this.drawHistory(); if (this.expOpen) this.drawExport(); if (this.rulesOpen) this.drawRules();   // windows over the stage, put back after a redraw
         if (was && !this.v.map && was.key === this.camKey() && !(this.wide() && was.z !== this.v.zoom)) { this.wall.scrollLeft = was.l; this.wall.scrollTop = was.t; }
         const a = R.doc.activeElement; if (!a || a === R.doc.body) R.focus({ preventScroll: true });
     }
@@ -1898,9 +1931,9 @@ class Editor {
             t.appendText(` The files changed since you made them (the agent, a sync), so the files are shown. Your edits touch: ${what}.`);
         }
         const done = () => { this.stale = null; this.staleIds = null; this.staleKeys = []; };
-        const drop = s.createEl("button", { text: "Keep the files", attr: { "aria-label": part ? `Keep the files' version of ${what}; your edits to it are thrown away` : "Throw your unsaved edits away and keep the files as they are now" } });
+        const drop = s.createEl("button", { text: "Keep The Files", attr: { "aria-label": part ? `Keep the files' version of ${what}; your edits to it are thrown away` : "Throw your unsaved edits away and keep the files as they are now" } });
         drop.addEventListener("click", () => { done(); this.draftPut(); this.draw(); });
-        const keep = s.createEl("button", { text: "Use my edits", attr: { "aria-label": `Put your version of ${what} back over the files' (Undo brings theirs back)` } });
+        const keep = s.createEl("button", { text: "Use My Edits", attr: { "aria-label": `Put your version of ${what} back over the files' (Undo brings theirs back)` } });
         keep.addEventListener("click", () => {
             const keys = this.staleKeys;
             done();
@@ -1964,8 +1997,9 @@ class Editor {
         }
         // the design's rules: what breaks one, in red with how many; none broken (or no rules): a plain button
         if (this.store) {
-            const n = this.found().length;
-            if (n) { const rb = r.createEl("button", { cls: "vl-review is-rule vl-rulebtn" + (this.rulesOpen ? " is-on" : ""), attr: { "aria-label": "Design rules: what breaks them" } }); setIcon(rb.createSpan(), "triangle-alert"); rb.createSpan({ cls: "vl-rvt", text: `${n} Broken` }); rb.addEventListener("click", () => this.openRules(!this.rulesOpen, true)); }
+            // screens, not problems: one hex-built screen can have dozens
+            const n = new Set(this.found().map((f) => f.page)).size;
+            if (n) { const rb = r.createEl("button", { cls: "vl-review is-rule vl-rulebtn" + (this.rulesOpen ? " is-on" : ""), attr: { "aria-label": `${n} ${n === 1 ? "screen breaks" : "screens break"} the design's rules: show what` } }); setIcon(rb.createSpan(), "triangle-alert"); rb.createSpan({ cls: "vl-rvt", text: `${n} Broken ${n === 1 ? "Screen" : "Screens"}` }); rb.addEventListener("click", () => this.openRules(!this.rulesOpen, true)); }
             else { const rb = this.btn(r, "scale", "This design's rules", () => this.openRules(!this.rulesOpen)); rb.addClass("vl-rulebtn"); rb.toggleClass("is-on", this.rulesOpen); }
         }
         this.btn(r, "settings", "Vellum settings (colours, fonts, snapping)", () => this.openSettings());
@@ -2711,7 +2745,7 @@ class Editor {
                 this.popMenu(more, (m) => {
                     const add = (t: string, i: string, go: () => void) => m.addItem((x) => x.setTitle(t).setIcon(i).onClick(go));
                     if (tab === "agent") { add("Accept All", "check-check", () => { void this.keepChange(list); }); add("Revert All", "undo-2", () => { void this.undoChanges(list); }); }
-                    else { add("Copy All For Agent", "clipboard-copy", () => this.copyEdits(more)); add("Mark All Built", "check-check", () => { void this.markBuilt(list); }); }
+                    else { add("Copy All The Changes", "clipboard-copy", () => this.copyEdits(more)); add("Mark All Built", "check-check", () => { void this.markBuilt(list); }); }
                     if (st.last) { m.addSeparator(); add(`Undo: ${st.last.text}`, "rotate-ccw", () => { void this.undoLast(); }); }
                 });
             }
@@ -2759,7 +2793,7 @@ class Editor {
                 act("check", "Accept", keyed("A", "Accept"), true, () => { void this.histAct("keep"); });
             } else if (tab === "you") {
                 act("check", "Mark Built", "The agent has built it: stop tracking these edits", false, () => { void this.histAct("built"); });
-                act("clipboard-copy", "Copy For Agent", "Copy what changed, to paste to the agent with \"build it\"", true, (b) => this.copyEdits(b, [id]));
+                act("clipboard-copy", "Copy The Changes", "Copy what changed, to paste to the agent with \"build it\"", true, (b) => this.copyEdits(b, [id]));
             } else {
                 if (this.v.map) act("pencil", "Open", `${name} in Edit`, false, () => this.histGo(id));
                 else act("network", "Show In Map", `${name} among the other screens`, false, () => this.setMode("map"));
@@ -2768,7 +2802,7 @@ class Editor {
                     const g = this.mockGroup(id), rest = g?.pages.filter((p) => p.id !== id).map((p) => p.name) ?? [];
                     if (g?.of) this.setPick(g.of, g.name);   // its options go when the agent's change to the screen is accepted
                     const text = `Keep this mock: ${on?.name ?? name} (${st.files.get(id) ?? st.dir})${g?.name ? `, for "${g.name}"${g.screen ? ` on ${g.screen}` : ""}` : ""}${rest.length ? `. Not chosen: ${rest.join(", ")}` : ""}\n`;
-                    c.win.navigator.clipboard.writeText(text).then(() => this.hint("Copied: paste it to the agent", c), () => this.writer("Keep this mock", text, () => { /* */ }));
+                    void this.forAgent(() => { c.win.navigator.clipboard.writeText(text).then(() => this.hint("Copied: paste it to the agent", c), () => this.writer("Keep this mock", text, () => { /* */ })); });
                 });
             }
         } else {
@@ -2847,7 +2881,7 @@ class Editor {
                 act("check", "Accept", keyed("A", "Accept the whole screen"), true, () => { void this.histAct("keep"); });
             } else {
                 act("check", "Mark Built", "The agent has built it: stop tracking these edits", false, () => { void this.histAct("built"); });
-                act("clipboard-copy", "Copy For Agent", "Copy what changed, to paste to the agent with \"build it\"", true, (b) => this.copyEdits(b, [id]));
+                act("clipboard-copy", "Copy The Changes", "Copy what changed, to paste to the agent with \"build it\"", true, (b) => this.copyEdits(b, [id]));
             }
         } else if (list.length) {
             const to = list.includes(this.histLast[tab] ?? "") ? this.histLast[tab]! : list[0];
@@ -2983,6 +3017,7 @@ class Editor {
     async undoChanges(ids: string[]) {
         if (!this.store) return;
         if (this.dirty) { this.hint("Save or undo your own edits first", undefined, false); return; }
+        if (!this.revertOk(ids)) return;
         const st = this.store;
         await st.recorded(this.histDone(ids, "reverted"), ids, [...ids.flatMap((id) => [st.befores.get(id)?.path, st.files.get(id)]), ids.some((id) => this.added(id)) ? st.docPath : undefined], async () => { for (const id of ids) await st.restore(id); });
         this.dropMap();
@@ -3071,10 +3106,15 @@ class Editor {
         if (on) { this.openDevice(false); if (this.lookOpen) this.openLooks(false); if (this.expOpen) this.openExport(false); if (broken) this.rulesTab = "broken"; }
         this.drawRules(on); this.drawBar(); this.ringRules();
     }
-    // a change to the rules is a change to the design (undo, Save), written into _doc.json
+    // a change to the rules is written into _doc.json at once (as the Built Into Code switch is): the agent reads what the
+    // window shows, with no Save. Not an undo step: undo leaves the rules as they are
     setRules(fn: (l: NonNullable<Doc["rules"]>) => void) {
-        this.edit(() => { const l = this.doc.rules ?? []; fn(l); const keep = l.filter((r) => r.check || r.text !== undefined); if (keep.length) this.doc.rules = keep; else delete this.doc.rules; }, false);
-        this.drawRules(true); this.ringRules();
+        const put = (d: Doc) => { const l = (d.rules ?? []).map((r) => ({ ...r })); fn(l); const keep = l.filter((r) => r.check || r.text !== undefined); if (keep.length) d.rules = keep; else delete d.rules; };
+        put(this.doc);
+        const sv = JSON.parse(this.saved) as Doc; if (this.doc.rules) sv.rules = this.doc.rules.map((r) => ({ ...r })); else delete sv.rules;
+        this.saved = serialiseDoc(sv);
+        if (this.store) void this.store.saveRules(this.doc).catch(() => new Notice("Vellum: the rules couldn't be written to _doc.json"));
+        this.drawBar(); this.drawRules(true); this.ringRules(); if (this.v.map) this.draw();
     }
     // a finding: its screen opened in Edit, the part ringed
     ruleGo(i: number) {
@@ -3164,7 +3204,14 @@ class Editor {
             const out = this.doc.pages.filter((p) => !p.mock).reduce((n, p) => n + [...p.blocks, ...(p.land ?? [])].filter((b) => b.rules === false).length, 0);
             foot.createDiv({ cls: "vl-frameinfo", text: (all.length ? `${new Set(all.map((f) => f.page)).size} ${new Set(all.map((f) => f.page)).size === 1 ? "screen breaks" : "screens break"} a rule` : rules.some((r) => r.check && !r.off) ? "Every screen keeps the rules" : "No rules checked yet") + (out ? ` · ${out} ${out === 1 ? "block" : "blocks"} left out` : "") });
         } else {
-            if (!all.length) body.createDiv({ cls: "vl-rulenone", text: rules.some((r) => r.check && !r.off) ? "Nothing breaks a rule." : "No rules are checked: turn some on in Rules." });
+            // the empty state as Review's: its icon in one place whatever it says
+            if (!all.length) {
+                const on = rules.some((r) => r.check && !r.off); body.addClass("is-none");
+                const n = body.createDiv({ cls: "vl-histnone" });
+                setIcon(n.createDiv({ cls: "vl-hni" + (on ? " is-done" : "") }), on ? "check" : "scale");
+                n.createDiv({ cls: "vl-hnt", text: on ? "Nothing Broken" : "No Rules On" });
+                n.createDiv({ cls: "vl-hnx", text: on ? "Every screen keeps the design's rules." : "Turn some on in Rules: they are checked on every screen." });
+            }
             const order = this.order().filter((p) => all.some((f) => f.page === p.id));
             for (const p of order) {
                 const h = body.createDiv({ cls: "vl-rulescr" }); setIcon(h.createSpan({ cls: "vl-rulei" }), "smartphone"); h.createSpan({ text: p.name });
@@ -3187,7 +3234,9 @@ class Editor {
         const btn = this.bar?.querySelector<HTMLElement>(".vl-rulebtn");
         if (!Platform.isMobile && btn) {
             const rr = R.getBoundingClientRect(), br = btn.getBoundingClientRect();
-            w.style.left = `${Math.max(8, Math.min(br.left - rr.left, rr.width - 330))}px`;
+            // by the edge of the button right of it: this one grows and shrinks (N Broken Screens or none), that one doesn't
+            const edge = (btn.nextElementSibling as HTMLElement | null)?.getBoundingClientRect().left ?? br.right;   // the next button: still whatever this one says
+            w.style.left = `${Math.max(8, Math.min(edge - rr.left - 326, rr.width - 330))}px`;
             w.style.top = `${br.bottom - rr.top + 6}px`;
             w.style.maxHeight = `${Math.max(240, rr.bottom - br.bottom - 20)}px`;
         }
@@ -3203,6 +3252,7 @@ class Editor {
     }
     // what breaks a rule, as lines for the agent: the screen, its file, the rule, what breaks it
     copyBroken(at?: HTMLElement) {
+        if (this.dirty) { void this.forAgent(() => this.copyBroken(at)); return; }
         const all = this.found(), rules = this.doc.rules ?? []; if (!all.length) return;
         const parts = this.order().filter((p) => all.some((f) => f.page === p.id)).map((p) => `${p.name} (${this.store?.files.get(p.id) ?? ""}):\n` + all.filter((f) => f.page === p.id).map((f) => `- ${rules[f.rule] ? ruleText(rules[f.rule]) : f.check}: ${f.what}${f.block ? ` (block ${f.block}${f.item ? `, item ${f.item}` : ""})` : ""}`).join("\n"));
         const text = `These screens break the design's rules (in _doc.json). Fix them:\n\n${parts.join("\n\n")}\n`;
@@ -4029,7 +4079,7 @@ class Editor {
         m.empty();
         if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0, row: 0 }), thumbs: [] }; }
         const found = plain ? [] : this.found();   // what breaks the design's rules: a red tag on those screens (#263)
-        const stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false, bad: 0 } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock, bad: found.filter((f) => f.page === p.id).length };   // in a note: the screens alone, without their state
+        const stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false, bad: 0 } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock, bad: new Set(found.filter((f) => f.page === p.id).map((f) => `${f.land ? "L" : ""}${f.block ?? ""}`)).size };   // parts: a block once, however many it breaks   // in a note: the screens alone, without their state
         const cur = !plain && this.root?.isConnected ? this.current() : undefined;
         const named = !this.fig?.noNames, GAP = 80, LABEL = named ? 46 : 0;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
@@ -5838,12 +5888,14 @@ class Editor {
         return `${it.type}${it.type === "text" ? ` "${(it.v ?? "").split("\n")[0].slice(0, n)}"` : it.type === "icon" ? ` ${it.name ?? ""}` : ""} ${it.id}`;
     }
     copyReference(at?: HTMLElement) {
+        if (this.dirty) { void this.forAgent(() => this.copyReference(at)); return; }
         // in square brackets: pasted into a message, it reads apart from the words around it
         const r = this.references(); if (!r.length) return;
         const t = r.map((x) => `[${x}]`).join("\n");
         (this.root?.win ?? window).navigator.clipboard.writeText(t).then(() => this.hint(r.length > 1 || this.many.length || this.manyItems.length ? "References copied" : "Reference copied", at), () => this.writer("Copy this reference", t, () => { /* */ }));
     }
     copyForAgent(at?: HTMLElement) {
+        if (this.dirty) { void this.forAgent(() => this.copyForAgent(at)); return; }
         const p = this.page() ?? this.current(); if (!p) return;
         const b = this.block() ?? this.layer()?.block, f = this.item(), many = this.many, mi = this.manyItems;
         const file = this.store ? `${this.store.files.get(p.id) ?? `${this.store.dir}/${p.name}.json`}` : `${this.ctx?.sourcePath ?? "the note"} (a vellum block)`;
@@ -6469,12 +6521,12 @@ class Editor {
         if (this.edited(p)) {
             const c = this.section(body, "Not built yet");
             const k = this.store?.edits.get(p.id)?.kind;
-            c.createDiv({ cls: "vl-frameinfo", text: k === "new" ? "New since the app was last built. Copy the changes for the agent; once it is built, mark it built." : "You changed it since the app was last built. Copy the changes for the agent; once it is built, mark it built." });
+            c.createDiv({ cls: "vl-frameinfo", text: k === "new" ? "New since the app was last built. Copy The Changes for the agent; once it is built, Mark Built." : "You changed it since the app was last built. Copy the changes for the agent; once it is built, mark it built." });
             const n = this.edits().length;
             const cp: HTMLElement[] = [];
             this.actions(c, [
-                ["clipboard-copy", n > 1 ? `Copy the changes (${n} screens)` : "Copy the changes", () => this.copyEdits(cp[0])],
-                ["check", "Mark as built", () => { void this.markBuilt([p.id]); }],
+                ["clipboard-copy", n > 1 ? `Copy The Changes (${n} Screens)` : "Copy The Changes", () => this.copyEdits(cp[0])],
+                ["check", "Mark Built", () => { void this.markBuilt([p.id]); }],
                 ...(n > 1 ? [["check-check", `Mark all ${n} as built`, () => { void this.markBuilt(this.edits().map((e) => e.id)); }] as [string, string, () => void]] : []),
             ]);
             const b0 = c.querySelector<HTMLElement>("button"); if (b0) cp.push(b0);

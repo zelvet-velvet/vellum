@@ -4,6 +4,20 @@ You are helping someone design an app's screens with **Vellum**, an Obsidian plu
 vault; they edit them on a phone frame in Obsidian, you read and write the same files. Field by field, the format is in
 the [Field reference](../README.md#-file-format).
 
+**Where to look.** Read it all once; later, for a task, go to its section:
+
+| Task | Section |
+| :--- | :--- |
+| Find or start a design, its folders, an export the user hands you | 1 |
+| The device, safe areas, colours and themes, the design's rules | 2 |
+| Options to choose from (mocks); changing a screen that exists; a new screen | 3 |
+| What a screen can hold: blocks, items, lines and arrows, charts | 4 |
+| Drawing it so the user can edit it | 5 |
+| Marks and notes: answering the user | 6 |
+| What never to change: ids, file layout, drafts, locks | 7 |
+| Building the app, and the user's edits to build | 8 |
+| The check before you finish | 9 |
+
 ## The workflow
 Design and code meet in the same files, and changes go both ways. Each way leaves a copy of the screen as it was, so
 Vellum can show what changed and nothing is lost:
@@ -173,31 +187,25 @@ before the first screen:
 - Settings → Vellum → **Editor Theme** colours only the editor around the screens (its panels, the stage). It is never
   the app's look: don't read it, and don't build from it.
 
-**The design's rules.** `_doc.json` may hold `rules`: the app's design rules, set by the user in Vellum's Rules window (the
-scale button in the editor's top bar) or written by you when the user states one. Read them before you draw or change a
-screen, and keep every one:
+**The design's rules.** `_doc.json` may hold `rules`, set by the user in the Rules window or by you when the user states
+one; the window writes them at once. Read them before you draw or change a screen and keep every one that is on; a rule
+with `"off": true` is not in force. Drafts and mocks are not checked.
 
-```json
-"rules": [{"check": "grid", "n": 8}, {"check": "touch", "n": 44}, {"check": "margin", "n": 16}, {"check": "fit"},
-          {"check": "theme"}, {"check": "words", "words": ["OK", "Done"]}, {"text": "One main action a screen"}]
-```
-
-| Check | Kept when |
+| `rules` entry | Kept when |
 | :--- | :--- |
-| `grid` | every block's `x y w h` is a multiple of `n` (a width running evenly between the sides follows the screen) |
-| `touch` | an `action` block, and every filled `row` or `col` with words in a block (a button), is at least `n` high |
-| `margin` | every block is at least `n` from the sides; one against a side (a sidebar, a header), running the full width or with `"bleed": true` is left alone |
-| `fit` | every block ends inside the screen's height: nothing needs scrolling |
-| `theme` | every colour is a name from the theme, never a `#hex` or `rgb()` |
-| `words` | no button says one of `words` (none given: OK, Done, Submit, Click here) |
+| `{"check": "grid", "n": 8}` | every block's `x y w h` is a multiple of `n`, counted from the screen's edge or the safe area's; a size running to an edge or evenly between the sides follows the screen |
+| `{"check": "touch", "n": 44}` | an `action` block, and each button (a `text` with a `fill`, or a filled `row` or `col` with one text; not named tag, chip or badge), is at least `n` high as drawn |
+| `{"check": "margin", "n": 16}` | a block set in from a side is at least `n` in (against a side, full width or `bleed`: not checked) |
+| `{"check": "fit"}` | every block ends inside the screen's height |
+| `{"check": "theme"}` | every colour is a theme name, never `#hex` or `rgb()` |
+| `{"check": "words", "words": ["OK"]}` | no button says one of `words` (left out: OK, Done, Submit, Click here) |
+| `{"text": "…"}` | not checked: follow it as written |
 
-- `"off": true` keeps a rule without checking it: don't follow it either. A `text` rule can't be checked: follow it as written.
-- `"rules": false` on a block leaves it out of every check: it breaks one on purpose (a theme picker's swatches showing
-  other themes' colours). Set it only for such a block, never to hide a rule broken by mistake; keep it where the user set it.
-- Vellum checks every real screen (not mocks) and shows the user what breaks a rule, in red (a **N Broken** tag on the
-  screen in the Map). When the user pastes
-  "These screens break the design's rules", fix each line in the screen's own file.
-- A rule you can't keep in a screen the user asked for: say so, don't break it silently.
+- `"rules": false` on a block leaves it out of every check, for one that breaks a rule on purpose (a theme picker's
+  swatches). Never set it to hide a mistake; keep it where the user set it.
+- The user may paste a list starting "These screens break the design's rules": fix each line in that screen's file.
+  Vellum shows them in red, with a **Broken** tag on each such screen in the Map.
+- A rule you can't keep in a screen the user asked for: say so.
 
 ## 3. When the user wants options: mocks, not an artifact
 For "show me a few ways this could look", make the options **in Vellum**, not as an HTML page or image: they land on the
@@ -260,7 +268,7 @@ A screen file, whole (the file is named after the screen: `Home.json`):
 ```json
 {"id": "home", "name": "Home", "note": "What this screen is for.", "marks": [], "blocks": [
   {"id": "header", "name": "Header", "kind": "nav", "x": 0, "y": 59, "w": 393, "h": 56, "items": [{"id": "title", "type": "text", "v": "Home", "size": 28, "wt": 700, "font": "display", "g": "l", "dx": 20}, {"id": "settings", "type": "icon", "name": "settings", "g": "r", "dx": 20}]},
-  {"id": "balance-card", "name": "Balance card", "kind": "card", "x": 16, "y": 127, "w": 361, "h": 120, "fill": "tile", "r": 16, "items": [{"id": "label", "type": "text", "v": "Balance", "size": 13, "color": "dim", "g": "tl", "dx": 16, "dy": 16}, {"id": "amount", "type": "text", "v": "$4,210", "size": 34, "wt": 700, "g": "bl", "dx": 16, "dy": 16}, {"id": "divider", "type": "line", "w": 329, "h": 1, "fill": "line", "g": "b", "dy": 0}, {"id": "send", "type": "text", "v": "Send", "size": 15, "color": "paper", "fill": "accent", "r": 10, "pad": 10, "g": "br", "dx": 16, "dy": 16}]}
+  {"id": "balance-card", "name": "Balance card", "kind": "card", "x": 16, "y": 123, "w": 361, "h": 120, "fill": "tile", "r": 16, "items": [{"id": "label", "type": "text", "v": "Balance", "size": 13, "color": "dim", "g": "tl", "dx": 16, "dy": 16}, {"id": "amount", "type": "text", "v": "$4,210", "size": 34, "wt": 700, "g": "bl", "dx": 16, "dy": 16}, {"id": "divider", "type": "line", "w": 329, "h": 1, "fill": "line", "g": "b", "dy": 0}, {"id": "send", "type": "text", "v": "Send", "size": 15, "color": "paper", "fill": "accent", "r": 10, "pad": 13, "g": "br", "dx": 16, "dy": 16}]}
 ]}
 ```
 
@@ -375,7 +383,7 @@ out to the user what you missed; a screen that is right has nothing pointed out.
 a card with 16 pt each side is `"w": "fill", "dx": 16`; a full-width bar is `"w": "fill"` with no `dx`.
 
 ## 5. One item per part: draw it the way the user will edit it
-The user changes your screens by hand: they choose an item, drag it, restyle it, or press **Copy reference** on it and
+The user changes your screens by hand: they choose an item, drag it, restyle it, or press **Copy Reference** on it and
 ask you to change that one thing. They can only do that to a part that is **its own item**. So:
 - **Each label, value, icon, button, chip and divider is its own item.** A label and its value are two texts, not one
   text with a line break. A button is a `text` with its own box, not a `rect` with a `text` on top.
@@ -483,7 +491,7 @@ Only in a design built into code: `"build": true` in its `_doc.json`. The user s
 When the user saves a change to a screen in Vellum, Vellum copies the screen as it was into `_edited/<its file name>`
 (once: later saves keep that first copy). Vellum lists it as **Not built** in its Review window. When asked to build
 the user's edits (or "read my Vellum edits"):
-- The user may paste what Vellum copied (**Copy For Agent**, or **Copy the changes** in a screen's panel): each screen's path and kind (edited, new, deleted), then
+- The user may paste what Vellum copied (**Copy The Changes**, in Review or a screen's panel): each screen's path and kind (edited, new, deleted), then
   its changes block by block, `field: old → new`. Build from it; read the screen's file for anything shortened with "…".
   The copies in `_edited/` still go once built.
 - Each `.json` in the design's `_edited/` is one screen to build; its `id` says which. Three kinds:

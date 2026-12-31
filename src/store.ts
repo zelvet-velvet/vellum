@@ -183,8 +183,20 @@ export class FolderStore {
         } catch { /* a broken _doc.json: left as it is (a screen missing from order is listed last) */ }
         this.ownUntil = Date.now() + 1500;
     }
+    // the screens the user saved changes to while the agent's change to them waited for review (kept on this device):
+    // Revert would throw those away too, so it asks first
+    private get afterKey() { return `vellum-after:${this.dir}`; }
+    editedAfter(id: string) { try { return (JSON.parse(getLocal(this.afterKey) ?? "[]") as string[]).includes(id); } catch { return false; } }
+    private markAfter(id: string, on: boolean) {
+        try {
+            const l = new Set(JSON.parse(getLocal(this.afterKey) ?? "[]") as string[]);
+            if (on) l.add(id); else l.delete(id);
+            setLocal(this.afterKey, l.size ? JSON.stringify([...l]) : null);
+        } catch { /* private mode: Revert just doesn't ask */ }
+    }
     // the change to a screen kept: its copy goes
     async keep(id: string): Promise<void> {
+        this.markAfter(id, false);
         const b = this.befores.get(id); if (!b) return;
         this.ownUntil = Date.now() + 2000;
         const f = this.app.vault.getAbstractFileByPath(b.path);
@@ -249,6 +261,21 @@ export class FolderStore {
         if ((await v.read(m)) !== text) await v.modify(m, text);
         this.ownUntil = Date.now() + 1500;
     }
+    // the design's rules changed in the Rules window: only that field in _doc.json (the rest as it is), at once, so the
+    // agent reads what the window shows
+    async saveRules(doc: Doc): Promise<void> {
+        const v = this.app.vault, m = v.getAbstractFileByPath(`${this.dir}/${DOC}`);
+        if (!(m instanceof TFile)) return this.save(doc);
+        this.ownUntil = Date.now() + 2000;
+        let meta: Record<string, unknown> = {};
+        try { meta = JSON.parse(await v.read(m)) as Record<string, unknown>; } catch { meta = { id: doc.id, device: doc.device, order: doc.pages.map((p) => p.id) }; }
+        const keep = (doc.rules ?? []).filter((r) => r.check || r.text?.trim());   // a rule row still empty isn't written
+        if (keep.length) meta.rules = keep; else delete meta.rules;
+        // in its place: before the screens' order, as a save writes it
+        const { order, ...rest } = meta, text = JSON.stringify(order === undefined ? rest : { ...rest, order }, null, 2) + "\n";
+        if ((await v.read(m)) !== text) await v.modify(m, text);
+        this.ownUntil = Date.now() + 1500;
+    }
     // "Built into code" switched: only that field in _doc.json (the rest as it is). Off: the copies waiting in _edited/ go
     // (to the trash): they are only a record of what to build. On: the record starts from the screens as they are now
     async setBuild(doc: Doc, on: boolean): Promise<void> {
@@ -283,7 +310,14 @@ export class FolderStore {
         for (const [id, path] of this.files) { const f = v.getAbstractFileByPath(path); if (f instanceof TFile) was.set(id, await v.read(f)); }
         const gone = (id: string) => this.edits.get(id) && this.built([id]), track = !!doc.build;   // copies only for an app built into code
         for (const p of doc.pages) {
-            const path = target.get(p.id)!, f = v.getAbstractFileByPath(path), text = pageText(p), old = was.get(p.id), e = this.edits.get(p.id);
+            const path = target.get(p.id)!, text = pageText(p), old = was.get(p.id), e = this.edits.get(p.id);
+            // a name changed in case only (home → Home): the same file on a disk that ignores case, so renamed, not made anew
+            // and the old one trashed (which would be the same file)
+            const cur = this.files.get(p.id);
+            if (cur && cur !== path && cur.toLowerCase() === path.toLowerCase() && !v.getAbstractFileByPath(path)) {
+                const g = v.getAbstractFileByPath(cur); if (g instanceof TFile) await this.app.fileManager.renameFile(g, path);
+            }
+            const f = v.getAbstractFileByPath(path);
             if (track && old !== text && (old === undefined || tidy(old) !== text)) {
                 if (!e) await this.editCopy(p.id, path, p.name, old ?? JSON.stringify({ id: p.id, name: p.name, new: true }) + "\n", old === undefined ? "new" : "edited");
                 else if (e.kind !== "new" && tidy(e.text) === text) await gone(p.id);   // back as it was built
@@ -291,9 +325,11 @@ export class FolderStore {
             }
             if (f instanceof TFile) { if ((await v.read(f)) !== text) await v.modify(f, text); }
             else await v.create(path, text);
+            if (this.befores.has(p.id) && old !== undefined && old !== text) this.markAfter(p.id, true);   // your change over the agent's
         }
+        const takenLow = new Set([...taken].map((x) => x.toLowerCase()));
         for (const path of ours) {
-            if (taken.has(path)) continue;
+            if (taken.has(path) || takenLow.has(path.toLowerCase())) continue;   // (renamed in case only: the same file on Windows and macOS)
             const f = v.getAbstractFileByPath(path);
             const id = [...this.files].find(([, q]) => q === path)?.[0];
             if (track && id && !doc.pages.some((p) => p.id === id)) {
