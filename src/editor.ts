@@ -3048,16 +3048,15 @@ class Editor {
         }
         if (x.kind === "png") {
             pick(row("scaling", "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"], ["4", "4×"], ["0", "Width", "A width in pixels, the height follows"]], String(x.scale), (v) => set({ scale: Number(v) }));
-            if (!x.scale) {
-                const c = row("move-horizontal", "Width"), box = c.createDiv({ cls: "vl-custom vl-expw" });
-                const i = box.createEl("input", { attr: { type: "number", min: String(EXP_WIDTH[0]), max: String(EXP_WIDTH[1]), step: "1", value: String(x.width), "aria-label": "Width in pixels" } });
-                box.createSpan({ text: "px" });
-                const take = () => { const v = Math.round(Number(i.value)); if (v >= EXP_WIDTH[0] && v <= EXP_WIDTH[1] && v !== x.width) set({ width: v }); else i.value = String(x.width); };
-                i.addEventListener("change", take);
-                i.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); take(); } if (e.key === "Escape") { e.preventDefault(); i.value = String(x.width); i.blur(); } });
-            }
-            const sz = this.expSize(x);
-            if (sz) body.createDiv({ cls: "vl-frameinfo vl-expsz", text: sz });
+            // always in view (nothing moves): with 1× to 4× it shows the width that comes out, dimmed; typing one picks Width
+            const c = row("move-horizontal", "Width"), box = c.createDiv({ cls: "vl-custom vl-expw" + (x.scale ? " is-off" : "") }), sz = this.expSize(x);
+            const i = box.createEl("input", { attr: { type: "number", min: String(EXP_WIDTH[0]), max: String(EXP_WIDTH[1]), step: "1", "aria-label": "Width in pixels" } });
+            i.value = x.scale ? (sz?.w ? String(sz.w) : "") : String(x.width);
+            box.createSpan({ text: "px" });
+            const take = () => { const v = Math.round(Number(i.value)); if (v >= EXP_WIDTH[0] && v <= EXP_WIDTH[1] && (v !== x.width || x.scale)) set({ width: v, scale: 0 }); else i.value = x.scale ? (sz?.w ? String(sz.w) : "") : String(x.width); };
+            i.addEventListener("change", take);
+            i.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); take(); } if (e.key === "Escape") { e.preventDefault(); i.value = x.scale ? (sz?.w ? String(sz.w) : "") : String(x.width); i.blur(); } });
+            body.createDiv({ cls: "vl-frameinfo vl-expsz", text: sz?.text ?? "" });   // its line kept, empty or not
         }
         // what goes in, each on or off
         const withs = body.createDiv({ cls: "vl-expwith" });
@@ -3174,16 +3173,16 @@ class Editor {
         } finally { h.remove(); }
     }
     // the pictures' size in pixels, as they will come out (one picture: its width and height; several: one width or none)
-    expSize(x: ExpCfg): string {
-        const pages = this.expPages(), R = this.root; if (!pages.length || !R) return "";
+    expSize(x: ExpCfg): { text: string; w?: number } | null {
+        const pages = this.expPages(), R = this.root; if (!pages.length || !R) return null;
         const one = x.what === "map" || pages.length === 1;
-        if (!one) return x.scale ? "" : `Each ${x.width} px wide, the height as the screen goes`;
+        if (!one) return { text: x.scale ? `Each ${x.scale}× its size` : `Each ${x.width} px wide, the height as the screen goes` };
         const h = (R.parentElement ?? R).createDiv({ cls: "vl vl-exporting", attr: { "aria-hidden": "true" } });
         try {
             this.paintLook(h);
             const a = (x.what === "map" ? this.expMap(h, pages) : this.expScreen(h, pages[0], x)).area(), want = expScale(x, a), k = fitScale(a, want);
-            const px = `${Math.max(1, Math.round(a.w * k))} × ${Math.max(1, Math.round(a.h * k))} px`;
-            return k < want ? `${px}: smaller than asked, the most one picture can be` : px;
+            const w = Math.max(1, Math.round(a.w * k)), px = `${w} × ${Math.max(1, Math.round(a.h * k))} px`;
+            return { w, text: k < want ? `${px}: smaller than asked, the most one picture can be` : px };
         } finally { h.remove(); }
     }
     expScreen(h: HTMLElement, p: Page, x: ExpCfg): { el: HTMLElement; area: () => Area } {
