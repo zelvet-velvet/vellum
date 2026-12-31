@@ -1677,6 +1677,7 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl-expi { display: flex; order: -1; color: var(--text-muted); --icon-size: 15px; } .vl-expwin .vl-frowl { color: var(--text-normal); }
 .vl .vl-expwin .vl-seg2 { height: 28px; box-sizing: border-box; border-radius: 7px; } .vl .vl-expwin .vl-seg2 > button { height: 22px; padding: 0 2px; border-radius: 5px; }
 .vl .vl-expwin .vl-expw { padding: 0; } .vl .vl-expwin .vl-expw input { width: 88px; height: 28px; }
+.vl .vl-expwin .vl-expw > span { font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .vl .vl-expwin .vl-expw.is-off { opacity: 0.55; } .vl .vl-expwin .vl-expw.is-off:focus-within { opacity: 1; }
 .vl-expsz { min-height: 1.4em; margin-top: -4px; padding-left: 96px; font-variant-numeric: tabular-nums; }
 .vl-expwith { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 4px; }
