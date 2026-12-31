@@ -1709,3 +1709,44 @@ body.mod-macos .vl-top.is-titlebar { padding-left: 80px; }   /* the Mac's own wi
 .vl-exporting .vl-mapsizer.vl-mapsizer { margin: 0; }
 /* the editor's menus: Obsidian's own, in the editor's colours (its variables are worked out on the page, so named again here) */
 .menu.vl-omenu { --menu-background: var(--background-secondary); --menu-border-color: var(--background-modifier-border-hover); --menu-divider-color: var(--background-modifier-border); color: var(--text-normal); }
+
+/* The design's rules (#182): the window (tabs Rules and Broken), the top bar's red button, the rings on the screen */
+.vl .vl-review.is-rule { border-color: var(--color-red, #e93147); }
+.vl .vl-review.is-rule svg { color: var(--color-red, #e93147); }
+.vl-rulewin { width: 320px; display: flex; flex-direction: column; }
+.vl-ruletabs { display: flex; border-bottom: 1px solid var(--background-modifier-border); }
+.vl .vl-ruletab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: var(--font-ui-small); color: var(--text-muted); box-shadow: inset 0 -2px 0 transparent; }
+.vl .vl-ruletab.is-on { color: var(--text-normal); font-weight: 600; box-shadow: inset 0 -2px 0 var(--interactive-accent); }
+.vl-ruletabi { display: flex; --icon-size: 15px; }
+.vl-ruletabn { font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); }
+.vl-ruletab.is-bad .vl-ruletabn { color: var(--color-red, #e93147); }
+.vl-rulewin .vl-ruleb { display: flex; flex-direction: column; gap: 0; padding: 6px 14px 10px; min-height: 0; overflow-y: auto; }
+.vl-ruleh { margin: 8px 0 4px; font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); }
+.vl-rulerow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 28px 36px; align-items: center; gap: 8px; min-height: 32px; }
+.vl-rulerow.is-text { grid-template-columns: 16px minmax(0, 1fr) 24px; }
+.vl-rulei { display: flex; color: var(--text-muted); --icon-size: 16px; }
+.vl-rulen { font-size: var(--font-ui-small); color: var(--text-normal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-rulerow.is-off .vl-rulen, .vl-rulerow.is-off .vl-rulev { opacity: 0.55; }
+.vl .vl-rulenum { padding: 0; gap: 4px; } .vl .vl-rulenum input { width: 52px; height: 26px; } .vl .vl-rulenum > span { font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vl-rulev { width: 96px; display: flex; }
+.vl-rulerow.no-val .vl-rulen { grid-column: 2 / 4; }
+.vl .vl-rulewords { width: 96px; height: 26px; font-size: var(--font-ui-smaller); }
+.vl-rulest { display: flex; align-items: center; justify-content: center; height: 18px; border-radius: 9px; font-size: var(--font-ui-smaller); font-weight: 600; color: var(--vl-edited-ink, var(--color-green)); --icon-size: 14px; }
+.vl-rulest.is-bad { background: color-mix(in srgb, var(--color-red, #e93147) 15%, transparent); color: var(--color-red, #e93147); cursor: pointer; }
+.vl-ruletg { display: flex; justify-content: flex-end; }
+.vl .vl-ruletext { width: 100%; height: 26px; font-size: var(--font-ui-small); }
+.vl .vl-ruledel { width: 24px; height: 24px; padding: 0; }
+.vl .vl-ruleadd { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 4px; padding: 0 8px; border: 0; background: transparent; box-shadow: none; font-size: var(--font-ui-smaller); color: var(--text-muted); --icon-size: 14px; }
+.vl .vl-ruleadd:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.vl-rulescr { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; font-size: var(--font-ui-small); font-weight: 600; color: var(--text-normal); }
+.vl .vl-rulehit { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; height: auto; min-height: 40px; padding: 4px 6px 4px 22px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; text-align: left; }
+.vl .vl-rulehit:hover { background: var(--background-modifier-hover); }
+.vl .vl-rulehit.is-on { background: var(--background-modifier-hover); }
+.vl-rulehit .vl-rulei { color: var(--color-red, #e93147); }
+.vl-rulehitt { min-width: 0; font-size: var(--font-ui-small); color: var(--text-normal); line-height: 1.35; white-space: normal; }
+.vl-rulehitw { font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vl-rulenone { padding: 24px 0; text-align: center; font-size: var(--font-ui-small); color: var(--text-muted); }
+.vl-rulefoot .vl-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.vl-screen .vl-block.is-rule { box-shadow: 0 0 0 calc(1.5px * var(--vl-iz, 1)) color-mix(in srgb, var(--color-red, #e93147) 70%, transparent), var(--vl-own, 0 0 transparent); }
+.vl-screen .vl-block.is-rule.is-at { box-shadow: 0 0 0 calc(3px * var(--vl-iz, 1)) var(--color-red, #e93147), var(--vl-own, 0 0 transparent); }
+.vl-ruletag { position: absolute; transform: translateY(calc(-100% - 4px * var(--vl-iz, 1))); padding: calc(2px * var(--vl-iz, 1)) calc(5px * var(--vl-iz, 1)); border-radius: calc(4px * var(--vl-iz, 1)); background: var(--color-red, #e93147); color: white; font: 600 calc(10px * var(--vl-iz, 1)) / 1.3 var(--font-interface); white-space: nowrap; pointer-events: none; z-index: 5; }
