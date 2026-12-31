@@ -233,6 +233,20 @@ export class FolderStore {
         if ((await v.read(m)) !== text) await v.modify(m, text);
         this.ownUntil = Date.now() + 1500;
     }
+    // the design's rules changed in the Rules window: only that field in _doc.json (the rest as it is), at once, so the
+    // agent reads what the window shows
+    async saveRules(doc: Doc): Promise<void> {
+        const v = this.app.vault, m = v.getAbstractFileByPath(`${this.dir}/${DOC}`);
+        if (!(m instanceof TFile)) return this.save(doc);
+        this.ownUntil = Date.now() + 2000;
+        let meta: Record<string, unknown> = {};
+        try { meta = JSON.parse(await v.read(m)) as Record<string, unknown>; } catch { meta = { id: doc.id, device: doc.device, order: doc.pages.map((p) => p.id) }; }
+        if (doc.rules?.length) meta.rules = doc.rules; else delete meta.rules;
+        // in its place: before the screens' order, as a save writes it
+        const { order, ...rest } = meta, text = JSON.stringify(order === undefined ? rest : { ...rest, order }, null, 2) + "\n";
+        if ((await v.read(m)) !== text) await v.modify(m, text);
+        this.ownUntil = Date.now() + 1500;
+    }
     // "Built into code" switched: only that field in _doc.json (the rest as it is). Off: the copies waiting in _edited/ go
     // (to the trash): they are only a record of what to build. On: the record starts from the screens as they are now
     async setBuild(doc: Doc, on: boolean): Promise<void> {

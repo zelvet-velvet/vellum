@@ -766,6 +766,7 @@ class Editor {
             if (colors && Object.keys(colors).length) d.colors = { ...colors }; else delete d.colors;
             if (Object.keys(themes).length) d.themes = themes; else delete d.themes;
             if (cur.build) d.build = true; else delete d.build;   // the switch is no design: undo leaves it
+            if (cur.rules) d.rules = cur.rules; else delete d.rules;   // nor are the rules (written at once)
             const theme = cur.theme ?? (back ? d.theme : undefined);
             if (theme) d.theme = theme; else delete d.theme;
         }
@@ -1952,8 +1953,9 @@ class Editor {
         }
         // the design's rules: what breaks one, in red with how many; none broken (or no rules): a plain button
         if (this.store) {
-            const n = this.found().length;
-            if (n) { const rb = r.createEl("button", { cls: "vl-review is-rule vl-rulebtn" + (this.rulesOpen ? " is-on" : ""), attr: { "aria-label": "Design rules: what breaks them" } }); setIcon(rb.createSpan(), "triangle-alert"); rb.createSpan({ cls: "vl-rvt", text: `${n} Broken` }); rb.addEventListener("click", () => this.openRules(!this.rulesOpen, true)); }
+            // screens, not problems: one hex-built screen can have dozens
+            const n = new Set(this.found().map((f) => f.page)).size;
+            if (n) { const rb = r.createEl("button", { cls: "vl-review is-rule vl-rulebtn" + (this.rulesOpen ? " is-on" : ""), attr: { "aria-label": `${n} ${n === 1 ? "screen breaks" : "screens break"} the design's rules: show what` } }); setIcon(rb.createSpan(), "triangle-alert"); rb.createSpan({ cls: "vl-rvt", text: `${n} Broken ${n === 1 ? "Screen" : "Screens"}` }); rb.addEventListener("click", () => this.openRules(!this.rulesOpen, true)); }
             else { const rb = this.btn(r, "scale", "This design's rules", () => this.openRules(!this.rulesOpen)); rb.addClass("vl-rulebtn"); rb.toggleClass("is-on", this.rulesOpen); }
         }
         this.btn(r, "settings", "Vellum settings (colours, fonts, snapping)", () => this.openSettings());
@@ -3058,10 +3060,15 @@ class Editor {
         if (on) { this.openDevice(false); if (this.lookOpen) this.openLooks(false); if (this.expOpen) this.openExport(false); if (broken) this.rulesTab = "broken"; }
         this.drawRules(on); this.drawBar(); this.ringRules();
     }
-    // a change to the rules is a change to the design (undo, Save), written into _doc.json
+    // a change to the rules is written into _doc.json at once (as the Built Into Code switch is): the agent reads what the
+    // window shows, with no Save. Not an undo step: undo leaves the rules as they are
     setRules(fn: (l: NonNullable<Doc["rules"]>) => void) {
-        this.edit(() => { const l = this.doc.rules ?? []; fn(l); const keep = l.filter((r) => r.check || r.text !== undefined); if (keep.length) this.doc.rules = keep; else delete this.doc.rules; }, false);
-        this.drawRules(true); this.ringRules();
+        const put = (d: Doc) => { const l = (d.rules ?? []).map((r) => ({ ...r })); fn(l); const keep = l.filter((r) => r.check || r.text !== undefined); if (keep.length) d.rules = keep; else delete d.rules; };
+        put(this.doc);
+        const sv = JSON.parse(this.saved) as Doc; if (this.doc.rules) sv.rules = this.doc.rules.map((r) => ({ ...r })); else delete sv.rules;
+        this.saved = serialiseDoc(sv);
+        if (this.store) void this.store.saveRules(this.doc).catch(() => new Notice("Vellum: the rules couldn't be written to _doc.json"));
+        this.drawBar(); this.drawRules(true); this.ringRules(); if (this.v.map) this.draw();
     }
     // a finding: its screen opened in Edit, the part ringed
     ruleGo(i: number) {
@@ -4016,7 +4023,7 @@ class Editor {
         m.empty();
         if (!this.doc.pages.length) { m.createDiv({ cls: "vl-empty", text: "No screens yet: open the editor to add one." }); return { slots: 0, rows: 0, lay: () => {}, size: () => ({ x: 0, w: 0, h: 0, row: 0 }), thumbs: [] }; }
         const found = plain ? [] : this.found();   // what breaks the design's rules: a red tag on those screens (#263)
-        const stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false, bad: 0 } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock, bad: found.filter((f) => f.page === p.id).length };   // in a note: the screens alone, without their state
+        const stateOf = (p: Page) => plain ? { ch: false, ed: false, mock: false, bad: 0 } : { ch: this.changed(p), ed: this.edited(p), mock: !!p.mock, bad: new Set(found.filter((f) => f.page === p.id).map((f) => `${f.land ? "L" : ""}${f.block ?? ""}`)).size };   // parts: a block once, however many it breaks   // in a note: the screens alone, without their state
         const cur = !plain && this.root?.isConnected ? this.current() : undefined;
         const named = !this.fig?.noNames, GAP = 80, LABEL = named ? 46 : 0;   // at REF (below): a gap as wide as half a screen
         const devs = new Map(pages.map((p) => { const d = framed(deviceOf(p.device ?? this.doc.device), this.doc.radius); return [p.id, { d, sc: screenOf(d, this.land) }]; }));
