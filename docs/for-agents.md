@@ -42,7 +42,7 @@ like this:
    mark points at. Options are mock sub screens (section 3); a change to a real screen waits for review (`_before/`,
    section 3). Answer marks with marks of your own (section 6).
 5. **The user accepts or reverts** each change, on the screen or in Review, and keeps one option of each group; once they
-   accepted it in the real screen, you delete that group's options (section 3).
+   accepted it in the real screen, that group's options go (Vellum removes them; section 3).
 6. **Build from the screens** (section 8) once the user says a screen is ready, or when they ask you to build their
    edits: in a design built into code (`"build": true` in `_doc.json`, which the user switches in Vellum's Review
    window), every screen they changed since the last build has a copy in `_edited/` (section 8, Edits to build). Ask
@@ -233,9 +233,10 @@ phone frame, next to the real screens, in the same format you will build from.
 - **Delete the options only after Accept**, so that a Revert loses nothing. Look when the user says so, and each time you
   work on the design again:
   - The screen's copy in `_before/` is still there: not decided yet. Delete nothing.
-  - The copy is gone and the screen has the choice in it: accepted. Delete the files of **that group's** options, the
-    kept one too, and take them out of `order`. The screen's other groups are still open: leave them, and put what was
-    chosen into each of their options, so they are compared on the screen as it now is.
+  - The copy is gone and the screen has the choice in it: accepted. When the user picked with Copy "Keep This One",
+    Vellum moved that group's options to the trash itself on Accept. Any still there: delete the files of **that
+    group's** options, the kept one too, and take them out of `order`. The screen's other groups are still open: leave
+    them, and put what was chosen into each of their options, so they are compared on the screen as it now is.
   - The copy is gone and the screen is as it was: reverted. The options stay; ask the user which one they want.
 
 ### A change to a screen that exists: it waits for review

@@ -167,6 +167,22 @@ export class FolderStore {
         this.ownUntil = Date.now() + 1500;
         return true;
     }
+    // options chosen between, gone: their files to the trash and their ids out of `order` (the rest of _doc.json as it is)
+    async removePages(ids: string[]): Promise<void> {
+        const v = this.app.vault;
+        this.ownUntil = Date.now() + 2000;
+        for (const id of ids) {
+            const path = this.files.get(id), f = path ? v.getAbstractFileByPath(path) : null;
+            if (f instanceof TFile) await this.app.fileManager.trashFile(f);
+            this.files.delete(id);
+        }
+        const m = v.getAbstractFileByPath(this.docPath);
+        if (m instanceof TFile) try {
+            const meta = JSON.parse(await v.read(m)) as { order?: unknown };
+            if (Array.isArray(meta.order) && meta.order.some((x) => ids.includes(x as string))) { meta.order = meta.order.filter((x) => !ids.includes(x as string)); await v.modify(m, JSON.stringify(meta, null, 2) + "\n"); }
+        } catch { /* a broken _doc.json: left as it is (a screen missing from order is listed last) */ }
+        this.ownUntil = Date.now() + 1500;
+    }
     // the screens the user saved changes to while the agent's change to them waited for review (kept on this device):
     // Revert would throw those away too, so it asks first
     private get afterKey() { return `vellum-after:${this.dir}`; }

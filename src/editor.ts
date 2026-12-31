@@ -899,12 +899,24 @@ class Editor {
     shown(p: Page): Page { const b = this.oldOf(p); return b ? (JSON.parse(JSON.stringify(b)) as Page) : p; }
     // also while Before is chosen in History (histOld)
     oldOf(p: Page): Page | undefined { return this.holdBefore ? this.store?.befores.get(p.id)?.page : this.histOld === p.id ? this.histWas(this.histTab, p.id) : undefined; }
+    // the option picked for a screen with Copy "Keep This One" (kept on this device): when the agent's change to that
+    // screen is accepted, the pick is in it, so that group's options go (to the trash; Undo Last brings them back)
+    private get pickKey() { return `vellum-pick:${this.store?.dir ?? ""}`; }
+    private picks(): Record<string, string> { try { return JSON.parse(getLocal(this.pickKey) ?? "{}") as Record<string, string>; } catch { return {}; } }
+    private setPick(screen: string, group: string | null) { const l = this.picks(); if (group === null) delete l[screen]; else l[screen] = group; try { setLocal(this.pickKey, Object.keys(l).length ? JSON.stringify(l) : null); } catch { /* */ } }
     async keepChange(ids: string[]) {
         if (!this.store) return;
-        const st = this.store;
-        await st.recorded(this.histDone(ids, "accepted"), ids, ids.map((id) => st.befores.get(id)?.path), async () => { for (const id of ids) await st.keep(id); });
+        const st = this.store, picks = this.picks(), groups = this.histMocks().filter((g) => ids.includes(g.of) && g.of in picks && g.name.toLowerCase() === picks[g.of].toLowerCase());
+        const gone = groups.flatMap((g) => g.pages.map((p) => p.id));
+        await st.recorded(this.histDone(ids, "accepted"), ids, [...ids.map((id) => st.befores.get(id)?.path), ...gone.map((id) => st.files.get(id)), gone.length ? st.docPath : undefined], async () => {
+            for (const id of ids) await st.keep(id);
+            if (gone.length) await st.removePages(gone);
+        });
+        for (const g of groups) this.setPick(g.of, null);
+        if (gone.length) await this.outside();
         this.dropMap(); this.draw();
-        this.hint(ids.length > 1 ? `Accepted ${ids.length} changes` : "Accepted");
+        const what = groups.map((g) => g.name || "its options").join(", ");
+        this.hint((ids.length > 1 ? `Accepted ${ids.length} changes` : "Accepted") + (gone.length ? ` · the options for ${what} are in the trash` : ""));
     }
     // undone: the copy goes back as the screen's file and the folder is read again. Not over unsaved work here: that
     // would be offered back with the agent's version in it
@@ -2788,6 +2800,7 @@ class Editor {
                 act("clipboard-copy", "Copy \u201cKeep This One\u201d", `Copy a message for the agent: keep ${name}`, true, (c) => {
                     // only its own group is decided: the agent leaves the screen's other options
                     const g = this.mockGroup(id), rest = g?.pages.filter((p) => p.id !== id).map((p) => p.name) ?? [];
+                    if (g?.of) this.setPick(g.of, g.name);   // its options go when the agent's change to the screen is accepted
                     const text = `Keep this mock: ${on?.name ?? name} (${st.files.get(id) ?? st.dir})${g?.name ? `, for "${g.name}"${g.screen ? ` on ${g.screen}` : ""}` : ""}${rest.length ? `. Not chosen: ${rest.join(", ")}` : ""}\n`;
                     void this.forAgent(() => { c.win.navigator.clipboard.writeText(text).then(() => this.hint("Copied: paste it to the agent", c), () => this.writer("Keep this mock", text, () => { /* */ })); });
                 });
