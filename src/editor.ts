@@ -133,6 +133,9 @@ const COLOUR_KINDS = ["Text", "Blocks", "Shapes", "Lines", "Screens", "Notes"] a
 // an undo step: "design" when the design changed; "back", a delete of a mark, colour or theme; "none", never a step
 type Step = "design" | "back" | "none";
 const BACK = "\u0001";   // a kept step marked as a delete's (see step())
+const MARK = "\u0002";   // a kept step about marks alone: MARK, their ids (JSON), a line end, then the doc before it
+const cutStep = (s: string): [string, string] => (s.startsWith(BACK) ? [BACK, s.slice(BACK.length)] : s.startsWith(MARK) ? [s.slice(0, s.indexOf("\n") + 1), s.slice(s.indexOf("\n") + 1)] : ["", s]);
+const marksIn = (pre: string): string[] => (pre.startsWith(MARK) ? (JSON.parse(pre.slice(MARK.length)) as string[]) : []);
 // an app's colours and themes: saved apart from the screens (the Colours window's own Save), so the screens' Save
 // writes them as they were last saved there
 const colsOf = (d: Doc) => JSON.stringify({ colors: d.colors, themes: d.themes, theme: d.theme });
@@ -150,6 +153,19 @@ const designOf = (s: string) => {
     for (const p of d.pages) delete p.marks;
     return JSON.stringify(d);
 };
+// the marks (by id) that differ between two versions of a doc, on the screens both have; order aside
+const marksChanged = (a: Doc, b: Doc): string[] => {
+    const out: string[] = [], pa = new Map(a.pages.map((p) => [p.id, p]));
+    for (const p of b.pages) {
+        const q = pa.get(p.id); if (!q || (!p.marks && !q.marks)) continue;
+        const x = new Map((q.marks ?? []).map((m) => [m.id, canon(m)])), y = new Map((p.marks ?? []).map((m) => [m.id, canon(m)]));
+        for (const id of new Set([...x.keys(), ...y.keys()])) if (x.get(id) !== y.get(id)) out.push(id);
+    }
+    return out;
+};
+// a screen, a doc without its marks
+const bare = (p: Page): Page => { if (!p.marks) return p; const q = { ...p }; delete q.marks; return q; };
+const bareDoc = (d: Doc): Doc => ({ ...d, pages: d.pages.map(bare) });
 type Rect = { x: number; y: number; width: number; height: number };
 type Win = { on(ev: string, fn: () => void): void; isDestroyed(): boolean; isMaximized(): boolean; getNormalBounds(): Rect };
 type Remote = { getCurrentWindow(): Win };
@@ -257,17 +273,39 @@ const MARK_COLORS: Record<string, string> = { yellow: "#f5c84b", orange: "#ff8a3
 // a mark's colour as a meaning, the agent guide's words (docs/for-agents.md, section 6), with an icon for each
 // (a|b: the newer Lucide name, else the older one)
 const MARK_MEANINGS: [string, string, string][] = [["yellow", "Remark", "message-circle"], ["red", "Problem", "triangle-alert|alert-triangle"], ["orange", "Question", "circle-help|help-circle"], ["green", "Done", "circle-check|check-circle"], ["blue", "How it works", "info"], ["purple", "Idea", "lightbulb"], ["gray", "Aside", "circle-minus|minus-circle"]];
-// a note's text box on a side of its pin: tx ty is the point it hangs from (none: on the right, as before tx ty)
-// (none: the right, top at the pin, as notes were before; the Right tile centres it as the others do)
+// a note's text box: outside the screen, on the side nearer its pin, unless its side says which, or tx ty (from the pin) an
+// exact place. Older files wrote a side as one of these tx ty: read as that side
 const NOTE_SIDES: Record<string, [number, number]> = { left: [-12, 0], right: [12, 0], above: [0, -14], below: [0, 14] };
-// which side a note's text box is on: by the larger of tx and ty (a tie: across)
-// which side a note's text box hangs on: its side, else (tx ty alone, as an agent may write it) the larger of the two
 const SIDE_KEY = { left: "l", right: "r", above: "t", below: "b" } as const;
-const sideOf = (m: Mark) => { if (m.side) return SIDE_KEY[m.side]; const tx = m.tx ?? 0, ty = m.ty ?? 0; return Math.abs(tx) >= Math.abs(ty) ? (tx >= 0 ? "r" : "l") : ty >= 0 ? "b" : "t"; };
-const noteSide = (m: Mark) => {
-    if (m.tx === undefined && m.ty === undefined) return "right";
+type SideKey = "l" | "r" | "t" | "b";
+type Spot = { x: number; y: number; w: number; h: number };   // a place on the screen, in its points
+const sideOf = (m: Mark): SideKey => { if (m.side) return SIDE_KEY[m.side]; const tx = m.tx ?? 0, ty = m.ty ?? 0; return Math.abs(tx) >= Math.abs(ty) ? (tx >= 0 ? "r" : "l") : ty >= 0 ? "b" : "t"; };
+// auto: Vellum picks the side; left right above below: that side; hand: where a drag left it; asked: where the agent put it
+// (kept, unless it covers the screen or another note)
+const noteSide = (m: Mark): "auto" | "left" | "right" | "above" | "below" | "hand" | "asked" => {
+    if (m.tx === undefined && m.ty === undefined) return m.side ?? "auto";
     const hit = Object.entries(NOTE_SIDES).find(([k, o]) => o[0] === m.tx && o[1] === m.ty && (m.side ?? k) === k);
-    return hit ? hit[0] : "hand";
+    return hit ? (hit[0] as "left") : m.by && !m.hand ? "asked" : "hand";
+};
+const NOTE_OUT = 20;   // a note's box from the screen's edge, in points (past the phone's frame)
+const NOTE_GAP = 6;    // between two of them
+// boxes in a column, each as near its own place as the others let it, in the order given; h ≥ all of them: kept within 0..h
+const column = (want: number[], hs: number[], tall: number): number[] => {
+    const runs: { y: number; h: number; ids: number[] }[] = [];
+    want.forEach((y, i) => {
+        runs.push({ y, h: hs[i], ids: [i] });
+        for (let k = runs.length - 1; k > 0 && runs[k].y < runs[k - 1].y + runs[k - 1].h + NOTE_GAP; k--) {   // two that meet become one, at the middle of what they want
+            const a = runs[k - 1], b = runs[k], n = a.ids.length, m = b.ids.length;
+            runs.splice(k - 1, 2, { y: (a.y * n + (b.y - a.h - NOTE_GAP) * m) / (n + m), h: a.h + NOTE_GAP + b.h, ids: [...a.ids, ...b.ids] });
+        }
+    });
+    const out: number[] = []; let end = -Infinity;
+    for (const r of runs) {
+        let y = Math.max(r.h <= tall ? Math.max(0, Math.min(tall - r.h, r.y)) : r.y, end);
+        for (const i of r.ids) { out[i] = y; y += hs[i] + NOTE_GAP; }
+        end = y;
+    }
+    return out;
 };
 const markColor = (c?: string) => MARK_COLORS[c ?? "yellow"] ?? c ?? MARK_COLORS.yellow;
 // the workspace was open when the note re-drew its block (a save rewrites the note): the new editor opens it again as it was
@@ -443,7 +481,18 @@ const merge3 = (base: Doc, mine: Doc, theirs: Doc): { doc: Doc; clash: string[];
     const by = (d: Doc) => new Map(d.pages.map((p) => [p.id, p]));
     const bp = by(base), mp = by(mine), tp = by(theirs);
     const ids = new Set([...bp.keys(), ...mp.keys(), ...tp.keys()]), out = new Map<string, Page>();
-    for (const id of ids) { const v = pick(bp.get(id), mp.get(id), tp.get(id), () => clash.push(id)); if (v) out.set(id, v); }
+    // a screen's marks apart from its design, one by one: one you changed keeps yours, the rest are the files'
+    const marksOf = (b: Mark[] = [], m: Mark[] = [], t: Mark[] = []) => {
+        const get = (l: Mark[], id: string) => l.find((x) => x.id === id), l: Mark[] = [];
+        for (const id of new Set([...t, ...m].map((x) => x.id))) { const y = get(m, id), v = canon(y) === canon(get(b, id)) ? get(t, id) : y; if (v) l.push(v); }
+        return l;
+    };
+    for (const id of ids) {
+        const b = bp.get(id), m = mp.get(id), t = tp.get(id), v = pick(b && bare(b), m && bare(m), t && bare(t), () => clash.push(id)); if (!v) continue;
+        const l = marksOf(b?.marks, m?.marks, t?.marks), own = t && canon(bare(t)) === canon(v) ? t : m, q: Page = { ...(own ?? v) };
+        if (l.length) q.marks = l; else delete q.marks;
+        out.set(id, q);
+    }
     // the order: whichever side moved screens (the files' when both did), then any screen only you added, after the one
     // before it in your order
     const ord = (d: Doc) => d.pages.map((p) => p.id), bo = canon(ord(base)), mo = ord(mine);
@@ -613,7 +662,36 @@ class Editor {
     }
     snap() { return JSON.stringify(this.doc); }
     // the screens unsaved (an app in a folder: its colours aside, they have their own Save in the Colours window)
-    get dirty() { return serialiseDoc(this.store ? putCols({ ...this.doc }, this.colSaved) : this.doc) !== this.saved; }
+    // (its marks too: they are written at once, see putMarks)
+    get dirty() { return this.unsaved(this.doc); }
+    private unsaved(d: Doc) {
+        if (!this.store) return serialiseDoc(d) !== this.saved;
+        if (this.savedBare?.of !== this.saved) this.savedBare = { of: this.saved, text: serialiseDoc(bareDoc(JSON.parse(this.saved) as Doc)) };
+        return serialiseDoc(bareDoc(putCols({ ...d }, this.colSaved))) !== this.savedBare.text;
+    }
+    private savedBare: { of: string; text: string } | null = null;
+    // marks are notes about the design, not the design: in a folder, a change to them is written at once (the agent reads
+    // it, no Save), into the screen's file as it is on disk. Unsaved edits to the design stay unsaved
+    private marksT = 0;
+    private marksWait() { return this.store ? marksChanged(JSON.parse(this.saved) as Doc, this.doc) : []; }
+    private marksSoon() { window.clearTimeout(this.marksT); this.marksT = window.setTimeout(() => { void this.putMarks(); }, 250); }
+    private marksPut: Promise<void> = Promise.resolve();
+    putMarks(): Promise<void> { window.clearTimeout(this.marksT); return (this.marksPut = this.marksPut.then(() => this.putMarksNow())); }
+    private async putMarksNow() {
+        const st = this.store; if (!st || this.fig || !this.marksWait().length) return;
+        try {
+            // what changed in the folder is taken in first (the marks merged one by one), so nothing is written over
+            if (this.reading) await this.reading;
+            if (await st.changed().catch(() => false)) await this.outside();
+            const was = JSON.parse(this.saved) as Doc;
+            for (const q of was.pages) {
+                const p = this.doc.pages.find((x) => x.id === q.id);
+                if (!p || !marksChanged({ ...was, pages: [q] }, { ...was, pages: [p] }).length || !(await st.saveMarks(p.id, p.marks))) continue;
+                if (p.marks) q.marks = JSON.parse(JSON.stringify(p.marks)) as Mark[]; else delete q.marks;
+            }
+            this.saved = serialiseDoc(was); this.draftPut();
+        } catch (e) { new Notice(`Vellum: the note was not saved (${(e as Error).message}). It is kept here; change it again to try once more.`); }
+    }
     colSaved = "";   // the app's colours and themes as in its _doc.json
     colRenames: [string, string][] = [];   // colours renamed since then (their items too): Reset names them back
     get colDirty() { return !!this.store && colsOf(this.doc) !== this.colSaved; }
@@ -629,7 +707,7 @@ class Editor {
     resetColours() {
         for (const [from, to] of [...this.colRenames].reverse()) {
             colourUses(this.doc, to, from);
-            const ren = (l: string[]) => l.map((x) => { const b = x.startsWith(BACK), o = JSON.parse(b ? x.slice(BACK.length) : x) as Doc; colourUses(o, to, from); return (b ? BACK : "") + JSON.stringify(o); });
+            const ren = (l: string[]) => l.map((x) => { const [pre, s] = cutStep(x), o = JSON.parse(s) as Doc; colourUses(o, to, from); return pre + JSON.stringify(o); });
             this.past = ren(this.past); this.future = ren(this.future);
         }
         this.colRenames = [];
@@ -650,7 +728,7 @@ class Editor {
     }
     draftKey() { return this.fig ? `vellum-fig:${this.figId}` : this.store ? `vellum:${this.store.dir}` : `vellum:${this.ctx!.sourcePath}:${this.doc.id}`; }
     draftGet() { try { return getLocal(this.draftKey()); } catch { return null; } }
-    draftPut() { if (this.fig) return; try { if (this.dirty || this.colDirty) setLocal(this.draftKey(), JSON.stringify({ base: this.saved, doc: this.doc })); else if (!this.stale) setLocal(this.draftKey(), null); } catch { /* private mode */ } }
+    draftPut() { if (this.fig) return; try { if (this.dirty || this.colDirty || this.marksWait().length) setLocal(this.draftKey(), JSON.stringify({ base: this.saved, doc: this.doc })); else if (!this.stale) setLocal(this.draftKey(), null); } catch { /* private mode */ } }
     stale: Doc | null = null;
     staleIds: string[] | null = null; staleKeys: string[] = [];   // the screens (and app settings) both sides changed; null: all of it
     // the files changed under unsaved edits: merged screen by screen; what both changed shows the files' version, and
@@ -661,10 +739,10 @@ class Editor {
         if (clash.length || clashKeys.length) { this.stale = mine; this.staleIds = clash; this.staleKeys = clashKeys; }
         else { this.stale = null; this.staleIds = null; this.staleKeys = []; }
     }
-    // a discrete change: one undo step. Undo steps through the design only: marks (notes for the people and the agent)
-    // and the app's colours and themes are carried through undo as they are now, so a change to them alone is no step.
-    // step "back": a delete of one of them (a mark, a colour, a theme) is a step, and its undo brings back only what was
-    // deleted; "none": no step at all (a colour renamed: the steps kept are renamed with it)
+    // a discrete change: one undo step. A step of the design carries the marks (notes for the people and the agent) and
+    // the app's colours and themes through undo as they are now; a change to marks alone is a step about those marks and
+    // nothing else; one to the colours alone is no step.
+    // step "back": a delete of a colour or a theme is a step, and its undo brings back only what was deleted; "none": no step at all (a colour renamed: the steps kept are renamed with it)
     edit(fn: () => void, panel = true, step: Step = "design") { const s = this.snap(); fn(); this.commit(s, panel, step); }
     // a continuous change (typing, dragging, scrubbing): begin once, apply many, end once
     begin() { if (this.pending === null) this.pending = this.snap(); }
@@ -686,8 +764,12 @@ class Editor {
     }
     commit(before: string, panel: boolean, step: Step = "design") {
         this.settleLines(before);
-        const was = serialiseDoc(JSON.parse(before) as Doc) !== this.saved, now = this.snap();
-        if (before !== now && step !== "none" && (step === "back" || designOf(before) !== designOf(now))) { this.past.push((step === "back" ? BACK : "") + before); this.future = []; }
+        const then = JSON.parse(before) as Doc, was = this.unsaved(then), now = this.snap();
+        if (before !== now && step !== "none") {
+            const ids = step === "back" || designOf(before) !== designOf(now) ? [] : marksChanged(then, this.doc);
+            if (step === "back" || ids.length || designOf(before) !== designOf(now)) { this.past.push((step === "back" ? BACK : ids.length ? `${MARK}${JSON.stringify(ids)}\n` : "") + before); this.future = []; }
+            if (this.store && marksChanged(then, this.doc).length) this.marksSoon();
+        }
         this.draftPut(); this.drawPages(); if (panel) this.drawPanel(); else this.drawBar();
         this.lookBar();
         if (!was && this.dirty) this.hint("Unsaved: kept on this device until you save", undefined, false);
@@ -728,7 +810,7 @@ class Editor {
             for (let k = 0; k < Math.min(MAX, list.length); k++) {
                 // the step and the state next to it: after it (Undo's list), before it (Redo's)
                 const i = list.length - 1 - k, s = list[i], other = at(i + 1), [a, b] = redo ? [other, s] : [s, other];
-                const label = stepName(parseSnap(a), parseSnap(b), s.startsWith(BACK), redo);
+                const label = stepName(parseSnap(a), parseSnap(b), s.startsWith(BACK), redo, marksIn(cutStep(s)[0]));
                 m.addItem((it) => it.setTitle(label).onClick(() => { if (redo) this.redo(k + 1); else this.undo(k + 1); }));
             }
             if (list.length > MAX) m.addItem((it) => it.setTitle(`${list.length - MAX} older`).setDisabled(true));
@@ -752,9 +834,19 @@ class Editor {
     // delete's step: undone, what it deleted comes back; redone, it is deleted again
     step(from: string[], to: string[], undo: boolean, show = true) {
         const s = from.pop(); if (!s) return;
-        const back = s.startsWith(BACK), d = JSON.parse(back ? s.slice(BACK.length) : s) as Doc, cur = this.doc;
-        to.push((back ? BACK : "") + this.snap());
-        if (!back || undo) {
+        const [pre, text] = cutStep(s), back = pre === BACK, cur = this.doc, ids = marksIn(pre);
+        let d = JSON.parse(text) as Doc;
+        to.push(pre + this.snap());
+        if (ids.length) {   // about marks alone: those as they were, everything else as it is now
+            const then = new Map(d.pages.map((p) => [p.id, p.marks ?? []]));
+            d = JSON.parse(this.snap()) as Doc;
+            for (const p of d.pages) {
+                const old = then.get(p.id); if (!old) continue;
+                const l = (p.marks ?? []).filter((m) => !ids.includes(m.id));
+                old.forEach((m, i) => { if (ids.includes(m.id)) l.splice(Math.min(i, l.length), 0, m); });
+                if (l.length) p.marks = l; else delete p.marks;
+            }
+        } else if (!back || undo) {
             for (const p of d.pages) {
                 const c = cur.pages.find((q) => q.id === p.id); if (!c) continue;   // a page brought back keeps its own marks
                 const was = back ? (p.marks ?? []).filter((m) => !(c.marks ?? []).some((n) => n.id === m.id)) : [];
@@ -772,6 +864,7 @@ class Editor {
             if (theme) d.theme = theme; else delete d.theme;
         }
         this.doc = d;
+        if (this.store && ids.length) this.marksSoon();
         if (show) { this.fixSel(); this.draftPut(); this.draw(); }
     }
     // Save: what changed in the folder since it was last read (the agent's write Obsidian hasn't told about yet) is taken in
@@ -819,6 +912,7 @@ class Editor {
     // before a copy for the agent: the agent reads the files, so unsaved edits are saved first (what it reads is what
     // the copy says). Not saved (a clash with the files, an error): nothing is copied
     async forAgent(go: () => void) {
+        await this.putMarks();
         if (this.dirty && !(await this.saveSafe(true))) { this.hint("Not copied: save first, so the agent reads what you see", undefined, false); return; }
         go();
     }
@@ -846,7 +940,9 @@ class Editor {
         if (failed) return;
         if (this.fig) figDocs.set(this.store.dir, doc);
         if (text === this.saved) { if (!this.fig && this.beforeKey() !== was) { this.dropMap(); this.drawCard(); if (this.root?.isConnected) this.draw(); } return; }
-        const mine = this.dirty || this.colDirty ? this.doc : null, base = mine ? parseDoc(this.saved).doc : null;
+        // the same screens, their fields in another order (our own write read back): nothing to draw again
+        if (canon(doc) === canon(parseDoc(this.saved).doc) && this.beforeKey() === was) return;
+        const mine = this.dirty || this.colDirty || this.marksWait().length ? this.doc : null, base = mine ? parseDoc(this.saved).doc : null;
         this.doc = doc; this.saved = text; this.colSaved = colsOf(doc); this.colRenames = [];
         if (mine && base) this.takeOutside(base, mine, doc);
         this.fixSel(); this.draftPut();
@@ -1008,8 +1104,9 @@ class Editor {
         const x: number[] = [], y: number[] = [];
         if (!this.ov.notes) return { x, y };
         for (const m of this.marksOf(p)) {
-            if (m.kind === "line") (m.axis === "x" ? x : y).push(m.axis === "x" ? m.x : m.y);
-            else if (m.kind === "area" && m.w && m.h) { x.push(m.x, m.x + m.w / 2, m.x + m.w); y.push(m.y, m.y + m.h / 2, m.y + m.h); }
+            const mx = m.x ?? 0, my = m.y ?? 0;
+            if (m.kind === "line") (m.axis === "x" ? x : y).push(m.axis === "x" ? mx : my);
+            else if (m.kind === "area" && m.w && m.h) { x.push(mx, mx + m.w / 2, mx + m.w); y.push(my, my + m.h / 2, my + m.h); }
         }
         return { x, y };
     }
@@ -1035,19 +1132,13 @@ class Editor {
             const mw = m.w ?? (editCfg.noteW || undefined);
             const by = m.by ? `${m.by}: ` : "";
             if (m.kind === "note") {
-                Object.assign(el.style, { left: `${m.x}px`, top: `${m.y}px` });
-                el.createDiv({ cls: "vl-mpin" });
+                const part = this.partOf(p, m, scr, z);
+                if (on && part) Object.assign(layer.createDiv({ cls: "vl-mabout" }).style, { left: `${part.x}px`, top: `${part.y}px`, width: `${part.w}px`, height: `${part.h}px`, "--mc": markColor(m.color) });
+                const pin = el.createDiv({ cls: "vl-mpin" });
+                if (m.about && !part) { el.addClass("is-lost"); pin.setAttr("aria-label", "What this note was about is no longer on the screen"); }
                 if (m.text || on) {
                     const bub = el.createDiv({ cls: "vl-mbub" + (mw ? " is-wide" : ""), text: by + (m.text || "Write the note in the panel") });
                     if (mw) bub.style.setProperty("--mw", String(mw));
-                    // placed apart from its pin (tx ty, in points): the box's near edge that far from it, a line back to it
-                    // apart from its pin (tx ty, points): it hangs from that point, centred on it, on the side the point is on
-                    if (m.tx !== undefined || m.ty !== undefined) {
-                        const tx = m.tx ?? 0, ty = m.ty ?? 0, sd = sideOf(m);
-                        bub.addClass("is-apart", `is-${sd}`);
-                        if (noteSide(m) === "hand") bub.addClass("is-hand");
-                        Object.assign(bub.style, { left: `${tx}px`, top: `${ty}px`, transform: { r: "translate(0, -50%)", l: "translate(-100%, -50%)", b: "translate(-50%, 0)", t: "translate(-50%, -100%)" }[sd] });
-                    }
                     if (on) bub.createDiv({ cls: "vl-mbw", attr: { "data-mbw": "1", "aria-label": "Drag to make the note wider or narrower" } });
                 }
             } else if (m.kind === "area") {
@@ -1064,46 +1155,107 @@ class Editor {
                 const across = m.axis !== "x";
                 el.addClass(across ? "is-y" : "is-x");
                 if (across) el.style.top = `${m.y}px`; else el.style.left = `${m.x}px`;
-                el.createDiv({ cls: "vl-mtag", text: by + (m.text ? `${m.text} · ` : "") + `${across ? "y" : "x"} ${Math.round(across ? m.y : m.x)}` });
+                el.createDiv({ cls: "vl-mtag", text: by + (m.text ? `${m.text} · ` : "") + `${across ? "y" : "x"} ${Math.round((across ? m.y : m.x) ?? 0)}` });
             }
             el.addEventListener("pointerdown", (e) => this.markDown(e, p, scr, m, z));
         }
         // marks are part of the screen's picture: drawn in screen points (their text size, pin, lines: at 100 % zoom one
         // point a pixel), they zoom with the screen, as the Map's tags zoom with the Map
         layer.setCssProps({ "--vl-iz": "1" });
-        this.stackNotes(layer, z);
+        this.placeNotes(layer, p, scr, z);
     }
-    // notes whose bubbles would overlap: the lower one is pushed down until it clears the one above, with a thin line back
-    // to its pin. On display only: the file keeps the x y that was written (an agent can't tell how tall a text wraps)
-    stackNotes(layer: HTMLElement, z: number) {
-        const gap = 4, list: { bub: HTMLElement; x: number; y: number; w: number; h: number; px: number; py: number; c: string; dy: number }[] = [];
-        const placed: typeof list = [], all: typeof list = [];
+    // the block or item a note is about, in screen points (none, or gone from the screen: null)
+    private partOf(p: Page, m: Mark, scr: HTMLElement, z: number): Spot | null {
+        if (!m.about) return null;
+        const b = this.layers(p).find((l) => l.block.id === m.about)?.block; if (b) return { x: b.x, y: b.y, w: b.w, h: b.h };
+        const el = scr.querySelector<HTMLElement>(`[data-id="${CSS.escape(m.about)}"]`); if (!el) return null;
+        const o = scr.getBoundingClientRect(), r = el.getBoundingClientRect();
+        return { x: (r.left - o.left) / z, y: (r.top - o.top) / z, w: r.width / z, h: r.height / z };
+    }
+    private partSize(p: Page, m: Mark): { w: number; h: number } {
+        const scr = this.wall?.querySelector<HTMLElement>(".vl-screen[data-page]");
+        return (scr && this.partOf(p, m, scr, this.v.zoom)) ?? { w: 0, h: 0 };
+    }
+    // a note's pin: x y on the screen; about something: x y from its top left, or (none given) on its edge toward the text box
+    private pinOf(p: Page, m: Mark, part: Spot | null, side?: SideKey): { x: number; y: number } {
+        const { W } = this.screen(p);
+        if (!m.about) return { x: m.x ?? 0, y: m.y ?? 0 };
+        if (!part) return { x: side === "l" ? 0 : W, y: 24 };
+        if (m.x !== undefined && m.y !== undefined) return { x: part.x + m.x, y: part.y + m.y };
+        const s = side ?? (part.x + part.w / 2 < W / 2 ? "l" : "r");
+        return { x: s === "l" ? part.x : s === "r" ? part.x + part.w : part.x + part.w / 2, y: s === "t" ? part.y : s === "b" ? part.y + part.h : part.y + part.h / 2 };
+    }
+    // the pin put at x y on the screen: tied to the block under it (or the item it was about, still under it), so it goes
+    // where that goes
+    private pinTo(p: Page, m: Mark, x: number, y: number, part?: Spot | null) {
+        const holds = (b: Spot) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+        const b = part && holds(part) ? null : [...this.layers(p)].reverse().find((l) => holds(l.block))?.block, box = b ?? (part && holds(part) ? part : null);
+        if (b) m.about = b.id; else if (!box) delete m.about;
+        m.x = Math.round(x - (box?.x ?? 0)); m.y = Math.round(y - (box?.y ?? 0));
+    }
+    // every note's text box, placed: outside the screen, beside its pin, on the side nearer it, clear of the other notes, in
+    // the order of their pins (so their lines don't cross). One dragged by hand stays where it was put, and the others go
+    // round it. On display only: the file keeps what was written (an agent can't tell how tall a text wraps)
+    private noteOver = { w: 0, h: 0 };   // how far the notes Vellum placed reach past the screen, to a side and up or down, in points
+    placeNotes(layer: HTMLElement, p: Page, scr: HTMLElement, z: number) {
+        type N = { m: Mark; el: HTMLElement; bub: HTMLElement | null; part: Spot | null; w: number; h: number; x: number; y: number; px: number; py: number; side: SideKey; free: boolean };
+        const { W, H } = this.screen(p), apart = editCfg.noteStack, all: N[] = [], set: N[] = [], auto: N[] = [];
+        const meet = (a: Spot, b: Spot, g = 0) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
+        const byId = new Map(this.marksOf(p).map((m) => [m.id, m]));
         layer.querySelectorAll<HTMLElement>(":scope > .vl-mark.is-note").forEach((el) => {
-            const bub = el.querySelector<HTMLElement>(":scope > .vl-mbub"); if (!bub || !bub.offsetHeight) return;
-            const px = parseFloat(el.style.left), py = parseFloat(el.style.top), er = el.getBoundingClientRect(), br = bub.getBoundingClientRect();
-            const n = { bub, px, py, x: px + (br.left - er.left) / z, y: py + (br.top - er.top) / z, w: br.width / z, h: br.height / z, c: el.style.getPropertyValue("--mc"), dy: 0 };
+            const m = byId.get(el.dataset.mark ?? ""); if (!m) return;
+            const bub = el.querySelector<HTMLElement>(":scope > .vl-mbub"), r = bub?.getBoundingClientRect(), part = this.partOf(p, m, scr, z), how = noteSide(m);
+            // as wide as its words and a little more: an exported picture draws them a hair wider, and the last would wrap out of sight
+            const w = r ? (m.w ? r.width / z : Math.ceil(r.width / z) + 2) : 0; if (bub && !m.w) Object.assign(bub.style, { width: `${w}px`, maxWidth: "none" });
+            const n: N = { m, el, bub, part, w, h: (r?.height ?? 0) / z, x: 0, y: 0, px: 0, py: 0, side: "r", free: how === "auto" };
             all.push(n);
-            // a box dragged by hand stays where it was put (the others go round it); so does every box with the setting off
-            if (bub.hasClass("is-hand") || !editCfg.noteStack) placed.push(n); else list.push(n);
+            const at = (s?: SideKey) => { const q = this.pinOf(p, m, part, s); n.px = q.x; n.py = q.y; };
+            if (how === "hand" || how === "asked") {
+                n.side = sideOf(m); at(n.side);
+                const tx = n.px + (m.tx ?? 0), ty = n.py + (m.ty ?? 0);
+                n.x = n.side === "r" ? tx : n.side === "l" ? tx - n.w : tx - n.w / 2; n.y = n.side === "b" ? ty : n.side === "t" ? ty - n.h : ty - n.h / 2;
+                if (how === "hand" || (!meet(n, { x: 0, y: 0, w: W, h: H }) && !(apart && set.some((o) => meet(n, o, NOTE_GAP))))) { set.push(n); return; }
+            } else if (how === "auto") { at(); n.side = n.px < W / 2 ? "l" : "r"; at(n.side); }
+            else { n.side = SIDE_KEY[how]; at(n.side); }
+            auto.push(n);
         });
-        list.sort((a, b) => a.y - b.y || a.x - b.x);
-        for (const n of list) {
-            const y0 = n.y;
-            // down past every bubble above that it runs into, until it is clear of all of them
-            for (let moved = true; moved;) {
-                moved = false;
-                for (const o of placed) if (n.x < o.x + o.w && o.x < n.x + n.w && n.y < o.y + o.h + gap && o.y < n.y + n.h) { n.y = o.y + o.h + gap; moved = true; }
-            }
-            placed.push(n);
-            if (n.y !== y0) { n.dy = n.y - y0; n.bub.style.transform = `${n.bub.style.transform} translateY(${n.dy}px)`.trim(); }
+        // a side with more than fits beside the screen gives the ones nearest the middle to the other, while that has room
+        const tall = (s: SideKey) => [...auto, ...set].filter((n) => n.side === s).reduce((t, n) => t + n.h + NOTE_GAP, 0);
+        for (const [a, b] of [["l", "r"], ["r", "l"]] as const) while (apart && tall(a) > H) {
+            const n = auto.filter((q) => q.side === a && q.free).sort((q, w) => Math.abs(q.px - W / 2) - Math.abs(w.px - W / 2))[0];
+            if (!n || tall(b) + n.h > H) break;
+            n.side = b; const q = this.pinOf(p, n.m, n.part, b); n.px = q.x; n.py = q.y;
         }
-        // a line from the pin to its box's nearest point, for every box away from its pin (moved, or placed apart)
+        // several on the same edge of the same part: their pins beside each other along it, not on top of each other
+        const same = new Map<string, N[]>();
+        for (const n of all) if (n.part && n.m.x === undefined) { const k = `${n.m.about} ${n.side}`; same.set(k, [...(same.get(k) ?? []), n]); }
+        for (const l of same.values()) {
+            const down = l[0].side === "l" || l[0].side === "r", part = l[0].part!, step = Math.min(20, (down ? part.h : part.w) / l.length);
+            l.forEach((n, i) => { const d = (i - (l.length - 1) / 2) * step; if (down) n.py += d; else n.px += d; });
+        }
+        for (const s of ["l", "r", "t", "b"] as const) {
+            const l = auto.filter((n) => n.side === s).sort((a, b) => a.py - b.py || a.px - b.px), across = s === "l" || s === "r";
+            for (const n of l) { n.x = s === "l" ? -NOTE_OUT - n.w : s === "r" ? W + NOTE_OUT : n.px - n.w / 2; n.y = s === "t" ? -NOTE_OUT - n.h : s === "b" ? H + NOTE_OUT : n.py - n.h / 2; }
+            if (across && apart) column(l.map((n) => n.y), l.map((n) => n.h), H).forEach((y, i) => { l[i].y = y; });
+            const done = [...set];
+            for (const n of l) {   // round the ones that stay: down, or (over the screen) up
+                let hit = apart ? done.find((o) => o.bub && meet(n, o, NOTE_GAP)) : undefined;
+                for (let i = 0; hit && i < 200; i++) { n.y = s === "t" ? hit.y - NOTE_GAP - n.h : hit.y + hit.h + NOTE_GAP; hit = done.find((o) => o.bub && meet(n, o, NOTE_GAP - 0.01)); }
+                done.push(n);
+            }
+        }
+        const most = (f: (n: N) => number) => Math.max(0, ...auto.filter((n) => n.bub).map(f));
+        this.noteOver = { w: most((n) => Math.max(-n.x, n.x + n.w - W)), h: most((n) => Math.max(-n.y, n.y + n.h - H)) };
+        // drawn there, with a line from the pin to the box's nearest point
         let svg: SVGSVGElement | null = null;
         for (const n of all) {
+            Object.assign(n.el.style, { left: `${n.px}px`, top: `${n.py}px` });
+            if (!n.bub) continue;
+            Object.assign(n.bub.style, { left: `${n.x - n.px}px`, top: `${n.y - n.py}px` }); n.bub.addClass(`is-${n.side}`);
             const qx = Math.max(n.x, Math.min(n.px, n.x + n.w)), qy = Math.max(n.y, Math.min(n.py, n.y + n.h));
-            if (!n.dy && Math.hypot(qx - n.px, qy - n.py) <= 16) continue;
+            if (n.el.hasClass("is-lost") || Math.hypot(qx - n.px, qy - n.py) <= 8) continue;
             if (!svg) { svg = layer.createSvg("svg", { cls: "vl-mleads" }); layer.prepend(svg); }   // under the pins and bubbles
-            svg.createSvg("line", { attr: { x1: n.px, y1: n.py, x2: qx, y2: qy, stroke: n.c, "stroke-width": 1 } });
+            svg.createSvg("line", { attr: { x1: n.px, y1: n.py, x2: qx, y2: qy, stroke: n.el.style.getPropertyValue("--mc"), "stroke-width": 1 } });
         }
     }
     // a mark: a press chooses it, a drag moves it (an area's corner resizes it); grid steps, Alt 1 px; lines and areas snap
@@ -1114,7 +1266,8 @@ class Editor {
         if (bw) { this.noteWidth(e, p, scr, m, z, bw.parentElement!); return; }
         const bub = m.kind === "note" ? (e.target as HTMLElement).closest<HTMLElement>(".vl-mbub") : null;
         if (bub) { this.noteText(e, p, scr, m, z, bub); return; }
-        const grip = !!(e.target as HTMLElement).closest("[data-mgrip]"), x0 = e.clientX, y0 = e.clientY, st = { ...m };
+        const grip = !!(e.target as HTMLElement).closest("[data-mgrip]"), x0 = e.clientX, y0 = e.clientY, st = { ...m, x: m.x ?? 0, y: m.y ?? 0 };
+        const part = m.kind === "note" ? this.partOf(p, m, scr, z) : null, drawn = (e.currentTarget as HTMLElement).closest<HTMLElement>(".vl-mark"), pin = m.kind === "note" && drawn ? { x: parseFloat(drawn.style.left) || 0, y: parseFloat(drawn.style.top) || 0 } : st;   // where it is drawn
         const was = this.sel?.mark === m.id;
         if (!was) { this.sel = { page: p.id, mark: m.id }; this.drawPanel(); this.drawMarks(scr, p, z); }
         const others = (() => { const keep = this.marksOf(p).filter((o) => o !== m), sv = p.marks; p.marks = keep; const l = this.markLines(p); p.marks = sv; const b = this.layers(p).map((x) => x.block); return { x: [...l.x, ...b.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])], y: [...l.y, ...b.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])] }; })();
@@ -1134,7 +1287,11 @@ class Editor {
                 if (m.axis === "x") m.x = fit(st.x + dx, [0], others.x); else m.y = fit(st.y + dy, [0], others.y);
             } else if (m.kind === "area") {
                 m.x = fit(st.x + dx, [0, st.w! / 2, st.w!], others.x); m.y = fit(st.y + dy, [0, st.h! / 2, st.h!], others.y);
-            } else { m.x = sn(st.x + dx); m.y = sn(st.y + dy); }
+            } else {   // the pin alone: a text box put somewhere by hand stays there
+                const x = sn(pin.x + dx), y = sn(pin.y + dy);
+                this.pinTo(p, m, x, y, part);
+                if (noteSide(st) === "hand") { m.tx = Math.round((st.tx ?? 0) - (x - pin.x)); m.ty = Math.round((st.ty ?? 0) - (y - pin.y)); }
+            }
             this.drawMarks(scr, p, z);
             this.livePanel();
         };
@@ -1160,7 +1317,7 @@ class Editor {
             scr.removeEventListener("pointermove", move); scr.removeEventListener("pointerup", up); scr.removeEventListener("pointercancel", up);
             box?.remove(); this.marking = false;
             if (box) this.addMark(p, { kind: "area", x: Math.min(x0, end[0]), y: Math.min(y0, end[1]), w: Math.max(8, Math.abs(end[0] - x0)), h: Math.max(8, Math.abs(end[1] - y0)), text: "" });
-            else this.addMark(p, { kind: "note", x: x0, y: y0, text: "" });
+            else { const m: Omit<Mark, "id"> = { kind: "note", text: "" }; this.pinTo(p, m as Mark, x0, y0); this.addMark(p, m); }
         };
         scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
     }
@@ -1174,7 +1331,7 @@ class Editor {
         scr.setPointerCapture(e.pointerId);
         const move = (ev: PointerEvent) => {
             if (!moved && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 3) return;
-            if (!moved) { moved = true; this.begin(); if (!was) this.sel = { page: p.id, mark: m.id }; }
+            if (!moved) { moved = true; this.begin(); if (m.by) m.hand = true; if (!was) this.sel = { page: p.id, mark: m.id }; }
             const sn = (v: number) => (ev.altKey ? Math.round(v) : Math.round(v / grid()) * grid());
             const nx = bx + (ev.clientX - x0) / z, ny = by + (ev.clientY - y0) / z;
             // anywhere: the side it is furthest out on, and the point it hangs from the middle of its edge toward the pin
@@ -1208,6 +1365,11 @@ class Editor {
         };
         scr.addEventListener("pointermove", move); scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
     }
+    // an item's name in words: its own words, else what it is
+    private partName(p: Page, id: string): string | undefined {
+        for (const l of this.layers(p)) { const f = findItem(l.block.items, id); if (f) return `${f.item.v ? `“${f.item.v.slice(0, 30)}”` : f.item.type} in ${l.block.name}`; }
+        return undefined;
+    }
     markPanel(body: HTMLElement, p: Page, m: Mark) {
         const names = { note: "Note", area: "Area", line: "Guide line" } as const;
         const s = this.section(body, names[m.kind]);
@@ -1224,13 +1386,15 @@ class Editor {
             b.addEventListener("click", () => this.edit(() => { if (c === "yellow") delete m.color; else m.color = c; }));
         }
         if (m.kind === "note") {
-            // where its text box sits: on a side of the pin (centred on it), or where a drag left it
-            const t = this.section(body, "Text box"), side = noteSide(m);
-            this.seg(t, [["left", "Left", "arrow-left"], ["right", "Right", "arrow-right"], ["above", "Above", "arrow-up"], ["below", "Below", "arrow-down"]], side, (v) => { [m.tx, m.ty] = NOTE_SIDES[v]; m.side = v as NonNullable<Mark["side"]>; }).addClass("is-stack");
-            t.createDiv({ cls: "vl-frameinfo", text: side === "hand" ? "Placed by hand. Pick a side to put it back beside the pin." : "Or drag the text box anywhere: the pin stays on what the note is about." });
+            // where its text box sits: outside the screen, on the side Vellum picks or the one chosen, or where a drag left it
+            const t = this.section(body, "Text box"), how = noteSide(m);
+            this.seg(t, [["auto", "Auto", "sparkles"], ["left", "Left", "arrow-left"], ["right", "Right", "arrow-right"], ["above", "Above", "arrow-up"], ["below", "Below", "arrow-down"]], how, (v) => { delete m.tx; delete m.ty; delete m.hand; if (v === "auto") delete m.side; else m.side = v as NonNullable<Mark["side"]>; }).addClass("is-stack");
+            const part = m.about ? this.layers(p).find((l) => l.block.id === m.about)?.block.name ?? this.partName(p, m.about) : undefined;
+            t.createDiv({ cls: "vl-frameinfo", text: (how === "hand" ? "Placed by hand. Pick a side to put it back beside the screen." : "Beside the screen, clear of the other notes. Drag it to put it anywhere.") });
+            t.createDiv({ cls: "vl-frameinfo", text: !m.about ? "Its pin is on no block. Drag it onto one and it follows that block." : part ? `About ${part}: the pin follows it. Drag the pin to point at something else.` : "What it was about is no longer on the screen. Drag its pin onto something else." });
             const wr = this.frow(t, "Width");
-            this.seg(wr, [["auto", editCfg.noteW ? "Default" : "Fit the text"], ["set", "Set"]], m.w ? "set" : "auto", (v) => { if (v === "auto") delete m.w; else m.w = m.w ?? (editCfg.noteW || 200); });
-            if (m.w) this.num(t.createDiv({ cls: "vl-nums" }), "Width", () => m.w ?? 200, (v) => { m.w = v; }, { min: 60, max: 600, unit: "px" });
+            this.seg(wr, [["auto", editCfg.noteW ? "Default" : "Fit the text"], ["set", "Set"]], m.w ? "set" : "auto", (v) => { if (v === "auto") delete m.w; else m.w = m.w ?? (editCfg.noteW || 280); });
+            if (m.w) this.num(t.createDiv({ cls: "vl-nums" }), "Width", () => m.w ?? 280, (v) => { m.w = v; }, { min: 60, max: 600, unit: "px" });
         }
         if (m.kind === "line") this.seg(this.section(body, "Direction"), [["y", "Across", "move-horizontal"], ["x", "Down", "move-vertical"]], m.axis === "x" ? "x" : "y", (v) => { m.axis = v as "x" | "y"; }).addClass("is-stack");
         if (m.kind === "area") {
@@ -1245,10 +1409,10 @@ class Editor {
             ]);
         }
         // numbers, rarely typed (a drag on the screen sets them): folded
-        const pl = this.section(body, "Size and place", true, { shut: true, hint: m.kind === "line" ? `${m.axis === "x" ? "x" : "y"} ${Math.round(m.axis === "x" ? m.x : m.y)}` : `${Math.round(m.x)}, ${Math.round(m.y)}` });
+        const pl = this.section(body, "Size and place", true, { shut: true, hint: m.kind === "line" ? `${m.axis === "x" ? "x" : "y"} ${Math.round(m.axis === "x" ? m.x ?? 0 : m.y ?? 0)}` : m.x === undefined ? "On its edge" : `${Math.round(m.x)}, ${Math.round(m.y ?? 0)}` });
         const r = pl.createDiv({ cls: "vl-nums" });
-        if (m.kind === "line") { if (m.axis === "x") this.num(r, "X", () => m.x, (v) => { m.x = v; }); else this.num(r, "Y", () => m.y, (v) => { m.y = v; }); }
-        else { this.num(r, "X", () => m.x, (v) => { m.x = v; }); this.num(r, "Y", () => m.y, (v) => { m.y = v; }); }
+        if (m.kind === "line") { if (m.axis === "x") this.num(r, "X", () => m.x ?? 0, (v) => { m.x = v; }); else this.num(r, "Y", () => m.y ?? 0, (v) => { m.y = v; }); }
+        else { this.num(r, "X", () => m.x ?? 0, (v) => { m.x = v; m.y ??= 0; }); this.num(r, "Y", () => m.y ?? 0, (v) => { m.y = v; m.x ??= 0; }); }
         if (m.kind === "area") { const r2 = pl.createDiv({ cls: "vl-nums" }); this.num(r2, "W", () => m.w ?? 100, (v) => { m.w = v; }, { min: 8 }); this.num(r2, "H", () => m.h ?? 100, (v) => { m.h = v; }, { min: 8 }); }
         this.num(pl.createDiv({ cls: "vl-nums" }), "Text size", () => m.size ?? editCfg.markSize, (v) => { if (v === editCfg.markSize) delete m.size; else m.size = v; }, { min: 8, max: 40, unit: "px" });
         this.actions(body, [["trash-2", `Delete the ${names[m.kind].toLowerCase()}`, () => this.remove()]]);
@@ -2363,7 +2527,15 @@ class Editor {
                     if (ww > 0) view.set(this.draftKey(), { ...this.v, zoom: Math.max(0.1, Math.min(2, Math.floor(ww / W * 1000) / 1000)) });
                 } else if (sw > 0 && sh > 0) view.set(this.draftKey(), { ...this.v, zoom: Math.max(0.2, Math.min(2, Math.floor(Math.min(sw / W, sh / H) * 100) / 100)) });
             }
+            const room = this.roomWas; this.noteOver = { w: 0, h: 0 };
             this.drawPage(this.shown(cur));
+            // Fit in Edit: notes past the stage's edge, or under the toolbar: the screen is made smaller for them
+            // (to 60 % of its fit at most; one dragged away by hand doesn't count)
+            const { W, H } = this.screen(cur), z = this.v.zoom, over = this.noteOver;
+            if (this.v.fit && !this.v.fitW && !this.v.show && !this.fig && (over.w || over.h)) {
+                const to = Math.max(0.2, z * 0.6, Math.floor(Math.min((this.wall.clientWidth - 40) / (W + 2 * over.w), over.h ? (this.wall.clientHeight - 110) / (H + 2 * over.h) : Infinity) * 100) / 100);
+                if (to < z) { view.set(this.draftKey(), { ...this.v, zoom: to }); this.wall.querySelectorAll(":scope > .vl-page").forEach((el) => el.remove()); this.roomWas = room; this.drawPage(this.shown(cur)); }
+            }
         }
         this.drawZoom(); keep();
         if (this.roomShift) { this.wall.scrollLeft += this.roomShift.x; this.wall.scrollTop += this.roomShift.y; this.roomShift = null; }
@@ -3668,7 +3840,7 @@ class Editor {
                             colourUses(d, n, to);
                         }, true, "none");
                         // the steps kept use the new name, so an undo never brings back a colour that is gone
-                        const ren = (l: string[]) => l.map((x) => { const b = x.startsWith(BACK), o = JSON.parse(b ? x.slice(BACK.length) : x) as Doc; colourUses(o, n, to); return (b ? BACK : "") + JSON.stringify(o); });
+                        const ren = (l: string[]) => l.map((x) => { const [pre, s] = cutStep(x), o = JSON.parse(s) as Doc; colourUses(o, n, to); return pre + JSON.stringify(o); });
                         this.past = ren(this.past); this.future = ren(this.future);
                         this.colRenames.push([n, to]);
                         this.hint(used.n ? `Renamed on ${used.n} ${used.n === 1 ? "item" : "items"}, ${used.screens} ${used.screens === 1 ? "screen" : "screens"}` : `Renamed to ${to}`);
@@ -5765,7 +5937,7 @@ class Editor {
         if (e.key === "Escape") { this.up(); return true; }
         if (e.key === "Delete" || e.key === "Backspace") { this.remove(); return true; }
         const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[key];
-        if (d && this.mark()) { const m = this.mark()!, st = e.shiftKey ? grid() : 1; this.edit(() => { m.x += d[0] * st; m.y += d[1] * st; }, false); return true; }
+        if (d && this.mark()) { const m = this.mark()!, st = e.shiftKey ? grid() : 1; this.edit(() => { if (m.x === undefined) { const q = this.partSize(this.page()!, m); m.x = q.w; m.y = q.h / 2; } m.x += d[0] * st; m.y = (m.y ?? 0) + d[1] * st; }, false); return true; }
         if (d && (this.many.length || this.manyItems.length)) { this.nudge(d[0] * (e.shiftKey ? grid() : 1), d[1] * (e.shiftKey ? grid() : 1)); return true; }
         if (d && this.sel?.block) { this.nudge(d[0] * (e.shiftKey ? grid() : 1), d[1] * (e.shiftKey ? grid() : 1)); return true; }
         return false;
@@ -5790,7 +5962,7 @@ class Editor {
     }
     duplicate() {
         const f = this.item(), b = this.block(), p = this.page(), many = this.many, mi = this.manyItems, mk = this.mark();
-        if (mk && p) { const c: Mark = { ...(JSON.parse(JSON.stringify(mk)) as Mark), id: uid(), x: mk.x + 16, y: mk.y + 16 }; delete c.by; this.edit(() => { p.marks!.push(c); this.sel = { page: p.id, mark: c.id }; }); return; }
+        if (mk && p) { const c: Mark = { ...(JSON.parse(JSON.stringify(mk)) as Mark), id: uid(), x: (mk.x ?? 0) + 16, y: (mk.y ?? 0) + 16 }; delete c.by; delete c.hand; this.edit(() => { p.marks!.push(c); this.sel = { page: p.id, mark: c.id }; }); return; }
         if (mi.length && p) {
             // each item again, next to itself in its block; the copies are chosen
             const out: { block: string; item: string }[] = [];
@@ -5810,7 +5982,7 @@ class Editor {
     }
     remove() {
         const f = this.item(), b = this.block(), p = this.page(), many = this.many, mi = this.manyItems, mk = this.mark();
-        if (mk && p) { this.edit(() => { p.marks = p.marks!.filter((m) => m !== mk); if (!p.marks.length) delete p.marks; this.sel = { page: p.id }; }, true, "back"); return; }
+        if (mk && p) { this.edit(() => { p.marks = p.marks!.filter((m) => m !== mk); if (!p.marks.length) delete p.marks; this.sel = { page: p.id }; }); return; }
         if (mi.length && p) { this.edit(() => { for (const { it, list } of mi) { const i = list.indexOf(it); if (i >= 0) list.splice(i, 1); } this.sel = { page: p.id }; }); return; }
         if (many.length && p) { this.edit(() => { const l = this.blocks(p); for (const g of many) l.splice(l.indexOf(g), 1); this.sel = { page: p.id }; }); return; }
         if (f) this.edit(() => { f.list.splice(f.list.indexOf(f.item), 1); this.sel = { page: p!.id, block: b!.id }; });
@@ -6582,7 +6754,7 @@ class Editor {
         }
         const { W, H } = this.screen(p);
         this.actions(ms, [
-            ["message-square-plus", "Note", () => this.addMark(p, { kind: "note", x: Math.round(W / 2), y: Math.round(H / 3), text: "" })],
+            ["message-square-plus", "Note", () => { const m: Omit<Mark, "id"> = { kind: "note", text: "" }; this.pinTo(p, m as Mark, Math.round(W / 2), Math.round(H / 3)); this.addMark(p, m); }],
             ["square-dashed", "Area", () => this.addMark(p, { kind: "area", x: Math.round(W / 4), y: Math.round(H / 4), w: Math.round(W / 2), h: Math.round(W / 2), text: "" })],
             ["move-horizontal", "Line across", () => this.addMark(p, { kind: "line", axis: "y", x: 0, y: Math.round(H / 2), text: "" })],
             ["move-vertical", "Line down", () => this.addMark(p, { kind: "line", axis: "x", x: Math.round(W / 2), y: 0, text: "" })],
@@ -7549,11 +7721,15 @@ export async function readAgain(): Promise<number> {
 }
 
 // an undo step's name in the history list: what changed between the design before it (a) and after it (b)
-const parseSnap = (s: string) => JSON.parse(s.startsWith(BACK) ? s.slice(BACK.length) : s) as Doc;
-function stepName(a: Doc, b: Doc, back: boolean, redo: boolean): string {
-    if (back) {   // a delete of a note, a colour or a theme: undone, it comes back
-        const n = (d: Doc) => d.pages.reduce((t, p) => t + (p.marks?.length ?? 0), 0);
-        const what = n(b) < n(a) ? "a note" : Object.keys(b.themes ?? {}).length < Object.keys(a.themes ?? {}).length ? "a theme" : "a colour";
+const parseSnap = (s: string) => JSON.parse(cutStep(s)[1]) as Doc;
+function stepName(a: Doc, b: Doc, back: boolean, redo: boolean, marks: string[] = []): string {
+    if (marks.length) {   // a mark alone: added, deleted, moved or changed
+        const at = (d: Doc) => { for (const p of d.pages) { const m = p.marks?.find((x) => marks.includes(x.id)); if (m) return m; } return undefined; };
+        const x = at(a), y = at(b), name = ({ note: "a note", area: "an area", line: "a guide line" } as const)[(y ?? x)?.kind ?? "note"];
+        return `${!x ? "Add" : !y ? "Delete" : x.text === y.text && x.color === y.color ? "Move" : "Edit"} ${name}`;
+    }
+    if (back) {   // a delete of a colour or a theme: undone, it comes back
+        const what = Object.keys(b.themes ?? {}).length < Object.keys(a.themes ?? {}).length ? "a theme" : "a colour";
         return `${redo ? "Delete" : "Bring back"} ${what}`;
     }
     const pa = new Map(a.pages.map((p) => [p.id, p])), pb = new Map(b.pages.map((p) => [p.id, p]));

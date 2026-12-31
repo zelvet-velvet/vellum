@@ -28,6 +28,8 @@ description: Vellum's screen format. Use when reading or writing Vellum screen J
 - A block wholly outside the screen (`x >= W`, `y >= H`, `x + w <= 0` or `y + h <= 0`) is a draft: drawn beside the screen in the editor only, never in Show, previews or notes. An agent does not build drafts.
 - `mock: true` marks an option to choose from, not a real screen. `group` is what it is an option for ("Sort menu"): mocks with the same real screen above them and the same `group` (case ignored) are compared side by side in Review; none: one group for the whole screen.
 
+- A note's place (#276): `placeNotes` in `editor.ts` puts its text box outside the screen; nothing of that is saved. `about` ties its pin to a block or item. `tx ty` without `hand` from an agent (`by`) is a wish. Marks are written at once (`putMarks`, `saveMarks`), have undo steps of their own, and never make a screen changed: compare designs without them (`design()` in `store.ts`, `bareDoc` in `editor.ts`).
+
 ## Writing files
 - Keep the one-line-per-block layout from `pageText`: JSON compact, a screen's own fields on the first line. Git diffs depend on it.
 - Old files must keep loading: `parseDoc` migrates them. Add to it rather than breaking a field.
