@@ -1,7 +1,7 @@
 import { App, normalizePath, TFile, TFolder } from "obsidian";
 import { deviceOf } from "./devices";
 import { getLocal, setLocal } from "./local";
-import { coloursOfDoc, Doc, frameOfDoc, insetsOf, Page, parseDoc, uid } from "./model";
+import { coloursOfDoc, Doc, frameOfDoc, insetsOf, Page, parseDoc, rulesOf, uid } from "./model";
 
 // A doc kept as a folder: one JSON file per screen (blocks one per line) and _doc.json (device, screen order). Small
 // files: an agent reads only the screen it needs, git diffs come per screen, the phone and the computer meet in a conflict
@@ -97,7 +97,7 @@ export class FolderStore {
         if (!(await a.exists(this.dir).catch(() => false))) { this.files.clear(); this.befores.clear(); this.edits.clear(); this.seen = sig; return { doc: { id, device: deviceOf(getLocal(startKey(this.dir)) ?? "iphone-16-pro").id, pages: [] } }; }
         let failed = false;
         const read = async (p: string) => { try { return await a.read(p); } catch { failed = true; return null; } };
-        let meta: { id?: string; device?: string; order?: string[]; safe?: unknown; safeLand?: unknown; radius?: unknown; bar?: unknown; colors?: unknown; themes?: unknown; theme?: unknown; build?: unknown } = {};
+        let meta: { id?: string; device?: string; order?: string[]; safe?: unknown; safeLand?: unknown; radius?: unknown; bar?: unknown; colors?: unknown; themes?: unknown; theme?: unknown; build?: unknown; rules?: unknown } = {};
         const pages: Page[] = [], bad: string[] = [], files = new Map<string, string>();
         for (const path of await this.jsons(this.dir)) {
             const text = await read(path); if (text === null) continue;
@@ -136,7 +136,7 @@ export class FolderStore {
         const doc: Doc = { id: meta.id ?? id, device: meta.device ?? "iphone-16-pro", pages };
         const sf = insetsOf(meta.safe), sl = insetsOf(meta.safeLand);
         if (sf) doc.safe = sf; if (sl) doc.safeLand = sl;
-        frameOfDoc(meta, doc); coloursOfDoc(meta, doc);
+        frameOfDoc(meta, doc); coloursOfDoc(meta, doc); rulesOf(meta, doc);
         if (meta.build === true) doc.build = true;
         return { doc, error: bad.length ? `Not read (fix the JSON): ${bad.join(", ")}` : undefined };
     }
@@ -289,7 +289,7 @@ export class FolderStore {
             if (f instanceof TFile) await this.app.fileManager.trashFile(f);
         }
         this.files = target;
-        const meta = JSON.stringify({ id: doc.id, device: doc.device, safe: doc.safe, safeLand: doc.safeLand, radius: doc.radius, bar: doc.bar, colors: doc.colors, themes: doc.themes, theme: doc.theme, build: doc.build || undefined, order: doc.pages.map((p) => p.id) }, null, 2) + "\n";
+        const meta = JSON.stringify({ id: doc.id, device: doc.device, safe: doc.safe, safeLand: doc.safeLand, radius: doc.radius, bar: doc.bar, colors: doc.colors, themes: doc.themes, theme: doc.theme, build: doc.build || undefined, rules: doc.rules?.length ? doc.rules : undefined, order: doc.pages.map((p) => p.id) }, null, 2) + "\n";
         const m = v.getAbstractFileByPath(`${this.dir}/${DOC}`);
         if (m instanceof TFile) { if ((await v.read(m)) !== meta) await v.modify(m, meta); }
         else { await v.create(`${this.dir}/${DOC}`, meta); setLocal(startKey(this.dir), null); await storeHooks.newApp?.(this.dir).catch(() => { /* no guide: the app is saved all the same */ }); }

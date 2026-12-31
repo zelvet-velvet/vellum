@@ -24,6 +24,7 @@ description: Vellum's screen format. Use when reading or writing Vellum screen J
 - Colours are theme names (`paper`, `text`, `dim`, `line`, `tile`, `loud`, `accent`) where possible, so they follow the theme. Otherwise use `#hex`.
 - Frames: with `inherit`, the parent's blocks are drawn under the page's own. An own block with the same `id` as a frame's block overrides it, so ids must be stable. Item ids should be unique within a page.
 - `bleed` lets a block go into the safe areas. Otherwise drags keep it inside, until it is pushed wholly off the screen.
+- `rules` in `_doc.json` (#182): checked ones (`check` one of `CHECKS` in `model.ts`, `n`, `words`, `off`) and text ones (`text`). `rulesOf` reads them, keeping only known checks; `src/rules.ts` checks them (real screens only, not mocks) and names each finding in words. A new check needs its entry in `CHECK_INFO`, a case in `checkRules`, and a row in the agent guide's table.
 - A block wholly outside the screen (`x >= W`, `y >= H`, `x + w <= 0` or `y + h <= 0`) is a draft: drawn beside the screen in the editor only, never in Show, previews or notes. An agent does not build drafts.
 - `mock: true` marks an option to choose from, not a real screen. `group` is what it is an option for ("Sort menu"): mocks with the same real screen above them and the same `group` (case ignored) are compared side by side in Review; none: one group for the whole screen.
 

@@ -73,7 +73,29 @@ export interface Bar { style?: "ios" | "android" | "none"; fill?: string; ink?: 
 export type Palette = Record<string, string>;
 // build: the app is built into code from these screens: Vellum keeps a copy of each screen you change in _edited/ (as it
 // was when last built), so the agent builds only the difference. Off (the default): no copies, nothing waits to be built
-export interface Doc { id: string; device: string; safe?: Partial<Insets>; safeLand?: Partial<Insets>; radius?: number; bar?: Bar; colors?: Palette; themes?: Record<string, Palette>; theme?: string; build?: boolean; pages: Page[] }
+// rules: the app's design rules (#182). A checked one names its check (n: its number, in points; words: the words a button
+// may not say) and is checked on every real screen; off: kept but not checked. A text one is for people and agents only
+export type Check = "grid" | "touch" | "margin" | "fit" | "theme" | "words";
+export const CHECKS: Check[] = ["grid", "touch", "margin", "fit", "theme", "words"];
+export interface Rule { check?: Check; n?: number; words?: string[]; off?: boolean; text?: string }
+export interface Doc { id: string; device: string; safe?: Partial<Insets>; safeLand?: Partial<Insets>; radius?: number; bar?: Bar; colors?: Palette; themes?: Record<string, Palette>; theme?: string; build?: boolean; rules?: Rule[]; pages: Page[] }
+// the rules as read from a file: a known check or some words, nothing else; none: left out
+export const rulesOf = (v: { rules?: unknown }, doc: Doc) => {
+    if (!Array.isArray(v.rules)) return;
+    const out: Rule[] = [];
+    for (const r of v.rules as Record<string, unknown>[]) {
+        if (!r || typeof r !== "object") continue;
+        if (typeof r.check === "string" && (CHECKS as string[]).includes(r.check)) {
+            const q: Rule = { check: r.check as Check };
+            if (typeof r.n === "number" && r.n > 0 && r.n <= 400) q.n = r.n;
+            if (Array.isArray(r.words)) { const w = r.words.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()); if (w.length) q.words = w; }
+            if (r.off === true) q.off = true;
+            if (typeof r.text === "string" && r.text.trim()) q.text = r.text.trim();
+            out.push(q);
+        } else if (typeof r.text === "string" && r.text.trim()) out.push({ text: r.text.trim() });
+    }
+    if (out.length) doc.rules = out;
+};
 // the doc's frame fields as read from a file (only what can be drawn)
 export const frameOfDoc = (v: { radius?: unknown; bar?: unknown }, doc: Doc) => {
     if (typeof v.radius === "number" && v.radius >= 0) doc.radius = v.radius;
@@ -122,7 +144,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
         const doc: Doc = { id: typeof v.id === "string" ? v.id : uid(), device: typeof v.device === "string" ? v.device : empty.device, pages };
         const sf = insetsOf(v.safe), sl = insetsOf(v.safeLand);
         if (sf) doc.safe = sf; if (sl) doc.safeLand = sl;
-        frameOfDoc(v, doc); coloursOfDoc(v, doc);
+        frameOfDoc(v, doc); coloursOfDoc(v, doc); rulesOf(v, doc);
         if (v.build === true) doc.build = true;
         return { doc };
     } catch (e) {
@@ -130,7 +152,7 @@ export const parseDoc = (source: string): { doc: Doc; error?: string } => {
     }
 };
 // one page per line: a change to a page is one line in git
-export const serialiseDoc = (d: Doc) => `{"id": ${JSON.stringify(d.id)}, "device": ${JSON.stringify(d.device)}, ` + (d.safe ? `"safe": ${JSON.stringify(d.safe)}, ` : "") + (d.safeLand ? `"safeLand": ${JSON.stringify(d.safeLand)}, ` : "") + (d.radius !== undefined ? `"radius": ${d.radius}, ` : "") + (d.bar ? `"bar": ${JSON.stringify(d.bar)}, ` : "") + (d.colors ? `"colors": ${JSON.stringify(d.colors)}, ` : "") + (d.themes ? `"themes": ${JSON.stringify(d.themes)}, ` : "") + (d.theme ? `"theme": ${JSON.stringify(d.theme)}, ` : "") + (d.build ? `"build": true, ` : "") + `"pages": [\n` + d.pages.map((p) => "  " + JSON.stringify(p)).join(",\n") + "\n]}";
+export const serialiseDoc = (d: Doc) => `{"id": ${JSON.stringify(d.id)}, "device": ${JSON.stringify(d.device)}, ` + (d.safe ? `"safe": ${JSON.stringify(d.safe)}, ` : "") + (d.safeLand ? `"safeLand": ${JSON.stringify(d.safeLand)}, ` : "") + (d.radius !== undefined ? `"radius": ${d.radius}, ` : "") + (d.bar ? `"bar": ${JSON.stringify(d.bar)}, ` : "") + (d.colors ? `"colors": ${JSON.stringify(d.colors)}, ` : "") + (d.themes ? `"themes": ${JSON.stringify(d.themes)}, ` : "") + (d.theme ? `"theme": ${JSON.stringify(d.theme)}, ` : "") + (d.build ? `"build": true, ` : "") + (d.rules?.length ? `"rules": ${JSON.stringify(d.rules)}, ` : "") + `"pages": [\n` + d.pages.map((p) => "  " + JSON.stringify(p)).join(",\n") + "\n]}";
 
 // the doc's own colours as read from a file: names to strings only; a palette with none is left out
 const paletteOf = (v: unknown): Palette | undefined => {

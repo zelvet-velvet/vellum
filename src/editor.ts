@@ -1,6 +1,6 @@
 import { addIcon, App, FuzzySuggestModal, getIconIds, ItemView, Menu, MarkdownPostProcessorContext, MarkdownRenderChild, normalizePath, Notice, Platform, Plugin, Scope, setIcon, setTooltip, TFile, TFolder, ViewStateResult, WorkspaceLeaf , ToggleComponent } from "obsidian";
 import { barOf, customDevice, deviceOf, DEVICES, framed, KINDS, screenOf, type Device, type DeviceKind } from "./devices";
-import { anchorFor, axes, Bar, bgOf, Block, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isArc, isWire, settleLine, spin, turnOf, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
+import { anchorFor, axes, Bar, bgOf, Block, CHECKS, Guide, Mark, childrenOf, cloneItem, cloneItems, attached, End, isArc, isWire, settleLine, spin, turnOf, parentOf, Doc, docColours, drawnBlocks, findItem, hasAuto, themeOn, frameOf, GRAVITIES, subtreeOf, Item, ItemType, Layer, layersOf, headLen, lineDown, lineThick, newArrow, newItem, Page, parseDoc, serialiseDoc, uid } from "./model";
 import { applyLook, BASE_KINDS, BASE_THEME, bendOf, colorOf, drawItem, endsOf, flat, joinLines, Kind, onArc, pictureUrl, setPictureResolver, Theme, UI_COLORS, UI_DERIVED } from "./render";
 import { getLocal, setLocal } from "./local";
 import { isStarted, figOf, fileName, FolderStore, designIn, srcOf } from "./store";
@@ -9,6 +9,7 @@ import { canPdf, toPdf } from "./pdf";
 import { toShapes } from "./svg";
 import { Area, canPick, fitScale, isLocal, Out, pickPlace, toJson, toPng, toVault } from "./export";
 import { Change, changesOf, describeEdit } from "./diff";
+import { CHECK_INFO, checkRules, Finding, ruleText, WORDS_DEFAULT } from "./rules";
 import { canUngroup, ungroupBlock } from "./flatten";
 import { Box, Edges, gapStops, GapStop, nearStop, sameGaps, sameSize } from "./snapgap";
 import { anyOn, compOn, drawOverlay, OvlCfg, overlayLines, ovlOf, OVL_COLORS, ratioText } from "./overlay";
@@ -825,6 +826,7 @@ class Editor {
         if (mine && base) this.takeOutside(base, mine, doc);
         this.fixSel(); this.draftPut();
         this.drawCard(); if (this.root?.isConnected) this.draw();
+        if (this.rulesOpen && !this.rulesWin?.contains(this.rulesWin.doc.activeElement)) this.drawRules();   // the rules or the screens changed outside
     }
 
     // the folder on disk compared with what was last read: read again if it differs (a change Obsidian missed)
@@ -1945,6 +1947,12 @@ class Editor {
             setIcon(mb.createSpan(), "git-fork"); mb.createSpan({ cls: "vl-rvt", text: `${mocks.length} ${mocks.length === 1 ? "mock" : "mocks"} to choose` });
             mb.addEventListener("click", () => this.nextOf(mocks));
         }
+        // the design's rules: what breaks one, in red with how many; none broken (or no rules): a plain button
+        if (this.store) {
+            const n = this.found().length;
+            if (n) { const rb = r.createEl("button", { cls: "vl-review is-rule vl-rulebtn" + (this.rulesOpen ? " is-on" : ""), attr: { "aria-label": "Design rules: what breaks them" } }); setIcon(rb.createSpan(), "triangle-alert"); rb.createSpan({ cls: "vl-rvt", text: `${n} Broken` }); rb.addEventListener("click", () => this.openRules(!this.rulesOpen, true)); }
+            else { const rb = this.btn(r, "scale", "This design's rules", () => this.openRules(!this.rulesOpen)); rb.addClass("vl-rulebtn"); rb.toggleClass("is-on", this.rulesOpen); }
+        }
         this.btn(r, "settings", "Vellum settings (colours, fonts, snapping)", () => this.openSettings());
         const cb = this.btn(r, "palette", this.themeName() ? `This design's colours and themes (${this.pickedTheme() === "auto" ? "Auto · " : ""}${this.themeName()})` : "This design's colours and themes", () => this.openLooks(!this.lookOpen));
         cb.addClass("vl-themebtn"); cb.toggleClass("is-on", this.lookOpen);
@@ -2594,6 +2602,7 @@ class Editor {
     histName(id: string) { return this.doc.pages.find((q) => q.id === id)?.name ?? this.store?.edits.get(id)?.name ?? id; }
     // the blocks a screen's change touched, ringed in the stage while History has it chosen
     ringChanged() {
+        this.ringRules();
         this.wall?.querySelectorAll(".vl-block.is-chg").forEach((e) => e.removeClass("is-chg", "is-you", "is-dim"));
         const st = this.store, who = this.histTab; if (!st || !this.histOpen || this.v.map || who === "mock") return;
         const id = this.histId(), p = this.page(id ?? ""); if (!id || !p || this.current()?.id !== id) return;
@@ -3031,6 +3040,156 @@ class Editor {
     get exp(): ExpCfg {
         if (!this.expCfg) { let raw: Partial<ExpCfg> = {}; try { raw = JSON.parse(getLocal("vellum:export") ?? "{}") as Partial<ExpCfg>; } catch { /* */ } this.expCfg = { ...EXP_DEFAULT, ...raw }; }
         return this.expCfg;
+    }
+    // ---- the design's rules (#182): kept in _doc.json, checked on every real screen, given to agents by the guide
+    rulesOpen = false; rulesWin: HTMLElement | null = null; rulesOff: (() => void) | null = null; rulesTab: "rules" | "broken" = "rules"; rulesAt = -1;
+    private foundKey = ""; private foundList: Finding[] = [];
+    // what breaks a rule, worked out again only when the design changed
+    found(): Finding[] {
+        const k = this.doc.rules?.length ? JSON.stringify(this.doc) : "";
+        if (k !== this.foundKey) { this.foundKey = k; this.foundList = k ? checkRules(this.doc, (p, land) => this.screen(p, land)) : []; }
+        return this.foundList;
+    }
+    openRules(on: boolean, broken = false) {
+        this.rulesOpen = on;
+        if (on) { this.openDevice(false); if (this.lookOpen) this.openLooks(false); if (this.expOpen) this.openExport(false); if (broken) this.rulesTab = "broken"; }
+        this.drawRules(on); this.drawBar(); this.ringRules();
+    }
+    // a change to the rules is a change to the design (undo, Save), written into _doc.json
+    setRules(fn: (l: NonNullable<Doc["rules"]>) => void) {
+        this.edit(() => { const l = this.doc.rules ?? []; fn(l); const keep = l.filter((r) => r.check || r.text !== undefined); if (keep.length) this.doc.rules = keep; else delete this.doc.rules; }, false);
+        this.drawRules(true); this.ringRules();
+    }
+    // a finding: its screen opened in Edit, the part ringed
+    ruleGo(i: number) {
+        const f = this.found()[i]; if (!f) return;
+        this.rulesAt = i;
+        const p = this.page(f.page);
+        if (p) { if (this.v.map || this.v.show) this.setMode("edit"); if (this.current()?.id !== p.id || this.land !== !!f.land) { this.setView({ page: p.id, ...(this.land !== !!f.land ? { land: !!f.land } : {}) }); this.draw(); } }
+        this.drawRules(true); this.ringRules();
+    }
+    // the parts of the screen on show that break a rule: ringed in red, what breaks it beside them (while the window is open)
+    ringRules() {
+        this.wall?.querySelectorAll(".vl-block.is-rule").forEach((e) => e.removeClass("is-rule", "is-at"));
+        this.wall?.querySelectorAll(".vl-ruletag").forEach((e) => e.remove());
+        const cur = this.current(); if (!this.rulesOpen || this.v.map || !cur) return;
+        const all = this.found(), at = all[this.rulesAt], done = new Set<string>();
+        for (const f of all) {
+            if (f.page !== cur.id || !!f.land !== this.land || !f.block) continue;
+            this.wall?.querySelectorAll<HTMLElement>(`.vl-screen .vl-block[data-block="${f.block}"]`).forEach((e) => {
+                e.addClass("is-rule"); if (f === at) e.addClass("is-at");
+                if (!done.has(f.block!) && e.parentElement) {   // over the block's top left, beside it: a block clips what is inside it
+                    done.add(f.block!);
+                    const tg = e.parentElement.createDiv({ cls: "vl-ruletag", text: all.filter((g) => g.page === f.page && g.block === f.block && !!g.land === !!f.land).map((g) => g.what).join(" · ") });
+                    tg.setCssStyles({ left: `${e.offsetLeft}px`, top: `${e.offsetTop}px` });
+                }
+            });
+        }
+    }
+    drawRules(focus = false) {
+        const R = this.root;
+        this.rulesWin?.remove(); this.rulesWin = null; this.rulesOff?.(); this.rulesOff = null;
+        if (!R?.isConnected || !this.rulesOpen) return;
+        const all = this.found(), rules = this.doc.rules ?? [];
+        const w = (this.rulesWin = R.createDiv({ cls: "vl-devwin vl-rulewin" + (Platform.isMobile ? " is-sheet" : ""), attr: { tabindex: "-1", role: "dialog" } }));
+        const head = w.createDiv({ cls: "vl-devwinh" });
+        this.namedBy(w, head.createSpan({ text: "Rules" }));
+        head.createSpan({ cls: "vl-devwinsub", text: `for ${(this.store?.dir ?? "").split("/").pop() || "this design"}` });
+        this.btn(head, "x", "Close (Esc)", () => this.openRules(false)).addClass("vl-close");
+        const tabs = w.createDiv({ cls: "vl-ruletabs", attr: { role: "tablist" } });
+        const tab = (t: "rules" | "broken", icon: string, name: string, n: number) => {
+            const on = this.rulesTab === t, b = tabs.createEl("button", { cls: "vl-ruletab" + (on ? " is-on" : "") + (t === "broken" && n ? " is-bad" : ""), attr: { role: "tab", "aria-selected": String(on) } });
+            setIcon(b.createSpan({ cls: "vl-ruletabi" }), icon); b.createSpan({ text: name }); b.createSpan({ cls: "vl-ruletabn", text: String(n) });
+            b.addEventListener("click", () => { this.rulesTab = t; this.drawRules(true); });
+        };
+        tab("rules", "list", "Rules", rules.filter((r) => (r.check && !r.off) || r.text).length); tab("broken", "triangle-alert", "Broken", all.length);
+        const body = w.createDiv({ cls: "vl-devwinb vl-ruleb" }), foot = w.createDiv({ cls: "vl-expfoot vl-rulefoot" }), acts = createDiv({ cls: "vl-acts" });
+        if (this.rulesTab === "rules") {
+            body.createDiv({ cls: "vl-ruleh", text: "Checked On Every Screen" });
+            for (const c of CHECKS) {
+                const info = CHECK_INFO[c], i = rules.findIndex((r) => r.check === c), r = rules[i], on = !!r && !r.off, n = all.filter((f) => f.check === c).length;
+                const row = body.createDiv({ cls: "vl-rulerow" + (on ? "" : " is-off") });
+                setIcon(row.createSpan({ cls: "vl-rulei" }), info.icon);
+                const nm = row.createSpan({ cls: "vl-rulen", text: info.name }); setTooltip(nm, info.tip, { placement: "top" });
+                const val = info.n || c === "words" ? row.createDiv({ cls: "vl-rulev" }) : null;
+                if (!val) row.addClass("no-val");   // the name takes the value's room
+                if (info.n && val) {
+                    const box = val.createDiv({ cls: "vl-custom vl-rulenum" }), inp = box.createEl("input", { attr: { type: "number", min: "1", max: "400", step: "1", "aria-label": `${info.name} in points` } });
+                    inp.value = String(r?.n ?? info.n); box.createSpan({ text: info.unit ?? "" });
+                    const take = () => { const v = Number(inp.value); if (v > 0 && v <= 400) this.setRules((l) => { const q = l.find((x) => x.check === c); if (q) q.n = v; else l.push({ check: c, n: v }); }); else inp.value = String(r?.n ?? info.n); };
+                    inp.addEventListener("change", take); inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); take(); } });
+                } else if (c === "words" && val) {
+                    const inp = val.createEl("input", { cls: "vl-rulewords", attr: { type: "text", "aria-label": "Words a button may not say, with commas between", placeholder: WORDS_DEFAULT.join(", ") } });
+                    inp.value = (r?.words ?? WORDS_DEFAULT).join(", ");
+                    const take = () => { const l2 = inp.value.split(",").map((x) => x.trim()).filter(Boolean); this.setRules((l) => { const q = l.find((x) => x.check === c); if (q) { if (l2.length) q.words = l2; else delete q.words; } else l.push({ check: c, ...(l2.length ? { words: l2 } : {}) }); }); };
+                    inp.addEventListener("change", take); inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); take(); } });
+                }
+                const st = row.createSpan({ cls: "vl-rulest" });
+                if (on && n) { st.addClass("is-bad"); st.setText(String(n)); setTooltip(st, `${n} ${n === 1 ? "part breaks" : "parts break"} it: see Broken`, { placement: "top" }); st.addEventListener("click", () => { this.rulesTab = "broken"; this.drawRules(true); }); }
+                else if (on) { setIcon(st, "check"); setTooltip(st, "Kept on every screen", { placement: "top" }); }
+                new ToggleComponent(row.createDiv({ cls: "vl-ruletg" })).setValue(on).setTooltip(on ? "Checked: click to stop checking it" : "Not checked: click to check it").onChange((v) => this.setRules((l) => {
+                    const q = l.find((x) => x.check === c);
+                    if (q) { if (v) delete q.off; else q.off = true; } else if (v) l.push({ check: c, ...(info.n ? { n: info.n } : {}) });
+                }));
+            }
+            body.createDiv({ cls: "vl-ruleh", text: "For People And Agents" });
+            rules.forEach((r, i) => {
+                if (r.check) return;
+                const row = body.createDiv({ cls: "vl-rulerow is-text" }); setIcon(row.createSpan({ cls: "vl-rulei" }), "quote");
+                const inp = row.createEl("input", { cls: "vl-ruletext", attr: { type: "text", "aria-label": "A rule in words", placeholder: "A rule in words, for people and agents" } }); inp.value = r.text ?? "";
+                const take = () => this.setRules((l) => { const t = inp.value.trim(); if (t) l[i].text = t; else l.splice(i, 1); });
+                inp.addEventListener("change", take); inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+                if (!r.text) window.setTimeout(() => inp.focus());
+                this.btn(row, "x", "Delete this rule", () => this.setRules((l) => { l.splice(i, 1); })).addClass("vl-ruledel");
+            });
+            const add = body.createEl("button", { cls: "vl-ruleadd" }); setIcon(add.createSpan(), "plus"); add.appendText("Add A Rule");
+            setTooltip(add, "A rule in words that can't be checked: how things are said, what goes where", { placement: "top" });
+            add.addEventListener("click", () => this.setRules((l) => { l.push({ text: "" }); }));
+            foot.createDiv({ cls: "vl-frameinfo", text: all.length ? `${new Set(all.map((f) => f.page)).size} ${new Set(all.map((f) => f.page)).size === 1 ? "screen breaks" : "screens break"} a rule` : rules.some((r) => r.check && !r.off) ? "Every screen keeps the rules" : "No rules checked yet" });
+        } else {
+            if (!all.length) body.createDiv({ cls: "vl-rulenone", text: rules.some((r) => r.check && !r.off) ? "Nothing breaks a rule." : "No rules are checked: turn some on in Rules." });
+            const order = this.order().filter((p) => all.some((f) => f.page === p.id));
+            for (const p of order) {
+                const h = body.createDiv({ cls: "vl-rulescr" }); setIcon(h.createSpan({ cls: "vl-rulei" }), "smartphone"); h.createSpan({ text: p.name });
+                all.forEach((f, i) => {
+                    if (f.page !== p.id) return;
+                    const b = body.createEl("button", { cls: "vl-rulehit" + (i === this.rulesAt ? " is-on" : "") }), r = rules[f.rule];
+                    setIcon(b.createSpan({ cls: "vl-rulei" }), CHECK_INFO[f.check].icon);
+                    const t = b.createDiv({ cls: "vl-rulehitt" }); t.createDiv({ text: r ? ruleText(r) : CHECK_INFO[f.check].name }); t.createDiv({ cls: "vl-rulehitw", text: f.what });
+                    b.addEventListener("click", () => this.ruleGo(i));
+                });
+            }
+            const at = all[this.rulesAt];
+            foot.createDiv({ cls: "vl-frameinfo", text: all.length ? (at ? `${this.page(at.page)?.name ?? ""} · ${this.rulesAt + 1} of ${all.length}` : `${all.length} ${all.length === 1 ? "part breaks" : "parts break"} a rule`) : "Nothing broken" });
+        }
+        foot.appendChild(acts);
+        const act = (icon: string, text: string, tip: string, cta: boolean, off: boolean, go: () => void) => { const b = acts.createEl("button", { cls: "vl-act" + (cta ? " mod-cta" : ""), attr: { "aria-label": tip } }); setIcon(b.createSpan(), icon); b.appendText(text); b.disabled = off; b.addEventListener("click", go); };
+        act(this.rulesTab === "broken" ? "arrow-down" : "scan-eye", this.rulesTab === "broken" ? "Next" : "Show Them", this.rulesTab === "broken" ? "The next part that breaks a rule, on its screen" : "Open the first screen that breaks a rule", true, !all.length, () => { if (this.rulesTab !== "broken") this.rulesTab = "broken"; this.ruleGo((this.rulesAt + 1) % all.length); });
+        act("copy", "Copy For The Agent", "What breaks a rule, screen by screen, with the files: paste it to the agent to fix", false, !all.length, () => this.copyBroken(acts));
+        body.scrollTop = 0;
+        const btn = this.bar?.querySelector<HTMLElement>(".vl-rulebtn");
+        if (!Platform.isMobile && btn) {
+            const rr = R.getBoundingClientRect(), br = btn.getBoundingClientRect();
+            w.style.left = `${Math.max(8, Math.min(br.left - rr.left, rr.width - 330))}px`;
+            w.style.top = `${br.bottom - rr.top + 6}px`;
+            w.style.maxHeight = `${Math.max(240, rr.bottom - br.bottom - 20)}px`;
+        }
+        const doc = R.doc, outside = (e: PointerEvent) => {
+            const t = e.target as HTMLElement | null;
+            if (!t || w.contains(t) || t.closest(".vl-rulebtn, .menu, .tooltip")) return;
+            this.openRules(false);
+        };
+        doc.addEventListener("pointerdown", outside, true);
+        this.rulesOff = () => doc.removeEventListener("pointerdown", outside, true);
+        w.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.openRules(false); } });
+        if (focus) w.focus({ preventScroll: true });
+    }
+    // what breaks a rule, as lines for the agent: the screen, its file, the rule, what breaks it
+    copyBroken(at?: HTMLElement) {
+        const all = this.found(), rules = this.doc.rules ?? []; if (!all.length) return;
+        const parts = this.order().filter((p) => all.some((f) => f.page === p.id)).map((p) => `${p.name} (${this.store?.files.get(p.id) ?? ""}):\n` + all.filter((f) => f.page === p.id).map((f) => `- ${rules[f.rule] ? ruleText(rules[f.rule]) : f.check}: ${f.what}${f.block ? ` (block ${f.block}${f.item ? `, item ${f.item}` : ""})` : ""}`).join("\n"));
+        const text = `These screens break the design's rules (in _doc.json). Fix them:\n\n${parts.join("\n\n")}\n`;
+        (at?.win ?? this.root?.win ?? window).navigator.clipboard.writeText(text).then(() => this.hint("Copied: paste it to the agent", at), () => this.writer("What breaks a rule", text, () => { /* */ }));
     }
     openExport(on: boolean) {
         this.expOpen = on;

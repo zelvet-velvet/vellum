@@ -173,6 +173,29 @@ before the first screen:
 - Settings → Vellum → **Editor Theme** colours only the editor around the screens (its panels, the stage). It is never
   the app's look: don't read it, and don't build from it.
 
+**The design's rules.** `_doc.json` may hold `rules`: the app's design rules, set by the user in Vellum's Rules window (the
+scale button in the editor's top bar) or written by you when the user states one. Read them before you draw or change a
+screen, and keep every one:
+
+```json
+"rules": [{"check": "grid", "n": 8}, {"check": "touch", "n": 44}, {"check": "margin", "n": 16}, {"check": "fit"},
+          {"check": "theme"}, {"check": "words", "words": ["OK", "Done"]}, {"text": "One main action a screen"}]
+```
+
+| Check | Kept when |
+| :--- | :--- |
+| `grid` | every block's `x y w h` is a multiple of `n` (a width running evenly between the sides follows the screen) |
+| `touch` | an `action` block, and every filled `row` or `col` with words in a block (a button), is at least `n` high |
+| `margin` | every block is at least `n` from the sides, unless it runs the full width or has `"bleed": true` |
+| `fit` | every block ends inside the screen's height: nothing needs scrolling |
+| `theme` | every colour is a name from the theme, never a `#hex` or `rgb()` |
+| `words` | no button says one of `words` (none given: OK, Done, Submit, Click here) |
+
+- `"off": true` keeps a rule without checking it: don't follow it either. A `text` rule can't be checked: follow it as written.
+- Vellum checks every real screen (not mocks) and shows the user what breaks a rule, in red. When the user pastes
+  "These screens break the design's rules", fix each line in the screen's own file.
+- A rule you can't keep in a screen the user asked for: say so, don't break it silently.
+
 ## 3. When the user wants options: mocks, not an artifact
 For "show me a few ways this could look", make the options **in Vellum**, not as an HTML page or image: they land on the
 phone frame, next to the real screens, in the same format you will build from.
@@ -471,6 +494,7 @@ the user's edits (or "read my Vellum edits"):
 ## 9. Before you finish
 Check each screen you wrote:
 - `_doc.json` has the frame for this design (section 2).
+- Every rule in `_doc.json` `rules` that is on is kept (section 2).
 - Every block has a name the user would say.
 - No text holds two things (a label and its value, a list of entries); no `img` or `rect` stands in for a component.
 - No `row` or `col` inside another.
