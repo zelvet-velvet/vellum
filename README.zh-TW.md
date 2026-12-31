@@ -56,10 +56,11 @@ artifact 與 canvas 也能畫出 mockup，但只留在對話中，修改就得�
 
 1. 點選側邊欄的 **Vellum** 圖示
 2. 自己畫：點選 **New Screen**，新增區塊並放入元件，按 <kbd>Ctrl</kbd> <kbd>S</kbd> 存檔
-3. 或請 agent 畫出你的 app，將以下內容貼給它：
+3. 或請 agent 畫出你的 app：先從命令面板執行 **Vellum: Add the agent guide**，它會在設計資料夾放入與你的 Vellum
+   版本相符的 agent 指南 `VELLUM.md`。再將以下內容貼給 agent：
 
 ```text
-Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
+Read Vellum/VELLUM.md in my vault.
 將 app 的每一頁寫為 Vellum 畫面，存於 Vellum/<app 名稱>，完成後告訴我資料夾位置。
 需要多個方案時，以 Vellum 的 mock 製作，不要做成網頁。
 ```
@@ -84,11 +85,11 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 <details>
 <summary><b>提出、確認與實作</b><br><sub>指定要改的部分、留註記、確認修改、比較方案、實作 app</sub></summary>
 
-- <img src="assets/icons/h/copy.svg" width="12" height="13" alt=""> **Copy reference**（<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd>）：將所選內容複製為連結，格式為 `[檔案 › block (id)]`
+- <img src="assets/icons/h/link.svg" width="12" height="13" alt=""> **Copy Reference**（<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd>）：將所選內容複製為連結，格式為 `[檔案 › block (id)]`
 - <img src="assets/icons/h/marks.svg" width="12" height="13" alt=""> **標註**（<kbd>N</kbd>）：畫面上的註記、區域與參考線。agent 會讀取，也能以標註回覆
 - <img src="assets/icons/h/review.svg" width="13" height="13" alt=""> **Review**（<kbd>Tab</kbd>）：agent 的修改、mock 與你的編輯各一個分頁。在電腦上為獨立視窗，可放到另一個螢幕。**Undo Last** 可復原上一步
 - <img src="assets/icons/h/select.svg" width="11" height="13" alt=""> **Mock**：整個畫面或其中一部分的方案。告訴 agent 保留哪一個，你接受後它會刪除其餘方案
-- <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **實作**：agent 實作 app 後，在 Review 開啟 **Track My Edits**。之後你修改的畫面標示 **Not built**：按 **Copy For Agent**，貼給 agent 並說「實作」
+- <img src="assets/icons/h/robot.svg" width="9" height="13" alt=""> **實作**：agent 實作 app 後，在 Review 開啟 **Track My Edits**。之後你修改的畫面標示 **Not built**：按 **Copy The Changes**，貼給 agent 並說「實作」
 </details>
 
 <details>

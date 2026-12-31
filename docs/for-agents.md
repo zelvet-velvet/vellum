@@ -374,7 +374,7 @@ out to the user what you missed; a screen that is right has nothing pointed out.
 a card with 16 pt each side is `"w": "fill", "dx": 16`; a full-width bar is `"w": "fill"` with no `dx`.
 
 ## 5. One item per part: draw it the way the user will edit it
-The user changes your screens by hand: they choose an item, drag it, restyle it, or press **Copy reference** on it and
+The user changes your screens by hand: they choose an item, drag it, restyle it, or press **Copy Reference** on it and
 ask you to change that one thing. They can only do that to a part that is **its own item**. So:
 - **Each label, value, icon, button, chip and divider is its own item.** A label and its value are two texts, not one
   text with a line break. A button is a `text` with its own box, not a `rect` with a `text` on top.
@@ -482,7 +482,7 @@ Only in a design built into code: `"build": true` in its `_doc.json`. The user s
 When the user saves a change to a screen in Vellum, Vellum copies the screen as it was into `_edited/<its file name>`
 (once: later saves keep that first copy). Vellum lists it as **Not built** in its Review window. When asked to build
 the user's edits (or "read my Vellum edits"):
-- The user may paste what Vellum copied (**Copy For Agent**, or **Copy the changes** in a screen's panel): each screen's path and kind (edited, new, deleted), then
+- The user may paste what Vellum copied (**Copy The Changes**, in Review or a screen's panel): each screen's path and kind (edited, new, deleted), then
   its changes block by block, `field: old → new`. Build from it; read the screen's file for anything shortened with "…".
   The copies in `_edited/` still go once built.
 - Each `.json` in the design's `_edited/` is one screen to build; its `id` says which. Three kinds:
