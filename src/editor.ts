@@ -1196,7 +1196,7 @@ class Editor {
     // every note's text box, placed: outside the screen, beside its pin, on the side nearer it, clear of the other notes, in
     // the order of their pins (so their lines don't cross). One dragged by hand stays where it was put, and the others go
     // round it. On display only: the file keeps what was written (an agent can't tell how tall a text wraps)
-    private noteOver = 0;   // how far the notes Vellum placed reach past the screen, left or right, in points
+    private noteOver = { w: 0, h: 0 };   // how far the notes Vellum placed reach past the screen, to a side and up or down, in points
     placeNotes(layer: HTMLElement, p: Page, scr: HTMLElement, z: number) {
         type N = { m: Mark; el: HTMLElement; bub: HTMLElement | null; part: Spot | null; w: number; h: number; x: number; y: number; px: number; py: number; side: SideKey; free: boolean };
         const { W, H } = this.screen(p), apart = editCfg.noteStack, all: N[] = [], set: N[] = [], auto: N[] = [];
@@ -1205,7 +1205,9 @@ class Editor {
         layer.querySelectorAll<HTMLElement>(":scope > .vl-mark.is-note").forEach((el) => {
             const m = byId.get(el.dataset.mark ?? ""); if (!m) return;
             const bub = el.querySelector<HTMLElement>(":scope > .vl-mbub"), r = bub?.getBoundingClientRect(), part = this.partOf(p, m, scr, z), how = noteSide(m);
-            const n: N = { m, el, bub, part, w: (r?.width ?? 0) / z, h: (r?.height ?? 0) / z, x: 0, y: 0, px: 0, py: 0, side: "r", free: how === "auto" };
+            // as wide as its words and a little more: an exported picture draws them a hair wider, and the last would wrap out of sight
+            const w = r ? (m.w ? r.width / z : Math.ceil(r.width / z) + 2) : 0; if (bub && !m.w) Object.assign(bub.style, { width: `${w}px`, maxWidth: "none" });
+            const n: N = { m, el, bub, part, w, h: (r?.height ?? 0) / z, x: 0, y: 0, px: 0, py: 0, side: "r", free: how === "auto" };
             all.push(n);
             const at = (s?: SideKey) => { const q = this.pinOf(p, m, part, s); n.px = q.x; n.py = q.y; };
             if (how === "hand" || how === "asked") {
@@ -1242,7 +1244,8 @@ class Editor {
                 done.push(n);
             }
         }
-        this.noteOver = Math.max(0, ...auto.filter((n) => n.bub).map((n) => Math.max(-n.x, n.x + n.w - W)));
+        const most = (f: (n: N) => number) => Math.max(0, ...auto.filter((n) => n.bub).map(f));
+        this.noteOver = { w: most((n) => Math.max(-n.x, n.x + n.w - W)), h: most((n) => Math.max(-n.y, n.y + n.h - H)) };
         // drawn there, with a line from the pin to the box's nearest point
         let svg: SVGSVGElement | null = null;
         for (const n of all) {
@@ -2524,13 +2527,13 @@ class Editor {
                     if (ww > 0) view.set(this.draftKey(), { ...this.v, zoom: Math.max(0.1, Math.min(2, Math.floor(ww / W * 1000) / 1000)) });
                 } else if (sw > 0 && sh > 0) view.set(this.draftKey(), { ...this.v, zoom: Math.max(0.2, Math.min(2, Math.floor(Math.min(sw / W, sh / H) * 100) / 100)) });
             }
-            const room = this.roomWas; this.noteOver = 0;
+            const room = this.roomWas; this.noteOver = { w: 0, h: 0 };
             this.drawPage(this.shown(cur));
-            // Fit in Edit: notes beside a wide screen would be past the stage's edge, so the screen is made smaller for them
+            // Fit in Edit: notes past the stage's edge, or under the toolbar: the screen is made smaller for them
             // (to 60 % of its fit at most; one dragged away by hand doesn't count)
-            const { W } = this.screen(cur), z = this.v.zoom, over = this.noteOver;
-            if (this.v.fit && !this.v.fitW && !this.v.show && !this.fig && over) {
-                const to = Math.max(0.2, z * 0.6, Math.floor((this.wall.clientWidth - 40) / (W + 2 * over) * 100) / 100);
+            const { W, H } = this.screen(cur), z = this.v.zoom, over = this.noteOver;
+            if (this.v.fit && !this.v.fitW && !this.v.show && !this.fig && (over.w || over.h)) {
+                const to = Math.max(0.2, z * 0.6, Math.floor(Math.min((this.wall.clientWidth - 40) / (W + 2 * over.w), over.h ? (this.wall.clientHeight - 110) / (H + 2 * over.h) : Infinity) * 100) / 100);
                 if (to < z) { view.set(this.draftKey(), { ...this.v, zoom: to }); this.wall.querySelectorAll(":scope > .vl-page").forEach((el) => el.remove()); this.roomWas = room; this.drawPage(this.shown(cur)); }
             }
         }
