@@ -241,7 +241,8 @@ export class FolderStore {
         this.ownUntil = Date.now() + 2000;
         let meta: Record<string, unknown> = {};
         try { meta = JSON.parse(await v.read(m)) as Record<string, unknown>; } catch { meta = { id: doc.id, device: doc.device, order: doc.pages.map((p) => p.id) }; }
-        if (doc.rules?.length) meta.rules = doc.rules; else delete meta.rules;
+        const keep = (doc.rules ?? []).filter((r) => r.check || r.text?.trim());   // a rule row still empty isn't written
+        if (keep.length) meta.rules = keep; else delete meta.rules;
         // in its place: before the screens' order, as a save writes it
         const { order, ...rest } = meta, text = JSON.stringify(order === undefined ? rest : { ...rest, order }, null, 2) + "\n";
         if ((await v.read(m)) !== text) await v.modify(m, text);

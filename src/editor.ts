@@ -1714,7 +1714,7 @@ class Editor {
             this.panelBtn(mid).addClass("vl-bareside", "is-r");
         }
         this.side = Platform.isMobile ? R : body;
-        this.drawPanel(); this.drawPages(held); if (this.histOpen) this.drawHistory(); if (this.expOpen) this.drawExport();
+        this.drawPanel(); this.drawPages(held); if (this.histOpen) this.drawHistory(); if (this.expOpen) this.drawExport(); if (this.rulesOpen) this.drawRules();   // windows over the stage, put back after a redraw
         if (was && !this.v.map && was.key === this.camKey() && !(this.wide() && was.z !== this.v.zoom)) { this.wall.scrollLeft = was.l; this.wall.scrollTop = was.t; }
         const a = R.doc.activeElement; if (!a || a === R.doc.body) R.focus({ preventScroll: true });
     }
@@ -3158,7 +3158,14 @@ class Editor {
             const out = this.doc.pages.filter((p) => !p.mock).reduce((n, p) => n + [...p.blocks, ...(p.land ?? [])].filter((b) => b.rules === false).length, 0);
             foot.createDiv({ cls: "vl-frameinfo", text: (all.length ? `${new Set(all.map((f) => f.page)).size} ${new Set(all.map((f) => f.page)).size === 1 ? "screen breaks" : "screens break"} a rule` : rules.some((r) => r.check && !r.off) ? "Every screen keeps the rules" : "No rules checked yet") + (out ? ` · ${out} ${out === 1 ? "block" : "blocks"} left out` : "") });
         } else {
-            if (!all.length) body.createDiv({ cls: "vl-rulenone", text: rules.some((r) => r.check && !r.off) ? "Nothing breaks a rule." : "No rules are checked: turn some on in Rules." });
+            // the empty state as Review's: its icon in one place whatever it says
+            if (!all.length) {
+                const on = rules.some((r) => r.check && !r.off); body.addClass("is-none");
+                const n = body.createDiv({ cls: "vl-histnone" });
+                setIcon(n.createDiv({ cls: "vl-hni" + (on ? " is-done" : "") }), on ? "check" : "scale");
+                n.createDiv({ cls: "vl-hnt", text: on ? "Nothing Broken" : "No Rules On" });
+                n.createDiv({ cls: "vl-hnx", text: on ? "Every screen keeps the design's rules." : "Turn some on in Rules: they are checked on every screen." });
+            }
             const order = this.order().filter((p) => all.some((f) => f.page === p.id));
             for (const p of order) {
                 const h = body.createDiv({ cls: "vl-rulescr" }); setIcon(h.createSpan({ cls: "vl-rulei" }), "smartphone"); h.createSpan({ text: p.name });
@@ -3181,7 +3188,9 @@ class Editor {
         const btn = this.bar?.querySelector<HTMLElement>(".vl-rulebtn");
         if (!Platform.isMobile && btn) {
             const rr = R.getBoundingClientRect(), br = btn.getBoundingClientRect();
-            w.style.left = `${Math.max(8, Math.min(br.left - rr.left, rr.width - 330))}px`;
+            // by the edge of the button right of it: this one grows and shrinks (N Broken Screens or none), that one doesn't
+            const edge = (btn.nextElementSibling as HTMLElement | null)?.getBoundingClientRect().left ?? br.right;   // the next button: still whatever this one says
+            w.style.left = `${Math.max(8, Math.min(edge - rr.left - 326, rr.width - 330))}px`;
             w.style.top = `${br.bottom - rr.top + 6}px`;
             w.style.maxHeight = `${Math.max(240, rr.bottom - br.bottom - 20)}px`;
         }
