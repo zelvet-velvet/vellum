@@ -186,7 +186,7 @@ screen, and keep every one:
 | :--- | :--- |
 | `grid` | every block's `x y w h` is a multiple of `n` (a width running evenly between the sides follows the screen) |
 | `touch` | an `action` block, and every filled `row` or `col` with words in a block (a button), is at least `n` high |
-| `margin` | every block is at least `n` from the sides, unless it runs the full width or has `"bleed": true` |
+| `margin` | every block is at least `n` from the sides; one against a side (a sidebar, a header), running the full width or with `"bleed": true` is left alone |
 | `fit` | every block ends inside the screen's height: nothing needs scrolling |
 | `theme` | every colour is a name from the theme, never a `#hex` or `rgb()` |
 | `words` | no button says one of `words` (none given: OK, Done, Submit, Click here) |
