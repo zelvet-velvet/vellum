@@ -97,6 +97,8 @@ designs or anywhere on their computer. An export is a copy from that moment: cha
   block is a group with the block's name as its `id` (on the Map, each screen). Words are `text`, a line at a time: the reader needs the fonts.
 - **PDF**: screens in one file (`Remote.pdf`, `Home.pdf` for one), a page for each in the list's order, or the Map on one page
   (`Remote map.pdf`). Its words can be read and searched.
+- **HTML**: the screens with their names, or the Map, in one file (`Remote.html`) that opens in any browser: the same SVGs, each block a
+  group with its name in `data-name`. A picture of the design, not the app's code: build from the JSON.
 - **JSON**: the design, or some of its screens, in one file: what `_doc.json` holds, then `pages`, each a screen as in its own
   file (with the screens they are framed on). `shown` has the colours and fonts it was drawn in, worked out (`"text":
   "rgb(…)"`), for use without Obsidian; Vellum doesn't read it. Notes, mocks and parked blocks are left out unless

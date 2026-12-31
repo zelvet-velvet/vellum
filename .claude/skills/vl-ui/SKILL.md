@@ -51,6 +51,7 @@ For anything new, and for any part you change. Parts older than these rules are 
 - A part that only some choices need (a width and a height for Other Size) stays in view, dimmed, or shows the value in use. It does not push what is under it.
 - Words that change on a button or in a line (Copy to Copied) fit in the width it already has. A chosen, bold word has the width of its bold form from the start.
 - What appears without room of its own goes over the page (a toast, a menu), not into it. Only a list the user grows, or a page or part the user opens, may move what is below.
+- An empty state (an icon in a circle, a title, a line of help, maybe a control) keeps its icon in one place in every tab: its centre 38 % down the body, the rest hanging under it at fixed gaps (16, 6, then 20 px to a control), one text width (360 px) with balanced lines. Short of room, the whole group moves up. In code: `.vl-hpics.is-none`.
 - Mocks show it: draw the hint or the error in at least one state, or keep its room and say so in the note.
 
 **Words**
