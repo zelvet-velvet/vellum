@@ -98,7 +98,7 @@ Read github.com/zelvet-velvet/vellum/blob/main/docs/for-agents.md.
 - <img src="assets/icons/h/frames.svg" width="12" height="13" alt=""> **共用版型**：多個畫面共用同一版型，各畫面僅儲存修改的部分
 - <img src="assets/icons/h/window.svg" width="12" height="13" alt=""> **獨立視窗**：編輯器於獨立視窗開啟，每個設計一個視窗，頂列即視窗標題列；手機上設定收於底部面板
 - <img src="assets/icons/h/palette.svg" width="13" height="13" alt=""> **主題**：每個設計可有自己的顏色與主題（淺色、深色或自訂名稱），編輯器本身也可另設主題
-- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **匯出**：將單一或多個畫面、整張 Map 匯出為 PNG（1×、2×、3×）、可在繪圖軟體中編輯的 SVG 或單一 PDF（限電腦），或將設計匯出為單一 JSON 檔；可存入 vault、存至電腦或直接複製
+- <img src="assets/icons/h/download.svg" width="13" height="13" alt=""> **匯出**：將單一或多個畫面、整張 Map 匯出為 PNG（1×、2×、3×）、可在繪圖軟體中編輯的 SVG、單一 PDF（限電腦）或可用任何瀏覽器開啟的單一 HTML，或將設計匯出為單一 JSON 檔；可存入 vault、存至電腦或直接複製
 </details>
 
 <details>
