@@ -37,7 +37,8 @@ like this:
    real.
 
 Read a screen's file again before each change, never from memory of an earlier turn. If the user has the editor open,
-Vellum reloads what you write; their unsaved edits are kept.
+Vellum reloads what you write, also when you replace every file of a design at once; their unsaved edits are kept. Never
+ask the user to reload Obsidian: if a screen looks old, they can use Read The Files Again in the design's menu.
 
 ## 1. Set up the folder
 A **design** is one thing drawn in Vellum: an app, a website, a desktop window, a report, the figures of a note. Every
@@ -91,7 +92,7 @@ Vellum/
 ### Exports: a copy the user hands you
 The user can export screens from the editor (the download icon in its top bar), into `Exports/<design>/` beside the
 designs or anywhere on their computer. An export is a copy from that moment: change the screens' own files, never an export.
-- **PNG**: a screen (`Home.png`, `Home@2x.png` at twice its size) or the whole Map (`Remote map.png`), in the theme that was
+- **PNG**: a screen (`Home.png`, `Home@2x.png` at twice its size up to `@4x`, `Home-2400w.png` at a width in pixels) or the whole Map (`Remote map.png`), in the theme that was
   on show, with or without the device's frame, status bar and notes. Read positions and sizes from the JSON, not from the picture.
 - **SVG**: the same pictures (`Home.svg`, `Remote map.svg`) in shapes, words and paths, 1 unit a point, for a drawing tool. Each
   block is a group with the block's name as its `id` (on the Map, each screen). Words are `text`, a line at a time: the reader needs the fonts.
