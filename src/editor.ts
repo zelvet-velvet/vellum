@@ -112,8 +112,12 @@ export const comboOf = (e: KeyboardEvent): string => {
 // a key as the user reads it: Ctrl or Cmd
 export const keyText = (k: string) => k.split("+").map((p) => (p === "Mod" ? (Platform.isMacOS ? "Cmd" : "Ctrl") : p)).join("+");
 // the Export window's choices. mocks: with JSON, blocks parked past the screen too
-interface ExpCfg { kind: "png" | "svg" | "pdf" | "html" | "json"; what: "one" | "some" | "all" | "map"; scale: number; frame: boolean; bars: boolean; notes: boolean; mocks: boolean }
-const EXP_DEFAULT: ExpCfg = { kind: "png", what: "one", scale: 2, frame: true, bars: true, notes: false, mocks: false };
+// scale: 1× to 4×, or 0: every picture `width` pixels wide (its height follows)
+interface ExpCfg { kind: "png" | "svg" | "pdf" | "html" | "json"; what: "one" | "some" | "all" | "map"; scale: number; width: number; frame: boolean; bars: boolean; notes: boolean; mocks: boolean }
+const EXP_DEFAULT: ExpCfg = { kind: "png", what: "one", scale: 2, width: 2400, frame: true, bars: true, notes: false, mocks: false };
+const EXP_WIDTH = [16, 16384];   // a picture's width in pixels: the least, the most a canvas takes
+// the scale a picture of this area is drawn at: as asked, or to the width asked for
+const expScale = (x: ExpCfg, a: Area) => (x.scale > 0 ? x.scale : x.width / a.w);
 type Lines = { x: number[]; y: number[] };
 // measure: a screen's blocks as boxes (screen points), each with its items (every: all of them; all: the outer ones)
 // kids: a group's, row's or column's parts
@@ -3071,7 +3075,18 @@ class Editor {
                 b.addEventListener("click", () => { if (on) this.expIds.delete(p.id); else this.expIds.add(p.id); const at = l.scrollTop; this.drawExport(true); this.expWin?.querySelector(".vl-explist")?.scrollTo(0, at); });
             }
         }
-        if (x.kind === "png") pick(row("scaling", "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(x.scale), (v) => set({ scale: Number(v) }));
+        if (x.kind === "png") {
+            pick(row("scaling", "Size"), [["1", "1×"], ["2", "2×"], ["3", "3×"], ["4", "4×"], ["0", "Width", "A width in pixels, the height follows"]], String(x.scale), (v) => set({ scale: Number(v) }));
+            // always in view (nothing moves): with 1× to 4× it shows the width that comes out, dimmed; typing one picks Width
+            const c = row("move-horizontal", "Width"), box = c.createDiv({ cls: "vl-custom vl-expw" + (x.scale ? " is-off" : "") }), sz = this.expSize(x);
+            const i = box.createEl("input", { attr: { type: "number", min: String(EXP_WIDTH[0]), max: String(EXP_WIDTH[1]), step: "1", "aria-label": "Width in pixels" } });
+            i.value = x.scale ? (sz?.w ? String(sz.w) : "") : String(x.width);
+            box.createSpan({ text: "px" });
+            const take = () => { const v = Math.round(Number(i.value)); if (v >= EXP_WIDTH[0] && v <= EXP_WIDTH[1] && (v !== x.width || x.scale)) set({ width: v, scale: 0 }); else i.value = x.scale ? (sz?.w ? String(sz.w) : "") : String(x.width); };
+            i.addEventListener("change", take);
+            i.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); take(); } if (e.key === "Escape") { e.preventDefault(); i.value = x.scale ? (sz?.w ? String(sz.w) : "") : String(x.width); i.blur(); } });
+            body.createDiv({ cls: "vl-frameinfo vl-expsz", text: sz?.text ?? "" });   // its line kept, empty or not
+        }
         // what goes in, each on or off
         const withs = body.createDiv({ cls: "vl-expwith" });
         const sw = (icon: string, label: string, tip: string, on: boolean, to: (v: boolean) => void) => {
@@ -3120,7 +3135,7 @@ class Editor {
             // asked first: the system's window opens only right after the click
             const place = to === "disk" ? await pickPlace(R.win, names.length === 1 ? names[0] : undefined) : null;
             if (to === "disk" && !place) return;
-            const left = { web: 0, small: 0, fills: 0 }, scale = x.kind === "png" ? x.scale : 0;   // 0: as an SVG
+            const left = { web: 0, small: 0, fills: 0 }, scale = x.kind === "png" ? (a: Area) => expScale(x, a) : 0;   // 0: as an SVG
             const make = async (): Promise<Out[]> => {
                 if (x.kind === "json") return [{ name: names[0], data: new Blob([this.expJson(pages, x)], { type: "application/json" }) }];
                 if (x.kind === "pdf" || x.kind === "html") {
@@ -3152,7 +3167,7 @@ class Editor {
     }
     // the files' names: a screen's own (two of one name: a number), @2x as pictures of twice the size are named
     expFiles(x: ExpCfg, pages: Page[]): string[] {
-        const end = x.kind === "svg" ? ".svg" : x.kind === "pdf" ? ".pdf" : x.kind === "html" ? ".html" : x.scale > 1 ? `@${x.scale}x.png` : ".png";
+        const end = x.kind === "svg" ? ".svg" : x.kind === "pdf" ? ".pdf" : x.kind === "html" ? ".html" : !x.scale ? `-${x.width}w.png` : x.scale > 1 ? `@${x.scale}x.png` : ".png";
         if (x.kind === "json") return [`${x.what === "one" ? fileName(pages[0].name) : this.expName()}.json`];
         if (x.what === "map") return [`${this.expName()} map${end}`];
         if (x.kind === "pdf" || x.kind === "html") return [`${x.what === "one" ? fileName(pages[0].name) : this.expName()}${end}`];
@@ -3169,7 +3184,8 @@ class Editor {
         return toJson(this.doc, new Set(pages.map((p) => p.id)), { notes: x.notes, drafts: x.mocks, theme: this.themeName(), colors, fonts, draft: (p, b, land) => { const { W, H } = this.screen(p, land); return isDraft(b, W, H); } });
     }
     // drawn out of sight at its real size, beside the editor (its colours reach it), then made a picture
-    async shoot(draw: (h: HTMLElement) => { el: HTMLElement; area: () => Area; back?: string }, scale: number, left: { web: number; small: number; fills: number }, pre = ""): Promise<Blob> {
+    // scale: the picture's scale for its area (0: an SVG)
+    async shoot(draw: (h: HTMLElement) => { el: HTMLElement; area: () => Area; back?: string }, scale: number | ((a: Area) => number), left: { web: number; small: number; fills: number }, pre = ""): Promise<Blob> {
         const R = this.root!, h = (R.parentElement ?? R).createDiv({ cls: "vl vl-exporting" + (R.hasClass("is-light") ? " is-light" : ""), attr: { "aria-hidden": "true" } });
         try {
             this.paintLook(h);
@@ -3181,8 +3197,22 @@ class Editor {
             joinLines(h);
             const a = area();
             if (!scale) { const { svg, skipped } = await toShapes(el, a, back, pre); left.fills += skipped; return new Blob([svg], { type: "image/svg+xml" }); }
-            if (fitScale(a, scale) < scale) left.small++;
-            return (await toPng(el, a, scale, back)).blob;
+            const k = typeof scale === "number" ? scale : scale(a);
+            if (fitScale(a, k) < k) left.small++;
+            return (await toPng(el, a, k, back)).blob;
+        } finally { h.remove(); }
+    }
+    // the pictures' size in pixels, as they will come out (one picture: its width and height; several: one width or none)
+    expSize(x: ExpCfg): { text: string; w?: number } | null {
+        const pages = this.expPages(), R = this.root; if (!pages.length || !R) return null;
+        const one = x.what === "map" || pages.length === 1;
+        if (!one) return { text: x.scale ? `Each ${x.scale}× its size` : `Each ${x.width} px wide, the height as the screen goes` };
+        const h = (R.parentElement ?? R).createDiv({ cls: "vl vl-exporting", attr: { "aria-hidden": "true" } });
+        try {
+            this.paintLook(h);
+            const a = (x.what === "map" ? this.expMap(h, pages) : this.expScreen(h, pages[0], x)).area(), want = expScale(x, a), k = fitScale(a, want);
+            const w = Math.max(1, Math.round(a.w * k)), px = `${w} × ${Math.max(1, Math.round(a.h * k))} px`;
+            return { w, text: k < want ? `${px}: smaller than asked, the most one picture can be` : px };
         } finally { h.remove(); }
     }
     expScreen(h: HTMLElement, p: Page, x: ExpCfg): { el: HTMLElement; area: () => Area } {
