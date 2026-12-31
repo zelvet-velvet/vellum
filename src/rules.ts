@@ -40,6 +40,7 @@ export function checkRules(doc: Doc, size: (p: Page, land: boolean) => { W: numb
                 const k = r.n ?? CHECK_INFO[r.check].n ?? 0;
                 if (r.check === "theme" && raw(p.bg)) add(undefined, `${p.bg} as the screen's colour`);
                 for (const b of list) {
+                    if (b.rules === false) continue;   // left out of the checks on purpose
                     const name = b.name || "A block";
                     if (r.check === "grid" && k > 0) {
                         // a width that runs evenly between the sides (16 pt in on both) follows the screen, not the grid
